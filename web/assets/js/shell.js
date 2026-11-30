@@ -16,7 +16,8 @@ let current = null;
 function menu() {
   const groups = [];
   for (const m of modules) {
-    const group = groups.at(-1)?.name === m.group ? groups.at(-1) : groups[groups.push({ name: m.group, items: [] }) - 1];
+    const group =
+      groups.at(-1)?.name === m.group ? groups.at(-1) : groups[groups.push({ name: m.group, items: [] }) - 1];
     group.items.push(m);
   }
   return groups.map((g) =>
@@ -90,7 +91,7 @@ window.addEventListener("dragleave", (event) => {
 });
 window.addEventListener("dragover", (event) => {
   if (!hasFiles(event)) return;
-  event.preventDefault();                                   // sem isto, soltar abre o arquivo no navegador
+  event.preventDefault(); // sem isto, soltar abre o arquivo no navegador
   event.dataTransfer.dropEffect = current?.drop ? "copy" : "none";
 });
 window.addEventListener("drop", (event) => {

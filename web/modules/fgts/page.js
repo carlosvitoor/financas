@@ -1,18 +1,49 @@
 /** Tela FGTS: /api/fgts (depósitos, saldo informado e previsão), no padrão do design system. */
+
+import { columnsChart } from "/assets/js/core/charts.js";
 import { h } from "/assets/js/core/dom.js";
 import { compact, competence, dateBr, dayParts, money, monthShort, percent } from "/assets/js/core/format.js";
-import { columnsChart } from "/assets/js/core/charts.js";
 import {
-  alert, alerts, button, chip, chips, disclosure, dot, empty, page, pageHead, panel, projectedPill, realPill, rows, screen, stamp, tile, tiles,
+  alert,
+  alerts,
+  button,
+  chip,
+  chips,
+  disclosure,
+  dot,
+  empty,
+  page,
+  pageHead,
+  panel,
+  projectedPill,
+  realPill,
+  rows,
+  screen,
+  stamp,
+  tile,
+  tiles,
 } from "/assets/js/core/ui.js";
 
-const PARTS = [["salario", "Salário"], ["banco_horas", "Banco de horas"], ["13", "13º salário"]];
+const PARTS = [
+  ["salario", "Salário"],
+  ["banco_horas", "Banco de horas"],
+  ["13", "13º salário"],
+];
 
 export async function mount(root, { get, post }) {
   let saved = null;
   const view = screen(root, {
     load: () => get("/api/fgts/resumo"),
-    draw: (data) => draw(data, { post, saved, refresh: () => view.refresh(), show: (fresh) => { saved = fresh.anchor; view.refresh(fresh); } }),
+    draw: (data) =>
+      draw(data, {
+        post,
+        saved,
+        refresh: () => view.refresh(),
+        show: (fresh) => {
+          saved = fresh.anchor;
+          view.refresh(fresh);
+        },
+      }),
     auto: false, // a tela tem formulário
   });
   await view.refresh();
@@ -35,7 +66,10 @@ function draw(data, ctx) {
     panel(
       { title: "Depósitos por competência", aside: "8% de cada holerite · colunas claras são previsão" },
       columnsChart({ columns: columns(data), format: compact, labelSize: 10 }),
-      chips(...PARTS.filter(([id]) => data.deposits.some((d) => d.parts[id])).map(([id, label]) => chip(id, label)), chip(null, "previsto", { ghost: true })),
+      chips(
+        ...PARTS.filter(([id]) => data.deposits.some((d) => d.parts[id])).map(([id, label]) => chip(id, label)),
+        chip(null, "previsto", { ghost: true }),
+      ),
     ),
     h(
       "div",
@@ -48,11 +82,31 @@ function draw(data, ctx) {
       h(
         "ul",
         { class: "fine" },
-        h("li", {}, "Depósito: o \"FGTS do Mês\" de cada holerite (8% da base), somado por competência. Vence no dia 20 do mês seguinte (ou no dia útil anterior)."),
-        h("li", {}, "Rendimento: saldo informado menos os depósitos já vencidos naquela data. Inclui JAM (3% a.a.), TR e distribuição de lucros."),
-        h("li", {}, "Taxa efetiva: a taxa mensal que leva os depósitos exatamente ao saldo informado. É usada na previsão, com crédito todo dia 10."),
-        h("li", {}, "Previstos: 8% do salário-base, do banco de horas previsto e da 2ª parcela do 13º (mesma estimativa da aba Salário)."),
-        h("li", {}, "Multa de 40%: só em demissão sem justa causa; a Caixa calcula sobre os depósitos corrigidos. Aqui é uma aproximação sobre o saldo."),
+        h(
+          "li",
+          {},
+          'Depósito: o "FGTS do Mês" de cada holerite (8% da base), somado por competência. Vence no dia 20 do mês seguinte (ou no dia útil anterior).',
+        ),
+        h(
+          "li",
+          {},
+          "Rendimento: saldo informado menos os depósitos já vencidos naquela data. Inclui JAM (3% a.a.), TR e distribuição de lucros.",
+        ),
+        h(
+          "li",
+          {},
+          "Taxa efetiva: a taxa mensal que leva os depósitos exatamente ao saldo informado. É usada na previsão, com crédito todo dia 10.",
+        ),
+        h(
+          "li",
+          {},
+          "Previstos: 8% do salário-base, do banco de horas previsto e da 2ª parcela do 13º (mesma estimativa da aba Salário).",
+        ),
+        h(
+          "li",
+          {},
+          "Multa de 40%: só em demissão sem justa causa; a Caixa calcula sobre os depósitos corrigidos. Aqui é uma aproximação sobre o saldo.",
+        ),
       ),
     ),
   );
@@ -67,13 +121,24 @@ function kpis(data) {
       label: informedToday ? "Saldo hoje" : "Saldo estimado hoje",
       value: money(data.estimate_today),
       variant: "hero",
-      foot: !a ? "sem saldo informado" : informedToday ? "informado hoje, do app FGTS" : `informado ${money(a.balance)} em ${dateBr(a.date)}`,
+      foot: !a
+        ? "sem saldo informado"
+        : informedToday
+          ? "informado hoje, do app FGTS"
+          : `informado ${money(a.balance)} em ${dateBr(a.date)}`,
     }),
-    tile({ label: "Depositado pela empresa", value: money(data.deposited_total), foot: `${competences} competências · ${money(data.deposited_in_year)} em ${data.year}` }),
+    tile({
+      label: "Depositado pela empresa",
+      value: money(data.deposited_total),
+      foot: `${competences} competências · ${money(data.deposited_in_year)} em ${data.year}`,
+    }),
     tile({
       label: "Rendimento acumulado",
       value: a ? h("span", { class: "pos" }, money(a.gain)) : "-",
-      foot: data.annual_rate_pct != null ? `≈ ${percent(data.annual_rate_pct, 2)} a.a. efetivo` : "informe o saldo para calcular",
+      foot:
+        data.annual_rate_pct != null
+          ? `≈ ${percent(data.annual_rate_pct, 2)} a.a. efetivo`
+          : "informe o saldo para calcular",
     }),
     tile({
       label: `Previsto em 31/12/${data.year}`,
@@ -105,7 +170,13 @@ function informPanel(data, ctx) {
   const form = h(
     "form",
     {},
-    h("div", { class: "form-row" }, h("label", { class: "field" }, "Saldo no app FGTS", value), h("label", { class: "field" }, "Data", day), submit),
+    h(
+      "div",
+      { class: "form-row" },
+      h("label", { class: "field" }, "Saldo no app FGTS", value),
+      h("label", { class: "field" }, "Data", day),
+      submit,
+    ),
     error,
   );
   form.addEventListener("submit", async (event) => {
@@ -139,7 +210,12 @@ function historyPanel(data) {
           "li",
           { class: "tl" },
           h("div", { class: "tl-date" }, h("b", {}, d.day), h("small", {}, `${d.month}/${b.date.slice(2, 4)}`)),
-          h("div", { class: "tl-body" }, h("div", { class: "tl-title" }, money(b.balance)), h("div", { class: "tl-detail" }, `depósitos ${money(b.deposited)} + rendimento ${money(b.gain)}`)),
+          h(
+            "div",
+            { class: "tl-body" },
+            h("div", { class: "tl-title" }, money(b.balance)),
+            h("div", { class: "tl-detail" }, `depósitos ${money(b.deposited)} + rendimento ${money(b.gain)}`),
+          ),
           h("div", { class: "tl-amount pos" }, `+${money(b.gain)}`),
         );
       }),
@@ -164,8 +240,20 @@ function upcoming(data) {
           h(
             "div",
             { class: "tl-body" },
-            h("div", { class: "tl-title" }, dot(d.parts["13"] ? "13" : "salario"), `Competência ${competence(d.competence)}`, d.projected ? projectedPill() : realPill()),
-            h("div", { class: "tl-detail" }, PARTS.filter(([id]) => d.parts[id]).map(([, label]) => label).join(" + ")),
+            h(
+              "div",
+              { class: "tl-title" },
+              dot(d.parts["13"] ? "13" : "salario"),
+              `Competência ${competence(d.competence)}`,
+              d.projected ? projectedPill() : realPill(),
+            ),
+            h(
+              "div",
+              { class: "tl-detail" },
+              PARTS.filter(([id]) => d.parts[id])
+                .map(([, label]) => label)
+                .join(" + "),
+            ),
           ),
           h("div", { class: "tl-amount" }, money(d.amount)),
         );

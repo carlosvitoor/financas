@@ -1,9 +1,27 @@
 /** Tela Banco de horas: /api/banco-horas, no padrão do design system. */
+
+import { columnsChart } from "/assets/js/core/charts.js";
 import { h } from "/assets/js/core/dom.js";
 import { competence, dateBr, dayMonth, hm, money } from "/assets/js/core/format.js";
-import { columnsChart } from "/assets/js/core/charts.js";
 import {
-  alert, alerts, button, chip, chips, dataTable, disclosure, fine, page, pageHead, panel, pill, projectedPill, rows, screen, stamp, tile, tiles,
+  alert,
+  alerts,
+  button,
+  chip,
+  chips,
+  dataTable,
+  disclosure,
+  fine,
+  page,
+  pageHead,
+  panel,
+  pill,
+  projectedPill,
+  rows,
+  screen,
+  stamp,
+  tile,
+  tiles,
 } from "/assets/js/core/ui.js";
 
 const LIMIT_HOURS = 50;
@@ -17,7 +35,8 @@ export async function mount(root, { get, send }) {
 
   const view = screen(root, {
     load: () => get("/api/banco-horas/resumo"),
-    draw: (data) => draw(data, { get, refresh: () => view.refresh(), pick: () => picker.click(), uploading, uploadAlerts }),
+    draw: (data) =>
+      draw(data, { get, refresh: () => view.refresh(), pick: () => picker.click(), uploading, uploadAlerts }),
   });
 
   async function upload(files) {
@@ -30,7 +49,10 @@ export async function mount(root, { get, send }) {
         uploadAlerts.push(
           r.duplicate
             ? alert(`${file.name}: idêntico a ${r.name}, que já estava na pasta. Nada mudou.`, "info")
-            : alert(`${file.name} salvo como ${r.name} (${dateBr(r.first_day)} a ${dateBr(r.last_day)}, ${r.days} dias).`, "ok"),
+            : alert(
+                `${file.name} salvo como ${r.name} (${dateBr(r.first_day)} a ${dateBr(r.last_day)}, ${r.days} dias).`,
+                "ok",
+              ),
         );
       } catch (error) {
         uploadAlerts.push(alert(`${file.name}: ${error.message}`, "error"));
@@ -46,12 +68,14 @@ export async function mount(root, { get, send }) {
 
   return {
     dispose: () => view.dispose(),
-    drop: { label: "espelho de ponto (.xlsx)", files: upload },   // arrastar e soltar: tratado pela casca (shell.js)
+    drop: { label: "espelho de ponto (.xlsx)", files: upload }, // arrastar e soltar: tratado pela casca (shell.js)
   };
 }
 
 function draw(data, ctx) {
-  const uploadButton = button(ctx.uploading ? "Enviando..." : "Adicionar espelho de ponto", ctx.pick, { variant: "primary" });
+  const uploadButton = button(ctx.uploading ? "Enviando..." : "Adicionar espelho de ponto", ctx.pick, {
+    variant: "primary",
+  });
   uploadButton.disabled = ctx.uploading;
   return page(
     pageHead({
@@ -63,16 +87,25 @@ function draw(data, ctx) {
     alerts(
       ...ctx.uploadAlerts,
       ...data.warnings.map((w) => alert(w, "warn")),
-      alert(`Todos os valores já incluem o DSR, que soma em média ${data.profile.dsr_pct.toLocaleString("pt-BR")}% ao banco.`),
+      alert(
+        `Todos os valores já incluem o DSR, que soma em média ${data.profile.dsr_pct.toLocaleString("pt-BR")}% ao banco.`,
+      ),
     ),
     kpis(data),
     panel(
-      { title: "O que cai em cada pagamento", aside: "líquido e bruto, com DSR", foot: "O que passa de 50h em um mês é pago no holerite desse mês. O restante do banco é pago no holerite do mês do fechamento." },
+      {
+        title: "O que cai em cada pagamento",
+        aside: "líquido e bruto, com DSR",
+        foot: "O que passa de 50h em um mês é pago no holerite desse mês. O restante do banco é pago no holerite do mês do fechamento.",
+      },
       paymentsTable(data),
     ),
     hoursPanel(data),
     panel(
-      { title: "Quanto vale cada hora trabalhada a mais", foot: "Dia útil e sábado: 1h vale 1h no banco. Domingo e feriado: 1h vale 1h24 (+40%)." },
+      {
+        title: "Quanto vale cada hora trabalhada a mais",
+        foot: "Dia útil e sábado: 1h vale 1h no banco. Domingo e feriado: 1h vale 1h24 (+40%).",
+      },
       dataTable(
         [
           { title: "Hora trabalhada em", render: (r) => r.label },
@@ -86,7 +119,11 @@ function draw(data, ctx) {
       ),
     ),
     panel(
-      { title: "Já pago pelo banco de horas", aside: "lido dos holerites", foot: "O líquido é estimado com a faixa de IR de cada holerite." },
+      {
+        title: "Já pago pelo banco de horas",
+        aside: "lido dos holerites",
+        foot: "O líquido é estimado com a faixa de IR de cada holerite.",
+      },
       dataTable(
         [
           { title: "Competência", render: (r) => competence(r.competence) },
@@ -102,9 +139,13 @@ function draw(data, ctx) {
       ),
     ),
     disclosure({ title: "Dias apurados no ciclo atual" }, () => daysTable(ctx.get)),
-    disclosure({ title: "Dados processados", aside: "arquivos, ciclos e alterações", reload: true }, () => processed(ctx.get)),
+    disclosure({ title: "Dados processados", aside: "arquivos, ciclos e alterações", reload: true }, () =>
+      processed(ctx.get),
+    ),
     disclosure({ title: "Parâmetros usados" }, profileRows(data.profile)),
-    fine("Estimativa a partir do seu ponto, com margem de 1 a 2h frente ao extrato oficial. Confirme com o extrato do banco e o holerite."),
+    fine(
+      "Estimativa a partir do seu ponto, com margem de 1 a 2h frente ao extrato oficial. Confirme com o extrato do banco e o holerite.",
+    ),
   );
 }
 
@@ -120,17 +161,43 @@ function kpis(data) {
   });
   if (!data.projection) {
     return tiles(
-      tile({ label: "Total real a receber neste banco", value: money(data.remaining.net), variant: "hero", foot: `líquido · ${money(data.remaining.gross)} bruto · só horas já trabalhadas` }),
-      tile({ label: `Saldo do banco em ${dateBr(data.as_of)}`, value: hm(bal.minutes), foot: `horas · pago em ${dateBr(data.closing.pay_date)}` }),
+      tile({
+        label: "Total real a receber neste banco",
+        value: money(data.remaining.net),
+        variant: "hero",
+        foot: `líquido · ${money(data.remaining.gross)} bruto · só horas já trabalhadas`,
+      }),
+      tile({
+        label: `Saldo do banco em ${dateBr(data.as_of)}`,
+        value: hm(bal.minutes),
+        foot: `horas · pago em ${dateBr(data.closing.pay_date)}`,
+      }),
       nextTile,
-      tile({ label: "Fechamento do ciclo", value: dateBr(data.closing.date), foot: `pagamento no holerite de ${dateBr(data.closing.pay_date)}` }),
+      tile({
+        label: "Fechamento do ciclo",
+        value: dateBr(data.closing.date),
+        foot: `pagamento no holerite de ${dateBr(data.closing.pay_date)}`,
+      }),
     );
   }
   return tiles(
-    tile({ label: "Total ainda a receber neste banco", value: money(data.remaining.net), variant: "hero", foot: `líquido · ${money(data.remaining.gross)} bruto · com projeção` }),
-    tile({ label: `Saldo do banco em ${dateBr(data.as_of)}`, value: hm(bal.minutes), foot: `se fosse pago hoje: ${money(bal.net)} líquido` }),
+    tile({
+      label: "Total ainda a receber neste banco",
+      value: money(data.remaining.net),
+      variant: "hero",
+      foot: `líquido · ${money(data.remaining.gross)} bruto · com projeção`,
+    }),
+    tile({
+      label: `Saldo do banco em ${dateBr(data.as_of)}`,
+      value: hm(bal.minutes),
+      foot: `se fosse pago hoje: ${money(bal.net)} líquido`,
+    }),
     nextTile,
-    tile({ label: `Fechamento em ${dateBr(data.closing.date)}`, value: money(data.closing.net), foot: `banco de ${hm(data.closing.minutes)} · pago em ${dateBr(data.closing.pay_date)}` }),
+    tile({
+      label: `Fechamento em ${dateBr(data.closing.date)}`,
+      value: money(data.closing.net),
+      foot: `banco de ${hm(data.closing.minutes)} · pago em ${dateBr(data.closing.pay_date)}`,
+    }),
   );
 }
 
@@ -146,7 +213,11 @@ function paymentsTable(data) {
   return dataTable(
     [
       { title: "Holerite", render: (p) => [competence(p.competence), " ", statusPill(p.status, data.projection)] },
-      { title: "Período apurado", render: (p) => `${dayMonth(p.period_start)} a ${dayMonth(p.period_end)}`, muted: () => true },
+      {
+        title: "Período apurado",
+        render: (p) => `${dayMonth(p.period_start)} a ${dayMonth(p.period_end)}`,
+        muted: () => true,
+      },
       { title: "Cai em", render: (p) => dateBr(p.pay_date) },
       { title: "Acima de 50h", num: true, render: (p) => (p.excess_minutes ? hm(p.excess_minutes) : "-") },
       { title: "Banco pago", num: true, render: (p) => (p.bank_paid_minutes ? hm(p.bank_paid_minutes) : "-") },
@@ -225,7 +296,9 @@ async function processed(get) {
   return h(
     "div",
     {},
-    fine("Cada arquivo de ponto é somado ao que já foi processado; dias repetidos não duplicam. Depois da data de corte o ciclo fecha e não muda mais; o ciclo atual aceita atualização (vale o arquivo mais recente)."),
+    fine(
+      "Cada arquivo de ponto é somado ao que já foi processado; dias repetidos não duplicam. Depois da data de corte o ciclo fecha e não muda mais; o ciclo atual aceita atualização (vale o arquivo mais recente).",
+    ),
     h("h3", {}, "Ciclos do banco"),
     dataTable(
       [
@@ -264,6 +337,10 @@ function profileRows(p) {
       ["DSR médio sobre o banco", `${p.dsr_pct.toLocaleString("pt-BR")}%`],
       ["Líquido sobre o bruto", `${p.net_pct.toLocaleString("pt-BR")}%`],
     ]),
-    h("p", { class: "panel-foot" }, `${origin.length ? `Lidos de: ${origin.join("; ")}. ` : ""}Para fixar outro valor, edite config/settings.json.`),
+    h(
+      "p",
+      { class: "panel-foot" },
+      `${origin.length ? `Lidos de: ${origin.join("; ")}. ` : ""}Para fixar outro valor, edite config/settings.json.`,
+    ),
   );
 }

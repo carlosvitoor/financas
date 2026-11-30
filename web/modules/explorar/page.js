@@ -7,28 +7,76 @@ import { del } from "/assets/js/core/api.js";
 import { columnsChart, lineChart } from "/assets/js/core/charts.js";
 import { clear, h } from "/assets/js/core/dom.js";
 import { compact, competence, dateBr, dayMonth, hm, money, percent } from "/assets/js/core/format.js";
-import { alert, alerts, button, chip, dataTable, empty, fine, page, pageHead, panel, segmented, tile, tiles } from "/assets/js/core/ui.js";
+import {
+  alert,
+  alerts,
+  button,
+  chip,
+  dataTable,
+  empty,
+  fine,
+  page,
+  pageHead,
+  panel,
+  segmented,
+  tile,
+  tiles,
+} from "/assets/js/core/ui.js";
 
 const API = "/api/explorar";
 const DRAFT_KEY = "explorar.rascunho";
 const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const COLORS = Array.from({ length: 12 }, (_, i) => `var(--exp-${i + 1})`);
 const BUCKETS = {
-  date: [["day", "Dia"], ["week", "Semana"], ["month", "Mês"], ["quarter", "Trimestre"], ["year", "Ano"], ["weekday", "Dia da semana"]],
-  month: [["month", "Mês"], ["quarter", "Trimestre"], ["year", "Ano"]],
+  date: [
+    ["day", "Dia"],
+    ["week", "Semana"],
+    ["month", "Mês"],
+    ["quarter", "Trimestre"],
+    ["year", "Ano"],
+    ["weekday", "Dia da semana"],
+  ],
+  month: [
+    ["month", "Mês"],
+    ["quarter", "Trimestre"],
+    ["year", "Ano"],
+  ],
 };
 const AGGS = [
-  ["sum", "Soma"], ["avg", "Média"], ["min", "Mínimo"], ["max", "Máximo"], ["count", "Quantidade de linhas"],
-  ["count_distinct", "Valores distintos"], ["ratio", "Razão (A ÷ B)"], ["share", "% do total"],
+  ["sum", "Soma"],
+  ["avg", "Média"],
+  ["min", "Mínimo"],
+  ["max", "Máximo"],
+  ["count", "Quantidade de linhas"],
+  ["count_distinct", "Valores distintos"],
+  ["ratio", "Razão (A ÷ B)"],
+  ["share", "% do total"],
 ];
 const OPS = {
-  text: [["in", "é um de"], ["not_in", "não é"], ["contains", "contém"]],
+  text: [
+    ["in", "é um de"],
+    ["not_in", "não é"],
+    ["contains", "contém"],
+  ],
   bool: [["in", "é"]],
-  date: [["last_days", "últimos N dias"], ["year", "no ano"], ["gte", "a partir de"], ["lte", "até"]],
-  month: [["last_days", "últimos N dias"], ["year", "no ano"], ["gte", "a partir de"], ["lte", "até"]],
-  num: [["gte", "maior ou igual a"], ["lte", "menor ou igual a"]],
+  date: [
+    ["last_days", "últimos N dias"],
+    ["year", "no ano"],
+    ["gte", "a partir de"],
+    ["lte", "até"],
+  ],
+  month: [
+    ["last_days", "últimos N dias"],
+    ["year", "no ano"],
+    ["gte", "a partir de"],
+    ["lte", "até"],
+  ],
+  num: [
+    ["gte", "maior ou igual a"],
+    ["lte", "menor ou igual a"],
+  ],
 };
-const KIND_OPS = (f) => (f.numeric ? OPS.num : OPS[f.kind] ?? OPS.text);
+const KIND_OPS = (f) => (f.numeric ? OPS.num : (OPS[f.kind] ?? OPS.text));
 
 // ---- formatação por tipo ------------------------------------------------------------
 
@@ -70,7 +118,14 @@ function shortLabel(key, dim) {
 
 // ---- estado -------------------------------------------------------------------------
 
-const blankQuery = () => ({ measures: [{ agg: "count" }], group: null, split: null, filters: [], sort: "key", limit: null });
+const blankQuery = () => ({
+  measures: [{ agg: "count" }],
+  group: null,
+  split: null,
+  filters: [],
+  sort: "key",
+  limit: null,
+});
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
 function readDraft() {
@@ -91,11 +146,11 @@ function writeDraft(view) {
 
 export async function mount(root, { get, post, path = [] }) {
   const [sources, views] = await Promise.all([get(`${API}/fontes`), get(`${API}/visoes`)]);
-  const meta = new Map();   // fonte -> campos
+  const meta = new Map(); // fonte -> campos
   const ui = {
     sources,
     views,
-    view: null,           // { id?, name, dataset, chart, query, suggested? }
+    view: null, // { id?, name, dataset, chart, query, suggested? }
     dirty: false,
     result: null,
     error: null,
@@ -127,13 +182,14 @@ export async function mount(root, { get, post, path = [] }) {
       const result = await post(`${API}/consulta`, { dataset: ui.view.dataset, query: ui.view.query });
       if (my !== ticket) return;
       Object.assign(ui, { result, error: null });
-      if (ui.rows) ui.rows = await post(`${API}/linhas`, { dataset: ui.view.dataset, filters: ui.view.query.filters, limit: 300 });
+      if (ui.rows)
+        ui.rows = await post(`${API}/linhas`, { dataset: ui.view.dataset, filters: ui.view.query.filters, limit: 300 });
     } catch (error) {
       if (my !== ticket) return;
       Object.assign(ui, { result: null, error: error.message });
     }
     ui.busy = false;
-    drawResult();   // só o resultado: os campos ficam como estão (lista aberta, foco, texto digitado)
+    drawResult(); // só o resultado: os campos ficam como estão (lista aberta, foco, texto digitado)
   }
 
   const act = {
@@ -198,12 +254,17 @@ export async function mount(root, { get, post, path = [] }) {
       draw();
     },
     async toggleRows() {
-      ui.rows = ui.rows ? null : await post(`${API}/linhas`, { dataset: ui.view.dataset, filters: ui.view.query.filters, limit: 300 });
+      ui.rows = ui.rows
+        ? null
+        : await post(`${API}/linhas`, { dataset: ui.view.dataset, filters: ui.view.query.filters, limit: 300 });
       drawResult();
     },
     csv() {
       const text = toCsv(ui.result, ui.view);
-      const link = h("a", { href: URL.createObjectURL(new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" })), download: `${ui.view.name || "visao"}.csv` });
+      const link = h("a", {
+        href: URL.createObjectURL(new Blob([`﻿${text}`], { type: "text/csv;charset=utf-8" })),
+        download: `${ui.view.name || "visao"}.csv`,
+      });
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     },
@@ -228,7 +289,10 @@ export async function mount(root, { get, post, path = [] }) {
 
   function drawTop() {
     const info = meta.get(ui.view.dataset);
-    clear(parts.top).append(viewList(ui, act), alerts(...ui.messages, ...(info?.warnings ?? []).map((w) => alert(w, "warn"))));
+    clear(parts.top).append(
+      viewList(ui, act),
+      alerts(...ui.messages, ...(info?.warnings ?? []).map((w) => alert(w, "warn"))),
+    );
   }
 
   /** Redesenha o montador (só depois de uma ação sua) e devolve o foco ao mesmo campo. */
@@ -244,7 +308,9 @@ export async function mount(root, { get, post, path = [] }) {
     clear(parts.result).append(
       resultPanel(ui, info, act),
       ui.rows ? rowsPanel(ui.rows) : null,
-      info?.notes?.length ? panel({ title: "Como ler esta fonte" }, h("ul", { class: "fine" }, ...info.notes.map((n) => h("li", {}, n)))) : null,
+      info?.notes?.length
+        ? panel({ title: "Como ler esta fonte" }, h("ul", { class: "fine" }, ...info.notes.map((n) => h("li", {}, n))))
+        : null,
     );
   }
 
@@ -267,11 +333,14 @@ export async function mount(root, { get, post, path = [] }) {
 // ---- lista de visões ----------------------------------------------------------------
 
 function viewList(ui, act) {
-  const item = (v) => button(v.name, () => act.open(v), { small: true, variant: v.id === ui.view.id ? "primary" : undefined });
+  const item = (v) =>
+    button(v.name, () => act.open(v), { small: true, variant: v.id === ui.view.id ? "primary" : undefined });
   return h(
     "div",
     { class: "stack" },
-    ui.views.saved.length ? h("div", { class: "view-list" }, h("span", { class: "nav-label" }, "Suas visões"), ...ui.views.saved.map(item)) : null,
+    ui.views.saved.length
+      ? h("div", { class: "view-list" }, h("span", { class: "nav-label" }, "Suas visões"), ...ui.views.saved.map(item))
+      : null,
     h("div", { class: "view-list" }, h("span", { class: "nav-label" }, "Prontas"), ...ui.views.suggestions.map(item)),
   );
 }
@@ -281,11 +350,21 @@ function viewList(ui, act) {
 function select(options, current, onChange, { placeholder, multiple = false, size } = {}) {
   const el = h(
     "select",
-    { multiple, size, onchange: (e) => onChange(multiple ? [...e.target.selectedOptions].map((o) => o.value) : e.target.value) },
+    {
+      multiple,
+      size,
+      onchange: (e) => onChange(multiple ? [...e.target.selectedOptions].map((o) => o.value) : e.target.value),
+    },
     placeholder != null ? h("option", { value: "" }, placeholder) : null,
     ...options.map((o) =>
       o.group
-        ? h("optgroup", { label: o.group }, ...o.items.map(([value, label]) => h("option", { value, selected: multiple ? current?.includes(value) : value === current }, label)))
+        ? h(
+            "optgroup",
+            { label: o.group },
+            ...o.items.map(([value, label]) =>
+              h("option", { value, selected: multiple ? current?.includes(value) : value === current }, label),
+            ),
+          )
         : h("option", { value: o[0], selected: multiple ? current?.includes(o[0]) : o[0] === current }, o[1]),
     ),
   );
@@ -293,6 +372,61 @@ function select(options, current, onChange, { placeholder, multiple = false, siz
 }
 
 const field = (label, input, cls = "") => h("label", { class: `field ${cls}` }, label, input);
+
+// ---- regras do montador (funções puras) -----------------------------------------------
+
+/** Ao trocar o tipo de métrica, escolhe campos que façam sentido para o novo tipo. */
+function retargetMeasure(measure, agg, { dims, nums, fieldsById }) {
+  const next = { ...measure, agg };
+  if (agg === "count") {
+    delete next.field;
+  } else if (agg !== "count_distinct" && !fieldsById[next.field]?.numeric) {
+    next.field = nums[0]?.[0];
+  } else if (!next.field) {
+    next.field = (agg === "count_distinct" ? dims : nums)[0]?.[0];
+  }
+  if (agg === "ratio" && !next.field2) {
+    next.field2 = nums.find(([id]) => id !== next.field)?.[0] ?? nums[0]?.[0];
+  }
+  return next;
+}
+
+/** Valor inicial de um filtro ao escolher a operação. */
+function initialFilterValue(op) {
+  if (op === "last_days") return 90;
+  if (op === "year") return new Date().getFullYear();
+  if (op === "in" || op === "not_in") return [];
+  return "";
+}
+
+/** Tipo da caixa de texto do filtro: data, mês ou número. */
+function filterInputType(fieldInfo, op) {
+  if (op !== "gte" && op !== "lte") return "number";
+  if (fieldInfo.kind === "date") return "date";
+  if (fieldInfo.kind === "month") return "month";
+  return "number";
+}
+
+/** Caixa onde se digita (ou escolhe) o valor do filtro. */
+function filterValueInput(fieldInfo, flt, set) {
+  if (flt.op === "in" || flt.op === "not_in") {
+    const values = fieldInfo.values.map((val) => [val, val]);
+    return field(
+      flt.op === "in" ? "valores (Ctrl para vários)" : "valores",
+      select(values, flt.value ?? [], (vals) => set({ value: vals }), {
+        multiple: true,
+        size: Math.min(6, Math.max(2, values.length)),
+      }),
+    );
+  }
+  const input = h("input", {
+    type: filterInputType(fieldInfo, flt.op),
+    value: flt.value ?? "",
+    step: "any",
+    onchange: (e) => set({ value: e.target.value }),
+  });
+  return field("valor", input, "field--narrow");
+}
 
 function builder(ui, info, act) {
   const v = ui.view;
@@ -312,9 +446,28 @@ function builder(ui, info, act) {
     const dim = q[key];
     const f = dim ? fieldsById[dim.field] : null;
     return [
-      field(label, select(dims, dim?.field ?? "", (id) => act.change((x) => (x.query[key] = id ? { field: id, bucket: BUCKETS[fieldsById[id].kind] ? "month" : null } : null)), { placeholder })),
+      field(
+        label,
+        select(
+          dims,
+          dim?.field ?? "",
+          (id) =>
+            act.change((x) => {
+              x.query[key] = id ? { field: id, bucket: BUCKETS[fieldsById[id].kind] ? "month" : null } : null;
+            }),
+          { placeholder },
+        ),
+      ),
       f && BUCKETS[f.kind]
-        ? field("por", select(BUCKETS[f.kind], dim.bucket ?? "month", (b) => act.change((x) => (x.query[key].bucket = b))), "field--narrow")
+        ? field(
+            "por",
+            select(BUCKETS[f.kind], dim.bucket ?? "month", (b) =>
+              act.change((x) => {
+                x.query[key].bucket = b;
+              }),
+            ),
+            "field--narrow",
+          )
         : null,
     ];
   };
@@ -323,42 +476,65 @@ function builder(ui, info, act) {
     h(
       "div",
       { class: "builder-row" },
-      field(i ? "e" : "Medir", select(AGGS, m.agg, (agg) => act.change((x) => {
-        const cur = x.query.measures[i];
-        cur.agg = agg;
-        if (agg === "count") delete cur.field;
-        else if (agg !== "count_distinct" && !fieldsById[cur.field]?.numeric) cur.field = nums[0]?.[0];
-        else if (!cur.field) cur.field = (agg === "count_distinct" ? dims : nums)[0]?.[0];
-        if (agg === "ratio" && !cur.field2) cur.field2 = nums.find(([id]) => id !== cur.field)?.[0] ?? nums[0]?.[0];
-      }))),
+      field(
+        i ? "e" : "Medir",
+        select(AGGS, m.agg, (agg) =>
+          act.change((x) => {
+            x.query.measures[i] = retargetMeasure(x.query.measures[i], agg, { dims, nums, fieldsById });
+          }),
+        ),
+      ),
       m.agg !== "count"
-        ? field(m.agg === "ratio" ? "A" : "de", select(m.agg === "count_distinct" ? [...dims, ...nums] : nums, m.field, (id) => act.change((x) => (x.query.measures[i].field = id))))
+        ? field(
+            m.agg === "ratio" ? "A" : "de",
+            select(m.agg === "count_distinct" ? [...dims, ...nums] : nums, m.field, (id) =>
+              act.change((x) => {
+                x.query.measures[i].field = id;
+              }),
+            ),
+          )
         : null,
-      m.agg === "ratio" ? field("÷ B", select(nums, m.field2, (id) => act.change((x) => (x.query.measures[i].field2 = id)))) : null,
-      q.measures.length > 1 ? button("Tirar", () => act.change((x) => x.query.measures.splice(i, 1)), { small: true }) : null,
+      m.agg === "ratio"
+        ? field(
+            "÷ B",
+            select(nums, m.field2, (id) =>
+              act.change((x) => {
+                x.query.measures[i].field2 = id;
+              }),
+            ),
+          )
+        : null,
+      q.measures.length > 1
+        ? button("Tirar", () => act.change((x) => x.query.measures.splice(i, 1)), { small: true })
+        : null,
     );
 
   const filterRow = (flt, i) => {
     const f = fieldsById[flt.field];
     const ops = f ? KIND_OPS(f) : [];
     const set = (patch) => act.change((x) => Object.assign(x.query.filters[i], patch));
-    let input = null;
-    if (f && (flt.op === "in" || flt.op === "not_in")) {
-      const values = f.values.map((val) => [val, val]);
-      input = field(flt.op === "in" ? "valores (Ctrl para vários)" : "valores", select(values, flt.value ?? [], (vals) => set({ value: vals }), { multiple: true, size: Math.min(6, Math.max(2, values.length)) }));
-    } else if (f) {
-      const type = flt.op === "gte" || flt.op === "lte" ? (f.kind === "date" ? "date" : f.kind === "month" ? "month" : "number") : "number";
-      input = field("valor", h("input", { type, value: flt.value ?? "", step: "any", onchange: (e) => set({ value: e.target.value }) }), "field--narrow");
-    }
+    const input = f ? filterValueInput(f, flt, set) : null;
     return h(
       "div",
       { class: "builder-row" },
-      field(i ? "e" : "Só onde", select(info.fields.map((x) => [x.id, x.label]), flt.field, (id) => {
-        const nf = fieldsById[id];
-        const op = KIND_OPS(nf)[0][0];
-        set({ field: id, op, value: op === "last_days" ? 90 : op === "in" ? [] : "" });
-      })),
-      f ? field("", select(ops, flt.op, (op) => set({ op, value: op === "last_days" ? 90 : op === "year" ? new Date().getFullYear() : op === "in" || op === "not_in" ? [] : "" })), "field--narrow") : null,
+      field(
+        i ? "e" : "Só onde",
+        select(
+          info.fields.map((x) => [x.id, x.label]),
+          flt.field,
+          (id) => {
+            const op = KIND_OPS(fieldsById[id])[0][0];
+            set({ field: id, op, value: initialFilterValue(op) });
+          },
+        ),
+      ),
+      f
+        ? field(
+            "",
+            select(ops, flt.op, (op) => set({ op, value: initialFilterValue(op) })),
+            "field--narrow",
+          )
+        : null,
       input,
       button("Tirar", () => act.change((x) => x.query.filters.splice(i, 1)), { small: true }),
     );
@@ -369,20 +545,94 @@ function builder(ui, info, act) {
     h(
       "div",
       { class: "builder-row" },
-      field("Fonte de dados", select(byModule, v.dataset, (id) => act.source(id))),
+      field(
+        "Fonte de dados",
+        select(byModule, v.dataset, (id) => act.source(id)),
+      ),
       ...dimension("group", "Agrupar por", "Nada (total geral)"),
       ...dimension("split", "Separar em séries por", "Não separar"),
     ),
-    h("div", { class: "builder-block" }, ...q.measures.map(measureRow),
-      h("div", { class: "builder-row" }, button("+ Métrica", () => act.change((x) => x.query.measures.push(nums.length ? { agg: "sum", field: nums[0][0] } : { agg: "count" })), { small: true }))),
-    h("div", { class: "builder-block" }, ...q.filters.map(filterRow),
-      h("div", { class: "builder-row" }, button("+ Filtro", () => act.change((x) => x.query.filters.push({ field: info.fields[0].id, op: KIND_OPS(info.fields[0])[0][0], value: KIND_OPS(info.fields[0])[0][0] === "last_days" ? 90 : [] })), { small: true }))),
+    h(
+      "div",
+      { class: "builder-block" },
+      ...q.measures.map(measureRow),
+      h(
+        "div",
+        { class: "builder-row" },
+        button(
+          "+ Métrica",
+          () =>
+            act.change((x) =>
+              x.query.measures.push(nums.length ? { agg: "sum", field: nums[0][0] } : { agg: "count" }),
+            ),
+          { small: true },
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "builder-block" },
+      ...q.filters.map(filterRow),
+      h(
+        "div",
+        { class: "builder-row" },
+        button(
+          "+ Filtro",
+          () =>
+            act.change((x) =>
+              x.query.filters.push({
+                field: info.fields[0].id,
+                op: KIND_OPS(info.fields[0])[0][0],
+                value: KIND_OPS(info.fields[0])[0][0] === "last_days" ? 90 : [],
+              }),
+            ),
+          { small: true },
+        ),
+      ),
+    ),
     h(
       "div",
       { class: "builder-row builder-block" },
-      field("Ordenar", select([["key", "Ordem natural"], ["desc", "Maior primeiro"], ["asc", "Menor primeiro"]], q.sort, (s) => act.change((x) => (x.query.sort = s)))),
-      field("Mostrar no máximo", h("input", { type: "number", min: 1, placeholder: "todos", value: q.limit ?? "", onchange: (e) => act.change((x) => (x.query.limit = e.target.value ? Number(e.target.value) : null)) }), "field--narrow"),
-      field("Nome da visão", h("input", { type: "text", value: v.name ?? "", placeholder: "ex.: Minhas horas em 2026", onchange: (e) => { v.name = e.target.value; } })),
+      field(
+        "Ordenar",
+        select(
+          [
+            ["key", "Ordem natural"],
+            ["desc", "Maior primeiro"],
+            ["asc", "Menor primeiro"],
+          ],
+          q.sort,
+          (s) =>
+            act.change((x) => {
+              x.query.sort = s;
+            }),
+        ),
+      ),
+      field(
+        "Mostrar no máximo",
+        h("input", {
+          type: "number",
+          min: 1,
+          placeholder: "todos",
+          value: q.limit ?? "",
+          onchange: (e) =>
+            act.change((x) => {
+              x.query.limit = e.target.value ? Number(e.target.value) : null;
+            }),
+        }),
+        "field--narrow",
+      ),
+      field(
+        "Nome da visão",
+        h("input", {
+          type: "text",
+          value: v.name ?? "",
+          placeholder: "ex.: Minhas horas em 2026",
+          onchange: (e) => {
+            v.name = e.target.value;
+          },
+        }),
+      ),
       button(v.id && !v.suggested ? "Salvar" : "Salvar visão", () => act.save(false), { variant: "primary" }),
       v.id && !v.suggested ? button("Salvar como nova", () => act.save(true)) : null,
       v.id && !v.suggested ? button("Apagar", () => act.remove()) : null,
@@ -392,10 +642,21 @@ function builder(ui, info, act) {
 
 // ---- resultado ----------------------------------------------------------------------
 
-function resultPanel(ui, info, act) {
+function resultPanel(ui, _info, act) {
   const r = ui.result;
   const v = ui.view;
-  const chartSwitch = segmented([{ value: "columns", label: "Colunas" }, { value: "lines", label: "Linhas" }, { value: "table", label: "Tabela" }], v.chart, (chart) => act.change((x) => (x.chart = chart)));
+  const chartSwitch = segmented(
+    [
+      { value: "columns", label: "Colunas" },
+      { value: "lines", label: "Linhas" },
+      { value: "table", label: "Tabela" },
+    ],
+    v.chart,
+    (chart) =>
+      act.change((x) => {
+        x.chart = chart;
+      }),
+  );
   const title = v.name || "Resultado";
   if (ui.error) return panel({ title, aside: chartSwitch }, alert(ui.error, "error"));
   if (!r) return panel({ title, aside: chartSwitch }, empty(ui.busy ? "Calculando..." : "Monte a pergunta acima."));
@@ -403,8 +664,18 @@ function resultPanel(ui, info, act) {
     `${r.row_count.toLocaleString("pt-BR")} linha(s) da fonte`,
     r.hidden_groups ? `${r.hidden_groups} grupo(s) fora do limite` : null,
     ui.dirty ? "alterações não salvas" : null,
-  ].filter(Boolean).join(" · ");
-  const totals = tiles(...r.measures.map((m, i) => tile({ label: m.label, value: formatValue(m.kind, r.total[i]), foot: r.groups.length > 1 ? "no período todo" : undefined })));
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const totals = tiles(
+    ...r.measures.map((m, i) =>
+      tile({
+        label: m.label,
+        value: formatValue(m.kind, r.total[i]),
+        foot: r.groups.length > 1 ? "no período todo" : undefined,
+      }),
+    ),
+  );
   const body = !r.groups.length
     ? empty("Nenhuma linha com esses filtros.")
     : v.chart === "table" || !r.group
@@ -417,7 +688,12 @@ function resultPanel(ui, info, act) {
     panel(
       { title, aside: chartSwitch, foot },
       body,
-      h("div", { class: "form-actions" }, button("Baixar CSV", () => act.csv(), { small: true }), button(ui.rows ? "Esconder linhas" : "Ver as linhas da fonte", () => act.toggleRows(), { small: true })),
+      h(
+        "div",
+        { class: "form-actions" },
+        button("Baixar CSV", () => act.csv(), { small: true }),
+        button(ui.rows ? "Esconder linhas" : "Ver as linhas da fonte", () => act.toggleRows(), { small: true }),
+      ),
     ),
   );
 }
@@ -428,7 +704,11 @@ function seriesOf(r) {
   if (r.splits.length) {
     return {
       kind: r.measures[0].kind,
-      series: r.splits.map((s, k) => ({ label: keyLabel(s, r.split), color: COLORS[k % COLORS.length], values: r.groups.map((g) => index.get(`${g}\u0000${s}`)?.[0] ?? null) })),
+      series: r.splits.map((s, k) => ({
+        label: keyLabel(s, r.split),
+        color: COLORS[k % COLORS.length],
+        values: r.groups.map((g) => index.get(`${g}\u0000${s}`)?.[0] ?? null),
+      })),
     };
   }
   const kind = r.measures[0].kind;
@@ -437,7 +717,11 @@ function seriesOf(r) {
     series: r.measures
       .map((m, i) => ({ m, i }))
       .filter(({ m }) => m.kind === kind)
-      .map(({ m, i }, k) => ({ label: m.label, color: COLORS[k % COLORS.length], values: r.groups.map((g) => index.get(`${g}\u0000`)?.[i] ?? null) })),
+      .map(({ m, i }, k) => ({
+        label: m.label,
+        color: COLORS[k % COLORS.length],
+        values: r.groups.map((g) => index.get(`${g}\u0000`)?.[i] ?? null),
+      })),
   };
 }
 
@@ -446,18 +730,31 @@ function chart(r, type) {
   const fmt = axisFormat(kind);
   const titles = r.groups.map((g) => keyLabel(g, r.group));
   const labels = r.groups.map((g) => shortLabel(g, r.group));
-  const legend = series.length > 1 ? h("div", { class: "legend-inline" }, ...series.map((s) => chip(null, s.label, { color: s.color }))) : null;
-  const note = r.measures.length > series.length && !r.splits.length ? fine("O gráfico mostra as métricas do mesmo tipo da primeira; as outras estão na tabela.") : null;
+  const legend =
+    series.length > 1
+      ? h("div", { class: "legend-inline" }, ...series.map((s) => chip(null, s.label, { color: s.color })))
+      : null;
+  const note =
+    r.measures.length > series.length && !r.splits.length
+      ? fine("O gráfico mostra as métricas do mesmo tipo da primeira; as outras estão na tabela.")
+      : null;
   if (type === "lines") {
-    return h("div", {}, legend, lineChart({ labels, titles, series, format: (v, full) => (full ? formatValue(kind, v) : fmt(v)) }), note);
+    return h(
+      "div",
+      {},
+      legend,
+      lineChart({ labels, titles, series, format: (v, full) => (full ? formatValue(kind, v) : fmt(v)) }),
+      note,
+    );
   }
   const stacked = r.splits.length > 0;
-  const columns = r.groups.map((g, i) => {
+  const columns = r.groups.map((_g, i) => {
     const segs = series.map((s) => ({ value: Math.max(0, s.values[i] ?? 0), color: s.color }));
     const detail = series.map((s) => `${s.label}: ${formatValue(kind, s.values[i])}`).join("\n");
     const base = { label: labels[i], title: `${titles[i]}\n${detail}` };
     if (stacked) return { ...base, segments: segs, valueLabel: r.groups.length > 16 ? "" : undefined };
-    if (series.length === 1) return { ...base, segments: segs, valueLabel: r.groups.length > 16 ? "" : fmt(series[0].values[i] ?? 0) };
+    if (series.length === 1)
+      return { ...base, segments: segs, valueLabel: r.groups.length > 16 ? "" : fmt(series[0].values[i] ?? 0) };
     return { ...base, bars: segs.map((s) => ({ segments: [s] })), valueLabel: "" };
   });
   const hasNegative = series.some((s) => s.values.some((x) => x != null && x < 0));
@@ -466,7 +763,9 @@ function chart(r, type) {
     {},
     legend,
     columnsChart({ columns, format: fmt, labelSize: r.groups.length > 14 ? 9.5 : 11.5 }),
-    hasNegative ? fine("Há valores negativos: as colunas mostram só a parte positiva. Use Linhas ou Tabela para vê-los.") : null,
+    hasNegative
+      ? fine("Há valores negativos: as colunas mostram só a parte positiva. Use Linhas ou Tabela para vê-los.")
+      : null,
     note,
   );
 }
@@ -475,22 +774,42 @@ function table(r) {
   const index = new Map(r.cells.map((c) => [`${c.group}\u0000${c.split ?? ""}`, c.values]));
   const totals = new Map(r.group_totals.map((t) => [t.group, t.values]));
   const splitTotals = new Map((r.split_totals ?? []).map((t) => [t.split, t.values]));
-  const firstCol = { title: r.group ? "Grupo" : "", render: (g) => (g === "__total__" ? "Total" : r.group ? keyLabel(g, r.group) : "Total geral"), strong: true };
+  const firstCol = {
+    title: r.group ? "Grupo" : "",
+    render: (g) => (g === "__total__" ? "Total" : r.group ? keyLabel(g, r.group) : "Total geral"),
+    strong: true,
+  };
   let columns;
   if (r.splits.length) {
     const kind = r.measures[0].kind;
     columns = [
       firstCol,
-      ...r.splits.map((s) => ({ title: keyLabel(s, r.split), num: true, render: (g) => formatValue(kind, g === "__total__" ? splitTotals.get(s)?.[0] : index.get(`${g}\u0000${s}`)?.[0]) })),
-      { title: "Total", num: true, strong: true, render: (g) => formatValue(kind, g === "__total__" ? r.total[0] : totals.get(g)?.[0]) },
+      ...r.splits.map((s) => ({
+        title: keyLabel(s, r.split),
+        num: true,
+        render: (g) =>
+          formatValue(kind, g === "__total__" ? splitTotals.get(s)?.[0] : index.get(`${g}\u0000${s}`)?.[0]),
+      })),
+      {
+        title: "Total",
+        num: true,
+        strong: true,
+        render: (g) => formatValue(kind, g === "__total__" ? r.total[0] : totals.get(g)?.[0]),
+      },
     ];
   } else {
     columns = [
       firstCol,
-      ...r.measures.map((m, i) => ({ title: m.label, num: true, render: (g) => formatValue(m.kind, g === "__total__" ? r.total[i] : totals.get(g)?.[i]) })),
+      ...r.measures.map((m, i) => ({
+        title: m.label,
+        num: true,
+        render: (g) => formatValue(m.kind, g === "__total__" ? r.total[i] : totals.get(g)?.[i]),
+      })),
     ];
   }
-  return dataTable(columns, r.group ? r.groups : [""], { footer: r.group && r.groups.length > 1 ? "__total__" : undefined });
+  return dataTable(columns, r.group ? r.groups : [""], {
+    footer: r.group && r.groups.length > 1 ? "__total__" : undefined,
+  });
 }
 
 function rowsPanel(data) {
@@ -504,24 +823,34 @@ function rowsPanel(data) {
   };
   const columns = data.fields.map((f) => ({ title: f.label, num: f.numeric, render: (row) => fmt(f, row[f.id]) }));
   return panel(
-    { title: "Linhas da fonte", aside: `${Math.min(data.rows.length, data.total)} de ${data.total.toLocaleString("pt-BR")}`, foot: data.total > data.rows.length ? "Mostrando as primeiras 300. Use os filtros para chegar no que quer conferir." : undefined },
+    {
+      title: "Linhas da fonte",
+      aside: `${Math.min(data.rows.length, data.total)} de ${data.total.toLocaleString("pt-BR")}`,
+      foot:
+        data.total > data.rows.length
+          ? "Mostrando as primeiras 300. Use os filtros para chegar no que quer conferir."
+          : undefined,
+    },
     dataTable(columns, data.rows, { emptyText: "Nenhuma linha com esses filtros." }),
   );
 }
 
 // ---- CSV ----------------------------------------------------------------------------
 
-function toCsv(r, view) {
+function toCsv(r, _view) {
   if (!r) return "";
-  const cell = (v) => (v == null ? "" : typeof v === "number" ? String(v).replace(".", ",") : `"${String(v).replace(/"/g, '""')}"`);
+  const cell = (v) =>
+    v == null ? "" : typeof v === "number" ? String(v).replace(".", ",") : `"${String(v).replace(/"/g, '""')}"`;
   const index = new Map(r.cells.map((c) => [`${c.group}\u0000${c.split ?? ""}`, c.values]));
   const lines = [];
   if (r.splits.length) {
     lines.push(["Grupo", ...r.splits.map((s) => keyLabel(s, r.split))].map(cell).join(";"));
-    for (const g of r.groups) lines.push([keyLabel(g, r.group), ...r.splits.map((s) => index.get(`${g}\u0000${s}`)?.[0])].map(cell).join(";"));
+    for (const g of r.groups)
+      lines.push([keyLabel(g, r.group), ...r.splits.map((s) => index.get(`${g}\u0000${s}`)?.[0])].map(cell).join(";"));
   } else {
     lines.push(["Grupo", ...r.measures.map((m) => m.label)].map(cell).join(";"));
-    for (const g of r.groups) lines.push([keyLabel(g, r.group), ...(index.get(`${g}\u0000`) ?? [])].map(cell).join(";"));
+    for (const g of r.groups)
+      lines.push([keyLabel(g, r.group), ...(index.get(`${g}\u0000`) ?? [])].map(cell).join(";"));
   }
   return lines.join("\r\n");
 }
