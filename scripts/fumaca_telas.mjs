@@ -45,7 +45,12 @@ function connect(url) {
     if (data.method === "Runtime.consoleAPICalled" && data.params.type === "error") {
       errors.push(data.params.args.map((a) => a.value ?? a.description).join(" "));
     }
-    pending.get(data.id)?.(data);
+    // só responde pedidos feitos por este script: id numérico que está na lista de espera
+    const resolve = Number.isInteger(data.id) && pending.has(data.id) ? pending.get(data.id) : null;
+    if (typeof resolve === "function") {
+      pending.delete(data.id);
+      resolve(data);
+    }
   });
   const send = (method, params = {}) =>
     new Promise((resolve) => {
