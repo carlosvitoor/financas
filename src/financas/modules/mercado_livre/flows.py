@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...core.errors import AppError
-from ...core.flows import ENTRADA, FlowItem, FlowResult, FlowSource
-from .service import MercadoLivreService
+from financas.core.errors import AppError
+from financas.core.flows import ENTRADA, FlowItem, FlowResult, FlowSource
+from financas.modules.mercado_livre.service import MercadoLivreService
 
 
 def sales_flows(ctx, year: int, today: date) -> FlowResult:

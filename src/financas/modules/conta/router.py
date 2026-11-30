@@ -5,15 +5,15 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.errors import InvalidFileError
-from ..cartoes.api import CategoryStore
-from .classify import IGNORE
-from .repository import AccountRepository
-from .schemas import RuleIn, SavedOut, SummaryOut
-from .service import ContaService
-from .store import RuleStore
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.errors import InvalidFileError
+from financas.modules.cartoes.api import CategoryStore
+from financas.modules.conta.classify import IGNORE
+from financas.modules.conta.repository import AccountRepository
+from financas.modules.conta.schemas import RuleIn, SavedOut, SummaryOut
+from financas.modules.conta.service import ContaService
+from financas.modules.conta.store import RuleStore
 
 router = APIRouter(prefix="/api/conta", tags=["conta"])
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024

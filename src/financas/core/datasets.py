@@ -14,7 +14,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from ..context import AppContext
+    from financas.context import AppContext
 
 # Tipos de campo. Os de texto/data servem para agrupar e filtrar; os numéricos, para medir.
 DATE = "date"  # datetime.date

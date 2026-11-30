@@ -12,11 +12,11 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
-from ...core.errors import AppError
-from ...core.payroll import payday
-from ..salario.api import ADVANCE, PAYROLL
-from .cycles import Event, Pay
-from .store import Saved
+from financas.core.errors import AppError
+from financas.core.payroll import payday
+from financas.modules.patrimonio.cycles import Event, Pay
+from financas.modules.patrimonio.store import Saved
+from financas.modules.salario.api import ADVANCE, PAYROLL
 
 D = Decimal
 
@@ -53,9 +53,9 @@ def _pay(entry) -> Pay:
 
 
 def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list[Event]:
-    from ..extrato.api import salary_statement
-    from ..salario.api import present_salary
-    from ..salario.api import salary_service as get_service
+    from financas.modules.extrato.api import salary_statement
+    from financas.modules.salario.api import present_salary
+    from financas.modules.salario.api import salary_service as get_service
 
     service = get_service(ctx)
     out: list[Event] = []
@@ -75,7 +75,7 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
     out += announced
 
     # depois do que os holerites preveem: o salário de um mês normal, nos dias de sempre
-    from ..economia.api import normal_salary
+    from financas.modules.economia.api import normal_salary
 
     normal = normal_salary(ctx, after.year)
     if normal:
@@ -101,7 +101,14 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
 
 
 def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tuple[list[Event], list[OpenBill]]:
-    from ..cartoes.api import card_rules, categorize, commitments, display_names, installments, load_cards
+    from financas.modules.cartoes.api import (
+        card_rules,
+        categorize,
+        commitments,
+        display_names,
+        installments,
+        load_cards,
+    )
 
     cards = load_cards(ctx)
     rules = card_rules(ctx)
@@ -109,7 +116,7 @@ def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tu
     for s in cards.statements:
         by_card[s.card].append(s)
     # cobranças fixas no cartão (Despesas fixas, respeitando o "não é fixa"), no cartão do último pagamento
-    from ..fixas.api import fixed_expenses as fixed_build
+    from financas.modules.fixas.api import fixed_expenses as fixed_build
 
     fixed_by_card: dict[str, Decimal] = defaultdict(Decimal)
     fixed_names: dict[str, list[str]] = defaultdict(list)
@@ -172,7 +179,7 @@ def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tu
 
 def fixed_bill_events(ctx, account, after: date, until: date, today: date) -> list[Event]:
     """Contas fixas pagas pela conta, no dia em que você costuma pagar (mediana dos últimos pagamentos)."""
-    from ..fixas.api import fixed_expenses as fixed_build
+    from financas.modules.fixas.api import fixed_expenses as fixed_build
 
     days_by_key: dict[str, list[date]] = defaultdict(list)
     for m in account.moves:

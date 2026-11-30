@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from ...core.datasets import BOOL, DATE, HOURS, MONEY, MONTH, NUMBER, TEXT, Dataset, Field
+from financas.core.datasets import BOOL, DATE, HOURS, MONEY, MONTH, NUMBER, TEXT, Dataset, Field
 
 D = Decimal
 PERCENT = "percent"

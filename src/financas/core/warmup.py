@@ -15,7 +15,7 @@ import time
 import urllib.error
 import urllib.request
 
-from .snapshot import data_version, watched_paths
+from financas.core.snapshot import data_version, watched_paths
 
 log = logging.getLogger(__name__)
 CHECK_EVERY = 10  # segundos entre uma conferência e outra (custa poucos milissegundos)

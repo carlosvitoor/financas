@@ -5,21 +5,21 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
-from ...core.calendar import BrazilCalendar
-from ...core.errors import MissingDataError, SourceUnavailableError
-from ...core.payroll import payday
-from ...payslips import PayrollProfile, PayrollProfileProvider, PayslipRepository
-from ...payslips.profile import BANK_PREFIX, DSR_PREFIX
-from .domain.caps import apply_monthly_caps
-from .domain.day_credit import daily_credit, is_off_day, worked_minutes
-from .domain.forecast import recent_pace
-from .domain.models import DayRecord, SubPeriod
-from .domain.payout import hour_values, payout_gross
-from .domain.periods import cycle_of
-from .domain.rules import BankRules
-from .infra.timesheet_ingestor import AddedTimesheet
-from .infra.timesheet_repository import TimesheetData, TimesheetRepository
-from .report import BankReport, DayReport, HistoryItem, PaymentReport, PeriodReport
+from financas.core.calendar import BrazilCalendar
+from financas.core.errors import MissingDataError, SourceUnavailableError
+from financas.core.payroll import payday
+from financas.modules.banco_horas.domain.caps import apply_monthly_caps
+from financas.modules.banco_horas.domain.day_credit import daily_credit, is_off_day, worked_minutes
+from financas.modules.banco_horas.domain.forecast import recent_pace
+from financas.modules.banco_horas.domain.models import DayRecord, SubPeriod
+from financas.modules.banco_horas.domain.payout import hour_values, payout_gross
+from financas.modules.banco_horas.domain.periods import cycle_of
+from financas.modules.banco_horas.domain.rules import BankRules
+from financas.modules.banco_horas.infra.timesheet_ingestor import AddedTimesheet
+from financas.modules.banco_horas.infra.timesheet_repository import TimesheetData, TimesheetRepository
+from financas.modules.banco_horas.report import BankReport, DayReport, HistoryItem, PaymentReport, PeriodReport
+from financas.payslips import PayrollProfile, PayrollProfileProvider, PayslipRepository
+from financas.payslips.profile import BANK_PREFIX, DSR_PREFIX
 
 
 class BancoHorasService:

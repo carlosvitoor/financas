@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from ...core.payroll import BusinessCalendar
-from ...payslips import Payslip, PayslipKind
-from ..salario.api import BANK_PREFIXES, BankPayment, Basis, sum_lines, thirteenth_plan
+from financas.core.payroll import BusinessCalendar
+from financas.modules.salario.api import BANK_PREFIXES, BankPayment, Basis, sum_lines, thirteenth_plan
+from financas.payslips import Payslip, PayslipKind
 
 D = Decimal
 RATE = D("0.08")

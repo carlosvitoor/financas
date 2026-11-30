@@ -9,9 +9,9 @@ from pathlib import Path
 
 import uvicorn
 
-from .app import create_app
-from .core import warmup
-from .settings import Settings
+from financas.app import create_app
+from financas.core import warmup
+from financas.settings import Settings
 
 
 def main() -> None:

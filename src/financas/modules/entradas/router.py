@@ -4,13 +4,13 @@ from datetime import date
 
 from fastapi import APIRouter, Depends
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.flows import ENTRADA
-from ..fluxo.api import collect
-from .presenter import present_income
-from .schemas import IncomeOut
-from .service import EntradasService
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.flows import ENTRADA
+from financas.modules.entradas.presenter import present_income
+from financas.modules.entradas.schemas import IncomeOut
+from financas.modules.entradas.service import EntradasService
+from financas.modules.fluxo.api import collect
 
 router = APIRouter(prefix="/api/entradas", tags=["entradas"])
 

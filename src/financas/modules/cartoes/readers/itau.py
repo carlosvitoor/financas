@@ -16,9 +16,9 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from ....core.money import parse_money
-from ....core.readers import Reader
-from ..models import Statement, Transaction
+from financas.core.money import parse_money
+from financas.core.readers import Reader
+from financas.modules.cartoes.models import Statement, Transaction
 
 # data, descrição e o PRIMEIRO valor depois dela (o resto da linha pode ser texto da outra coluna)
 _TXN = re.compile(r"^(\d{2})/(\d{2})(?!/)\s*(\D.*?)\s+(-\s?)?(\d{1,3}(?:\.\d{3})*,\d{2})(?:\s+[^\d\s-].*)?$")

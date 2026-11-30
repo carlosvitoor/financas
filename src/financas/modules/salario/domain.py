@@ -12,9 +12,9 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 
-from ...core.irrf import irrf
-from ...core.payroll import BusinessCalendar, payday
-from ...payslips import Payslip, PayslipKind
+from financas.core.irrf import irrf
+from financas.core.payroll import BusinessCalendar, payday
+from financas.payslips import Payslip, PayslipKind
 
 D = Decimal
 VARIABLE_PREFIXES = (

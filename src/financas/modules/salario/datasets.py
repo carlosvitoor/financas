@@ -6,11 +6,11 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
-from ...core.datasets import DATE, HOURS, MONEY, MONTH, NUMBER, TEXT, Dataset, DatasetSpec, Field
-from ...core.errors import AppError
-from ...payslips import Payslip, PayslipKind
-from ..banco_horas.api import bank_hours_service
-from .domain import BANK_PREFIXES, cash_day, sum_lines
+from financas.core.datasets import DATE, HOURS, MONEY, MONTH, NUMBER, TEXT, Dataset, DatasetSpec, Field
+from financas.core.errors import AppError
+from financas.modules.banco_horas.api import bank_hours_service
+from financas.modules.salario.domain import BANK_PREFIXES, cash_day, sum_lines
+from financas.payslips import Payslip, PayslipKind
 
 D = Decimal
 KIND_LABELS = {

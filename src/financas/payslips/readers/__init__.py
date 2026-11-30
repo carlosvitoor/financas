@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ...core.readers import Readers
+from financas.core.readers import Readers
 
 
 def first_page(path: Path) -> str:

@@ -57,6 +57,7 @@ select = [
   "PERF", "TRY", "ERA", # desempenho, exceções, código comentado
   "PT",                 # boas práticas de pytest
   "I",                  # ordem dos imports
+  "TID",                # imports absolutos (financas.x): mover uma pasta não quebra nada
 ]
 ignore = [
   "E501",    # tamanho de linha fica com o formatador (ruff format)
@@ -64,6 +65,9 @@ ignore = [
   "RUF001", "RUF002", "RUF003",  # texto em português usa "×", "–" e afins de propósito
   "N817",    # `Decimal as D`: convenção do projeto para valores em dinheiro
 ]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

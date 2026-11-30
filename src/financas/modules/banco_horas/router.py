@@ -5,17 +5,17 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.errors import InvalidFileError
-from ...core.filecache import FileCache
-from .domain.rules import BankRules
-from .infra.timesheet_ingestor import TimesheetIngestor
-from .infra.timesheet_repository import TimesheetRepository
-from .infra.timesheet_store import TimesheetStore
-from .presenter import present_days, present_ingestion, present_summary
-from .schemas import DayOut, IngestionOut, SummaryOut, UploadOut
-from .service import BancoHorasService
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.errors import InvalidFileError
+from financas.core.filecache import FileCache
+from financas.modules.banco_horas.domain.rules import BankRules
+from financas.modules.banco_horas.infra.timesheet_ingestor import TimesheetIngestor
+from financas.modules.banco_horas.infra.timesheet_repository import TimesheetRepository
+from financas.modules.banco_horas.infra.timesheet_store import TimesheetStore
+from financas.modules.banco_horas.presenter import present_days, present_ingestion, present_summary
+from financas.modules.banco_horas.schemas import DayOut, IngestionOut, SummaryOut, UploadOut
+from financas.modules.banco_horas.service import BancoHorasService
 
 router = APIRouter(prefix="/api/banco-horas", tags=["banco-horas"])
 RULES = BankRules()

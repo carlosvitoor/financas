@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...core.datasets import BOOL, DATE, MONEY, TEXT, Dataset, DatasetSpec, Field
-from .analysis import load_account
-from .classify import ENTRADA, IGNORE
+from financas.core.datasets import BOOL, DATE, MONEY, TEXT, Dataset, DatasetSpec, Field
+from financas.modules.conta.analysis import load_account
+from financas.modules.conta.classify import ENTRADA, IGNORE
 
 
 def _load(ctx, today: date) -> Dataset:

@@ -11,7 +11,7 @@ import os
 import threading
 from pathlib import Path
 
-from .classify import ENTRADA, SAIDA
+from financas.modules.conta.classify import ENTRADA, SAIDA
 
 _LOCK = threading.Lock()
 

@@ -6,13 +6,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
-from .core.calendar import BrazilCalendar
-from .core.categorias import Taxonomy
-from .core.filecache import FileCache
-from .core.preferences import Preferences
-from .core.sources import FolderSource
-from .payslips import PayrollProfileProvider, PayslipRepository
-from .settings import Settings
+from financas.core.calendar import BrazilCalendar
+from financas.core.categorias import Taxonomy
+from financas.core.filecache import FileCache
+from financas.core.preferences import Preferences
+from financas.core.sources import FolderSource
+from financas.payslips import PayrollProfileProvider, PayslipRepository
+from financas.settings import Settings
 
 T = TypeVar("T")
 

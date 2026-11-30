@@ -9,10 +9,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from ...core.errors import InvalidFileError
-from ...core.money import parse_money
-from .domain import StockError, check_sale, product_key, stock
-from .sheet import (
+from financas.core.errors import InvalidFileError
+from financas.core.money import parse_money
+from financas.modules.mercado_livre.domain import StockError, check_sale, product_key, stock
+from financas.modules.mercado_livre.sheet import (
     SALES,
     SPECS,
     STOCK,

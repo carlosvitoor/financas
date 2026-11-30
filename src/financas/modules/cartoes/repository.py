@@ -14,10 +14,10 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ...core.errors import InvalidFileError
-from ...core.filecache import FileCache
-from .models import Statement
-from .readers import READERS
+from financas.core.errors import InvalidFileError
+from financas.core.filecache import FileCache
+from financas.modules.cartoes.models import Statement
+from financas.modules.cartoes.readers import READERS
 
 
 def parse_statement(path: Path, card: str) -> Statement:

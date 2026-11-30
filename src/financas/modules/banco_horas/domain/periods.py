@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from .models import SubPeriod
-from .rules import BankRules
+from financas.modules.banco_horas.domain.models import SubPeriod
+from financas.modules.banco_horas.domain.rules import BankRules
 
 
 def _add_months(day: date, months: int) -> date:

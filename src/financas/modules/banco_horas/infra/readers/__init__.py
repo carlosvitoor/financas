@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .....core.readers import Readers
+from financas.core.readers import Readers
 
 
 def header_cells(path: Path) -> str:

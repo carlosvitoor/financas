@@ -14,9 +14,9 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from ....core.readers import Reader
-from ..models import Statement, Transaction
-from .itau import merchant_key
+from financas.core.readers import Reader
+from financas.modules.cartoes.models import Statement, Transaction
+from financas.modules.cartoes.readers.itau import merchant_key
 
 MONTHS = {
     m: i for i, m in enumerate(("JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"), 1)

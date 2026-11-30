@@ -7,10 +7,10 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.errors import InvalidFileError
-from .service import Report, Settings, SettingsStore, build
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.errors import InvalidFileError
+from financas.modules.economia.service import Report, Settings, SettingsStore, build
 
 router = APIRouter(prefix="/api/economia", tags=["economia"])
 D = Decimal

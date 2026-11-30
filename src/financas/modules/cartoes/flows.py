@@ -10,10 +10,10 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
-from ...core.flows import SAIDA, FlowItem, FlowResult, FlowSource, slug
-from .analysis import categorize, commitments, display_names, installments, subscriptions
-from .categories import CategoryStore
-from .repository import StatementRepository
+from financas.core.flows import SAIDA, FlowItem, FlowResult, FlowSource, slug
+from financas.modules.cartoes.analysis import categorize, commitments, display_names, installments, subscriptions
+from financas.modules.cartoes.categories import CategoryStore
+from financas.modules.cartoes.repository import StatementRepository
 
 HISTORY_WINDOW = 7
 

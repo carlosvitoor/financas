@@ -22,10 +22,10 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ..cartoes.api import card_rules, categorize, display_names, load_cards
-from ..conta.api import OTHER_CARD, PEOPLE, SAIDA, UNCATEGORIZED, Tag, load_account
-from .budget import CategoryUse, Cut, budget, kind_of, stopped
-from .store import Settings, SettingsStore
+from financas.modules.cartoes.api import card_rules, categorize, display_names, load_cards
+from financas.modules.conta.api import OTHER_CARD, PEOPLE, SAIDA, UNCATEGORIZED, Tag, load_account
+from financas.modules.economia.budget import CategoryUse, Cut, budget, kind_of, stopped
+from financas.modules.economia.store import Settings, SettingsStore
 
 D = Decimal
 # Necessidade x desejo, meses recentes e "você parou" vêm das suas preferências (core/preferences.py).
@@ -124,7 +124,7 @@ class Report:
 
 def normal_salary(ctx, year: int) -> tuple[Decimal, str] | None:
     """Salário de um mês normal: o mês mais recente com adiantamento + folha e sem hora extra, 13º, férias ou PLR."""
-    from ..extrato.api import salary_statement
+    from financas.modules.extrato.api import salary_statement
 
     by: dict[str, list] = defaultdict(list)
     for d in salary_statement(ctx, year).deposits:
@@ -162,7 +162,7 @@ def _current_fixed_income(moves, today: date, window: int = 3) -> list[Line]:
 
 def _businesses(ctx, moves, period: list[Spend], recent: list[str], r: Decimal) -> list[Line]:
     """Resultado por mês de cada negócio: o que entrou dos clientes menos o que saiu para fornecedor/estoque."""
-    from ..negocios.api import load_businesses
+    from financas.modules.negocios.api import load_businesses
 
     lines = []
     for b in load_businesses(ctx.settings.sources.conta):
@@ -197,7 +197,7 @@ def _brl(v: Decimal) -> str:
 
 def _fixed_monthly(ctx, today: date) -> dict[str, Decimal]:
     """Valor por mês das despesas fixas cujo nome é a própria categoria (Aluguel, Condomínio, Luz, Terapia...)."""
-    from ..fixas.api import fixed_expenses as fixed_build
+    from financas.modules.fixas.api import fixed_expenses as fixed_build
 
     tax = ctx.taxonomy()
     out = {}

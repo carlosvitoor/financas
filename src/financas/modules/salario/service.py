@@ -5,10 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from datetime import date
 
-from ...core.calendar import BrazilCalendar
-from ...core.errors import AppError, MissingDataError
-from ...payslips import PayslipRepository
-from .domain import (
+from financas.core.calendar import BrazilCalendar
+from financas.core.errors import AppError, MissingDataError
+from financas.modules.salario.domain import (
     BankPayment,
     SalaryReport,
     actual_entries,
@@ -19,6 +18,7 @@ from .domain import (
     vacation_info,
     year_taxes,
 )
+from financas.payslips import PayslipRepository
 
 
 class SalarioService:

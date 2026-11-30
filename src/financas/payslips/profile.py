@@ -5,10 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from ..core.errors import MissingDataError, SourceUnavailableError
-from ..settings import PayrollSettings
-from .models import Payslip
-from .repository import PayslipRepository
+from financas.core.errors import MissingDataError, SourceUnavailableError
+from financas.payslips.models import Payslip
+from financas.payslips.repository import PayslipRepository
+from financas.settings import PayrollSettings
 
 BANK_PREFIX = "BANCO DE HORAS"
 DSR_PREFIX = "DESCANSO SEMANAL"

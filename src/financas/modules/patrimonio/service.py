@@ -20,11 +20,11 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ...core.errors import AppError
-from ..conta.api import Tag, load_account
-from .cycles import Cycle, Event, Pay, cycles
-from .events import OpenBill, add_months, card_events, fixed_bill_events, salary_events
-from .store import Saved, Store
+from financas.core.errors import AppError
+from financas.modules.conta.api import Tag, load_account
+from financas.modules.patrimonio.cycles import Cycle, Event, Pay, cycles
+from financas.modules.patrimonio.events import OpenBill, add_months, card_events, fixed_bill_events, salary_events
+from financas.modules.patrimonio.store import Saved, Store
 
 D = Decimal
 MONTHS_AHEAD = 3  # os próximos 3 meses inteiros (ex.: extrato até nov -> dez, jan e fev)
@@ -78,7 +78,7 @@ def build(ctx, today: date) -> Report:
     savings = (informed.value + sum((f.amount for f in moves), D(0))) if informed.value is not None else None
 
     try:
-        from ..fgts.api import fgts_service
+        from financas.modules.fgts.api import fgts_service
 
         fgts = D(str(fgts_service(ctx).report().estimate_today))
     except AppError:  # sem holerite/FGTS informado
@@ -110,7 +110,7 @@ def build(ctx, today: date) -> Report:
         + bills
         + fixed_bill_events(ctx, account, account_day, until_events, today)
     )
-    from ..economia.api import normal_salary
+    from financas.modules.economia.api import normal_salary
 
     normal = normal_salary(ctx, account_day.year)
     report.normal_salary = normal[0] if normal else D(0)

@@ -6,13 +6,13 @@ from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal
 
-from ...core import money
-from ...core.calendar import BrazilCalendar
-from ...core.errors import AppError, InvalidFileError, MissingDataError
-from ...payslips import PayslipRepository
-from ..salario.api import BankPayment, build_basis
-from .domain import FgtsReport, InformedBalance, build_report
-from .store import FgtsStore
+from financas.core import money
+from financas.core.calendar import BrazilCalendar
+from financas.core.errors import AppError, InvalidFileError, MissingDataError
+from financas.modules.fgts.domain import FgtsReport, InformedBalance, build_report
+from financas.modules.fgts.store import FgtsStore
+from financas.modules.salario.api import BankPayment, build_basis
+from financas.payslips import PayslipRepository
 
 
 class InvalidInputError(InvalidFileError):

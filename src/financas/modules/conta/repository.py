@@ -16,10 +16,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from ...core.errors import InvalidFileError
-from ...core.filecache import FileCache
-from .models import AccountStatement, Entry
-from .readers import READERS
+from financas.core.errors import InvalidFileError
+from financas.core.filecache import FileCache
+from financas.modules.conta.models import AccountStatement, Entry
+from financas.modules.conta.readers import READERS
 
 STANDARD = re.compile(r"^[a-z0-9-]+_\d{4}-\d{2}(-\d{2}_a_\d{4}-\d{2}-\d{2})?\.pdf$")
 _LOCK = threading.Lock()

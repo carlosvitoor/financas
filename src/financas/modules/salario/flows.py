@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...core.errors import AppError
-from ...core.flows import ENTRADA, FlowItem, FlowResult, FlowSource
-from .presenter import LABELS
+from financas.core.errors import AppError
+from financas.core.flows import ENTRADA, FlowItem, FlowResult, FlowSource
+from financas.modules.salario.presenter import LABELS
 
 
 def salary_flows(ctx, year: int, today: date) -> FlowResult:
-    from .router import get_service
+    from financas.modules.salario.router import get_service
 
     result = FlowResult(
         sources=[FlowSource("salario", "Salário", ENTRADA, "#/salario")],

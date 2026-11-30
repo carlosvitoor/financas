@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ...core.flows import FlowResult
+from financas.core.flows import FlowResult
 
 D = Decimal
 # Ordem preferida das categorias conhecidas; categorias novas vêm depois, pelo total.

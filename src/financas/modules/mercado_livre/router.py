@@ -7,13 +7,13 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.errors import InvalidFileError
-from .presenter import present_summary
-from .schemas import PurchaseIn, SaleIn, SavedOut, SummaryOut, UploadOut
-from .service import MercadoLivreService, spec_for
-from .sheet import build_template
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.errors import InvalidFileError
+from financas.modules.mercado_livre.presenter import present_summary
+from financas.modules.mercado_livre.schemas import PurchaseIn, SaleIn, SavedOut, SummaryOut, UploadOut
+from financas.modules.mercado_livre.service import MercadoLivreService, spec_for
+from financas.modules.mercado_livre.sheet import build_template
 
 router = APIRouter(prefix="/api/mercado-livre", tags=["mercado-livre"])
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024

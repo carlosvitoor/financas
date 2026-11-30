@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from ..core.filecache import FileCache
-from ..core.sources import FolderSource, SourceFile
-from .models import Payslip, PayslipKind
-from .readers import READERS
+from financas.core.filecache import FileCache
+from financas.core.sources import FolderSource, SourceFile
+from financas.payslips.models import Payslip, PayslipKind
+from financas.payslips.readers import READERS
 
 
 class PayslipRepository:

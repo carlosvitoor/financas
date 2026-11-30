@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from .domain import FgtsReport, InformedBalance, annual
-from .schemas import DepositOut, FgtsOut, InformedOut
+from financas.modules.fgts.domain import FgtsReport, InformedBalance, annual
+from financas.modules.fgts.schemas import DepositOut, FgtsOut, InformedOut
 
 
 def _f(value: Decimal) -> float:

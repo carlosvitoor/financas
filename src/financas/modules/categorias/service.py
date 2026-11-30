@@ -10,9 +10,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from ...core.categorias import SAIDA, UNCATEGORIZED, Taxonomy
-from ..cartoes.api import CategoryStore, card_rules, categorize, display_names, load_cards
-from ..conta.api import IGNORE, OTHER_CARD, PEOPLE, load_account
+from financas.core.categorias import SAIDA, UNCATEGORIZED, Taxonomy
+from financas.modules.cartoes.api import CategoryStore, card_rules, categorize, display_names, load_cards
+from financas.modules.conta.api import IGNORE, OTHER_CARD, PEOPLE, load_account
 
 D = Decimal
 
@@ -102,7 +102,7 @@ def build(ctx, year: int) -> Report:
 
 def classify(ctx, source: str, key: str, direction: str, category: str | None) -> None:
     """Grava a categoria de um estabelecimento (cartão) ou de uma contraparte (conta)."""
-    from ..conta.api import RuleStore
+    from financas.modules.conta.api import RuleStore
 
     if source == "cartao":
         CategoryStore(ctx.settings.sources.cartoes / "categorias.json").save(key, category)

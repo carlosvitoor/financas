@@ -13,9 +13,9 @@ from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
-from ...core.categorias import SAIDA, Taxonomy
-from .categories import UNCATEGORIZED
-from .models import Statement, Transaction
+from financas.core.categorias import SAIDA, Taxonomy
+from financas.modules.cartoes.categories import UNCATEGORIZED
+from financas.modules.cartoes.models import Statement, Transaction
 
 D = Decimal
 # Serviços de assinatura conhecidos: basta aparecer em 2 faturas para contar.

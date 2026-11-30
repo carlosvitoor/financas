@@ -6,12 +6,12 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.errors import InvalidFileError
-from .cycles import Cycle, Event, Pay
-from .service import Report, build
-from .store import Store
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.errors import InvalidFileError
+from financas.modules.patrimonio.cycles import Cycle, Event, Pay
+from financas.modules.patrimonio.service import Report, build
+from financas.modules.patrimonio.store import Store
 
 router = APIRouter(prefix="/api/patrimonio", tags=["patrimonio"])
 D = Decimal
@@ -175,7 +175,7 @@ def savings(body: SavingsIn, ctx: AppContext = Depends(get_context)) -> SavedOut
         raise InvalidFileError("O saldo não pode ser negativo.")
     Store(ctx.settings.sources.processed / "patrimonio.json").save(D(str(body.value)), body.day or dt.date.today())
     # a reserva de emergência (Onde economizar) usa o mesmo saldo
-    from ..economia.api import SettingsStore
+    from financas.modules.economia.api import SettingsStore
 
     store = SettingsStore(ctx.settings.sources.processed / "economia.json")
     s = store.load()

@@ -6,8 +6,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Protocol
 
-from .models import DayRecord
-from .rules import BankRules
+from financas.modules.banco_horas.domain.models import DayRecord
+from financas.modules.banco_horas.domain.rules import BankRules
 
 SATURDAY = 5
 

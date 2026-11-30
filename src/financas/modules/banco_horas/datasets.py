@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from ...core.datasets import BOOL, DATE, HOURS, MONEY, TEXT, Dataset, DatasetSpec, Field
-from ...core.errors import AppError
+from financas.core.datasets import BOOL, DATE, HOURS, MONEY, TEXT, Dataset, DatasetSpec, Field
+from financas.core.errors import AppError
 
 KINDS = {"workday": "Dia útil", "saturday": "Sábado", "sunday": "Domingo", "holiday": "Feriado"}
 H = Decimal(60)
@@ -17,7 +17,7 @@ def _hours(minutes) -> Decimal:
 
 
 def _load(ctx, today: date) -> Dataset:
-    from .router import RULES, build_service
+    from financas.modules.banco_horas.router import RULES, build_service
 
     service = build_service(ctx, projection=False)
     days = service.all_days()

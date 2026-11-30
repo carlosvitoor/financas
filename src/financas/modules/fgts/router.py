@@ -4,14 +4,14 @@ from datetime import date
 
 from fastapi import APIRouter, Depends
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ..banco_horas.api import bank_hours_service as build_bank_service
-from ..salario.api import BankPayment
-from .presenter import present_fgts
-from .schemas import FgtsOut, InformIn
-from .service import FgtsService
-from .store import FgtsStore
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.modules.banco_horas.api import bank_hours_service as build_bank_service
+from financas.modules.fgts.presenter import present_fgts
+from financas.modules.fgts.schemas import FgtsOut, InformIn
+from financas.modules.fgts.service import FgtsService
+from financas.modules.fgts.store import FgtsStore
+from financas.modules.salario.api import BankPayment
 
 router = APIRouter(prefix="/api/fgts", tags=["fgts"])
 

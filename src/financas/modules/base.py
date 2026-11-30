@@ -11,9 +11,9 @@ from fastapi import APIRouter
 if TYPE_CHECKING:
     from datetime import date
 
-    from ..context import AppContext
-    from ..core.datasets import DatasetSpec
-    from ..core.flows import FlowResult
+    from financas.context import AppContext
+    from financas.core.datasets import DatasetSpec
+    from financas.core.flows import FlowResult
 
 # Grupos do menu lateral, na ordem em que aparecem.
 GROUPS = ("Visão geral", "Entradas", "Saídas", "Patrimônio")

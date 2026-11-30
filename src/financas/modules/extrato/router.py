@@ -6,12 +6,12 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.categorias import ENTRADA, SAIDA
-from .salario import KIND_LABEL, annual
-from .salario import build as build_statement
-from .service import CHECKED, LINKS, UNEXPLAINED, Report, build
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.categorias import ENTRADA, SAIDA
+from financas.modules.extrato.salario import KIND_LABEL, annual
+from financas.modules.extrato.salario import build as build_statement
+from financas.modules.extrato.service import CHECKED, LINKS, UNEXPLAINED, Report, build
 
 router = APIRouter(prefix="/api/extrato", tags=["extrato"])
 D = Decimal
@@ -80,7 +80,7 @@ def _brl(v: Decimal) -> str:
 
 def _checks(ctx, year: int) -> dict[str, tuple[str, str]]:
     """Conferências de Entradas x Saídas (extrato x holerites/faturas) no ano, por assunto."""
-    from ..fluxo.api import FluxoService, collect
+    from financas.modules.fluxo.api import FluxoService, collect
 
     today = dt.date.today()
     report = FluxoService(lambda y: collect(ctx, y, today), today).report(year)

@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from .domain import InformedBalance
+from financas.modules.fgts.domain import InformedBalance
 
 
 class FgtsStore:

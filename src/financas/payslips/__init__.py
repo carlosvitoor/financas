@@ -1,8 +1,8 @@
 """Holerites: contexto compartilhado entre módulos (banco de horas, salário, ...)."""
 
-from .models import Payslip, PayslipKind, PayslipLine, VacationInfo
-from .profile import PayrollProfile, PayrollProfileProvider
-from .repository import PayslipRepository
+from financas.payslips.models import Payslip, PayslipKind, PayslipLine, VacationInfo
+from financas.payslips.profile import PayrollProfile, PayrollProfileProvider
+from financas.payslips.repository import PayslipRepository
 
 __all__ = [
     "PayrollProfile",

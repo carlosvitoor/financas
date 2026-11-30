@@ -3,7 +3,7 @@
 Não declara `flows`: as mesmas despesas já entram em Entradas x Saídas pela conta e pelos cartões.
 """
 
-from ..base import ModuleSpec
-from .router import router
+from financas.modules.base import ModuleSpec
+from financas.modules.fixas.router import router
 
 SPEC = ModuleSpec(id="fixas", title="Despesas fixas", router=router, group="Saídas")

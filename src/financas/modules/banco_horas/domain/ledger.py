@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
 
-from .models import DayRecord
+from financas.modules.banco_horas.domain.models import DayRecord
 
 
 @dataclass(frozen=True)

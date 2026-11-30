@@ -20,8 +20,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from enum import Enum
 
-from ...core.categorias import Taxonomy
-from .models import Entry
+from financas.core.categorias import Taxonomy
+from financas.modules.conta.models import Entry
 
 D = Decimal
 ENTRADA, SAIDA = "entrada", "saida"

@@ -3,7 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import NamedTuple
 
-from .rules import BankRules
+from financas.modules.banco_horas.domain.rules import BankRules
 
 
 class CapResult(NamedTuple):

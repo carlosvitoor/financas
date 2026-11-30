@@ -3,9 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from ..domain.models import DayRecord
-from .timesheet_ingestor import AddedTimesheet, IngestionReport, TimesheetIngestor
-from .timesheet_store import CycleLedger
+from financas.modules.banco_horas.domain.models import DayRecord
+from financas.modules.banco_horas.infra.timesheet_ingestor import AddedTimesheet, IngestionReport, TimesheetIngestor
+from financas.modules.banco_horas.infra.timesheet_store import CycleLedger
 
 
 @dataclass(frozen=True)

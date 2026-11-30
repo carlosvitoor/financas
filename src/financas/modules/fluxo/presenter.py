@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from ...core.flows import ENTRADA, SAIDA
-from .schemas import (
+from financas.core.flows import ENTRADA, SAIDA
+from financas.modules.fluxo.schemas import (
     BalanceOut,
     BestWorstOut,
     CategoryOut,
@@ -16,7 +16,7 @@ from .schemas import (
     ReasonOut,
     SourceOut,
 )
-from .service import FlowReport
+from financas.modules.fluxo.service import FlowReport
 
 D = Decimal
 MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]

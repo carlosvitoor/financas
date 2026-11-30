@@ -4,13 +4,13 @@ from datetime import date
 
 from fastapi import APIRouter, Depends
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ..banco_horas.api import bank_hours_service as build_bank_service
-from .domain import BankPayment
-from .presenter import present_salary
-from .schemas import SalaryOut
-from .service import SalarioService
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.modules.banco_horas.api import bank_hours_service as build_bank_service
+from financas.modules.salario.domain import BankPayment
+from financas.modules.salario.presenter import present_salary
+from financas.modules.salario.schemas import SalaryOut
+from financas.modules.salario.service import SalarioService
 
 router = APIRouter(prefix="/api/salario", tags=["salario"])
 

@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Generic, TypeVar
 
-from .errors import InvalidFileError
+from financas.core.errors import InvalidFileError
 
 T = TypeVar("T")
 

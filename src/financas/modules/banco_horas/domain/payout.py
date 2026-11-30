@@ -6,8 +6,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
-from ....core.units import MINUTES_PER_HOUR
-from .rules import BankRules, PayoutTier
+from financas.core.units import MINUTES_PER_HOUR
+from financas.modules.banco_horas.domain.rules import BankRules, PayoutTier
 
 
 def payout_gross(balance_minutes: Decimal, hourly_rate: Decimal, tiers: Sequence[PayoutTier]) -> Decimal:

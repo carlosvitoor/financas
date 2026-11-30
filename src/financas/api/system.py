@@ -5,9 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from ..context import AppContext
-from ..modules import MODULES
-from .deps import get_context
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.modules import MODULES
 
 router = APIRouter(prefix="/api", tags=["sistema"])
 

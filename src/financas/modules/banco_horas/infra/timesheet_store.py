@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
-from ..domain.ledger import DayChange, StoredDay
-from ..domain.models import DayRecord
+from financas.modules.banco_horas.domain.ledger import DayChange, StoredDay
+from financas.modules.banco_horas.domain.models import DayRecord
 
 _VERSION = 1
 

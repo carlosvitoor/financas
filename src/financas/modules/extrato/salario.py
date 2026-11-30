@@ -12,8 +12,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ...payslips import Payslip
-from ..conta.api import Tag, load_account
+from financas.modules.conta.api import Tag, load_account
+from financas.payslips import Payslip
 
 D = Decimal
 WINDOW_DAYS = 45  # depósito e holerite de mesmo líquido, a até 45 dias: é o par

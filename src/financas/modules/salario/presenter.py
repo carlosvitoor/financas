@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from .domain import Category, SalaryReport
-from .schemas import (
+from financas.modules.salario.domain import Category, SalaryReport
+from financas.modules.salario.schemas import (
     CategoryOut,
     EntryOut,
     FixedMonthOut,

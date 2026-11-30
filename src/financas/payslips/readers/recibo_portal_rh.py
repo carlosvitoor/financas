@@ -8,8 +8,8 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from ...core.readers import Reader
-from ..models import Payslip, PayslipKind, PayslipLine, VacationInfo
+from financas.core.readers import Reader
+from financas.payslips.models import Payslip, PayslipKind, PayslipLine, VacationInfo
 
 # Código, descrição, referência e um ou dois valores (alguns recibos omitem a coluna zerada).
 _LINE = re.compile(r"^(\d{4})\s+(.+?)\s+([\d.,]+)\s+R\$\s*([\d.,]+)(?:\s+R\$\s*([\d.,]+))?\s*$")

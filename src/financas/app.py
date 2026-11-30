@@ -11,13 +11,13 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__
-from .api import system
-from .context import AppContext
-from .core.errors import AppError
-from .core.snapshot import VersionedCache, data_version, watched_paths
-from .modules import MODULES
-from .settings import PROJECT_ROOT, Settings
+from financas import __version__
+from financas.api import system
+from financas.context import AppContext
+from financas.core.errors import AppError
+from financas.core.snapshot import VersionedCache, data_version, watched_paths
+from financas.modules import MODULES
+from financas.settings import PROJECT_ROOT, Settings
 
 WEB_DIR = PROJECT_ROOT / "web"
 

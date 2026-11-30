@@ -7,13 +7,13 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
-from ...core.categorias import Taxonomy
-from ..cartoes.api import CategoryStore
-from .analysis import Account, analyze, card_bills, card_folders
-from .classify import ENTRADA, IGNORE, PEOPLE, SAIDA, UNCATEGORIZED, Movement, Tag
-from .groups import totals as group_totals
-from .repository import AccountRepository
-from .schemas import (
+from financas.core.categorias import Taxonomy
+from financas.modules.cartoes.api import CategoryStore
+from financas.modules.conta.analysis import Account, analyze, card_bills, card_folders
+from financas.modules.conta.classify import ENTRADA, IGNORE, PEOPLE, SAIDA, UNCATEGORIZED, Movement, Tag
+from financas.modules.conta.groups import totals as group_totals
+from financas.modules.conta.repository import AccountRepository
+from financas.modules.conta.schemas import (
     CategoryOut,
     CategoryRowOut,
     CounterpartOut,
@@ -29,7 +29,7 @@ from .schemas import (
     SummaryOut,
     TopOut,
 )
-from .store import RuleStore
+from financas.modules.conta.store import RuleStore
 
 D = Decimal
 

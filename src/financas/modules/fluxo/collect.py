@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...core.errors import AppError
-from ...core.flows import FlowResult
+from financas.core.errors import AppError
+from financas.core.flows import FlowResult
 
 
 def collect(ctx, year: int, today: date, direction: str | None = None) -> FlowResult:
     """Fluxo de todos os módulos (ou só de uma direção). Um módulo com erro vira aviso."""
-    from .. import MODULES  # importado aqui: este módulo também faz parte de MODULES
+    from financas.modules import MODULES  # importado aqui: este módulo também faz parte de MODULES
 
     total = FlowResult()
     for module in MODULES:

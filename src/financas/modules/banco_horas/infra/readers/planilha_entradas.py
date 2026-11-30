@@ -6,8 +6,8 @@ import re
 from datetime import date, datetime
 from pathlib import Path
 
-from .....core.readers import Reader
-from ...domain.models import DayRecord
+from financas.core.readers import Reader
+from financas.modules.banco_horas.domain.models import DayRecord
 
 _TIME = re.compile(r"^(\d{1,2}):(\d{2})(?::\d{2})?$")
 _WEEKDAY = re.compile(r"^(seg|ter|qua|qui|sex|s[áa]b|dom)", re.I)

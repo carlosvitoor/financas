@@ -3,7 +3,7 @@
 Não declara `flows`: só analisa o que as outras fontes já trazem.
 """
 
-from ..base import ModuleSpec
-from .router import router
+from financas.modules.base import ModuleSpec
+from financas.modules.economia.router import router
 
 SPEC = ModuleSpec(id="economia", title="Onde economizar", router=router, group="Visão geral")

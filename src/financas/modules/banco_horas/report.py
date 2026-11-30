@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ...payslips import PayrollProfile
-from .domain.models import SubPeriod
-from .domain.payout import HourValue
+from financas.modules.banco_horas.domain.models import SubPeriod
+from financas.modules.banco_horas.domain.payout import HourValue
+from financas.payslips import PayrollProfile
 
 
 @dataclass(frozen=True)
