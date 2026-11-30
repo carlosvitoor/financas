@@ -1,0 +1,26 @@
+# Análise de segurança do GitHub (CodeQL): gratuita em repositório público.
+name: codeql
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  schedule:
+    - cron: "0 9 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analisar:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        linguagem: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.linguagem }}
+      - uses: github/codeql-action/analyze@v3

@@ -1,0 +1,43 @@
+# Versão: quando um PR de release/x.y.z (ou hotfix/x.y.z) entra em main, cria a tag vx.y.z,
+# publica a Release com as mudanças e abre o PR de volta main -> develop (nada se perde).
+name: versao
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  publicar:
+    if: github.event.pull_request.merged && (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Versão a partir do nome da branch
+        id: versao
+        env:
+          ORIGEM: ${{ github.head_ref }}
+        run: |
+          versao="${ORIGEM#*/}"
+          if ! echo "$versao" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Nome '$ORIGEM' precisa ser release/x.y.z ou hotfix/x.y.z"; exit 1
+          fi
+          echo "tag=v$versao" >> "$GITHUB_OUTPUT"
+      - name: Tag e Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.versao.outputs.tag }}
+        run: gh release create "$TAG" --target main --title "$TAG" --generate-notes
+      - name: PR de volta para develop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.versao.outputs.tag }}
+        run: |
+          gh pr create --base develop --head main --title "Volta $TAG para develop" \
+            --body "Leva para develop o que entrou em main com $TAG (correções da release/hotfix)." || true

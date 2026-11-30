@@ -1,4 +1,4 @@
-"""Holerite da BRQ (recibo do portal de RH). O texto vira modelo em `parse_payslip_text` (função pura)."""
+"""Holerite no layout "recibo do portal de RH". O texto vira modelo em `parse_payslip_text` (função pura)."""
 
 from __future__ import annotations
 
@@ -141,4 +141,4 @@ def detects(text: str) -> bool:
     return "Total de Descontos" in text and "DATA DO PAGAMENTO" in text
 
 
-READER = Reader(id="brq", name="BRQ (recibo do portal)", detects=detects, parse=parse_payslip_pdf)
+READER = Reader(id="recibo_portal_rh", name="Recibo do portal de RH", detects=detects, parse=parse_payslip_pdf)

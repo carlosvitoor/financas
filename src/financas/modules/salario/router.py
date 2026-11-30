@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 
 from ...api.deps import get_context
 from ...context import AppContext
 from ..banco_horas.api import bank_hours_service as build_bank_service
 from .domain import BankPayment
+from .extrato import KIND_LABEL, annual
+from .extrato import build as build_statement
 from .presenter import present_salary
 from .schemas import SalaryOut
 from .service import SalarioService
@@ -38,13 +42,6 @@ def summary(
 
 
 # ---- salário pelo extrato -------------------------------------------------------------------
-
-from decimal import Decimal  # noqa: E402
-
-from pydantic import BaseModel  # noqa: E402
-
-from .extrato import KIND_LABEL, annual  # noqa: E402
-from .extrato import build as build_statement
 
 
 class PartOut(BaseModel):

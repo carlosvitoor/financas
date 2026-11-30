@@ -16,7 +16,7 @@ from financas.modules.salario.domain import (
     year_taxes,
 )
 from financas.payslips import Payslip, PayslipKind, PayslipLine
-from financas.payslips.readers.brq import parse_payslip_text
+from financas.payslips.readers.recibo_portal_rh import parse_payslip_text
 
 CAL = BrazilCalendar()
 

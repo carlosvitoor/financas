@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from financas.payslips.readers.brq import parse_br_number, parse_payslip_text
+from financas.payslips.readers.recibo_portal_rh import parse_br_number, parse_payslip_text
 
 SAMPLE = """Competência:
 10/2026

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Antes de cada commit, na sua máquina: privacidade (inclui sua lista em data/termos-privados.txt)
+# e padrão de código. Ative uma vez com: git config core.hooksPath .githooks
+PY=".venv/Scripts/python.exe"
+[ -x "$PY" ] || PY=".venv/bin/python"
+[ -x "$PY" ] || PY="python"
+
+"$PY" scripts/verificar_privacidade.py --staged || exit 1
+"$PY" -m ruff check src tests scripts --quiet || { echo "Padrão de código: rode 'python -m ruff check --fix' e confira o resto."; exit 1; }
+"$PY" -m ruff format --check src tests scripts --quiet || { echo "Formatação: rode 'python -m ruff format'."; exit 1; }

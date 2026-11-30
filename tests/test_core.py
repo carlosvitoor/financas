@@ -49,7 +49,7 @@ def test_readers_are_discovered_by_folder():
 
     assert [r.id for r in CARTOES.all()] == ["itau", "nubank"]
     assert [r.id for r in CONTA.all()] == ["itau"]
-    assert [r.id for r in HOLERITES.all()] == ["brq"]
+    assert [r.id for r in HOLERITES.all()] == ["recibo_portal_rh"]
     assert [r.id for r in PONTO.all()] == ["planilha_entradas"]
     for reader in CARTOES.all():
         assert {"bank", "payment_in_account", "name_in_account"} <= set(reader.meta)

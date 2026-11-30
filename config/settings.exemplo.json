@@ -1,0 +1,26 @@
+{
+  "host": "127.0.0.1",
+  "port": 8765,
+  "open_browser": true,
+  "sources": {
+    "timesheets": "data/ponto",
+    "payslips": "data/holerites",
+    "processed": "data/processado",
+    "mercado_livre": "data/mercado-livre",
+    "cartoes": "data/cartoes",
+    "conta": "data/conta"
+  },
+  "payroll": {
+    "salary": null,
+    "hours_divisor": 200,
+    "dsr_pct": null,
+    "ir_pct": null
+  },
+  "calendar": {
+    "extra_holidays": [],
+    "corpus_christi": false
+  },
+  "banco_horas": {
+    "projection": false
+  }
+}
