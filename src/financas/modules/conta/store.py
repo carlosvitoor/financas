@@ -3,6 +3,7 @@
 {"saida": {"MARIA EXEMPLO": "Moradia"}, "entrada": {"JOSE EXEMPLO": "Não contar"}}
 A regra vale para a contraparte inteira naquela direção (todos os lançamentos, passados e futuros).
 """
+
 from __future__ import annotations
 
 import json

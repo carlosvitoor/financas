@@ -4,6 +4,7 @@ Cada período vai do adiantamento até a véspera do próximo; o adiantamento e 
 contas que vencem nele. O que não cabe sai do cofrinho no dia do vencimento; o que sobra é o teto
 para o dia a dia. Extras (13º, férias, PLR) não entram no teto: voltam para o cofrinho.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -15,34 +16,35 @@ D = Decimal
 
 
 class Pay(str, Enum):
-    ADVANCE = "adiantamento"     # dia 15
-    PAYROLL = "folha"            # fim do mês
-    EXTRA = "extra"              # 13º, férias, PLR: não entra no teto
+    ADVANCE = "adiantamento"  # dia 15
+    PAYROLL = "folha"  # fim do mês
+    EXTRA = "extra"  # 13º, férias, PLR: não entra no teto
 
 
 @dataclass
 class Event:
     day: date
     label: str
-    amount: Decimal              # + entra, - sai
-    kind: str                    # "salário" | "fatura" | "conta fixa" | "cofrinho"
+    amount: Decimal  # + entra, - sai
+    kind: str  # "salário" | "fatura" | "conta fixa" | "cofrinho"
     detail: str = ""
-    pay: Pay | None = None       # salário: adiantamento, folha ou extra
+    pay: Pay | None = None  # salário: adiantamento, folha ou extra
 
 
 @dataclass
 class Cycle:
     """Do dia do adiantamento (15) até a véspera do próximo: adiantamento + folha pagam as contas desse período."""
+
     start: date
     end: date
-    salary: list[Event]           # o salário que abre o ciclo
-    extras: list[Event]           # 13º, férias...: não entram no teto, voltam para o cofrinho
-    bills: list[Event]            # faturas e contas fixas que vencem no ciclo
-    opening: Decimal = D(0)       # saldo da conta que já estava lá (só no primeiro ciclo)
-    from_previous: Decimal = D(0) # guardado no ciclo anterior para este
-    to_next: Decimal = D(0)       # guardar deste ciclo para o próximo (que não fecha sozinho)
+    salary: list[Event]  # o salário que abre o ciclo
+    extras: list[Event]  # 13º, férias...: não entram no teto, voltam para o cofrinho
+    bills: list[Event]  # faturas e contas fixas que vencem no ciclo
+    opening: Decimal = D(0)  # saldo da conta que já estava lá (só no primeiro ciclo)
+    from_previous: Decimal = D(0)  # guardado no ciclo anterior para este
+    to_next: Decimal = D(0)  # guardar deste ciclo para o próximo (que não fecha sozinho)
     withdrawals: list[Event] = field(default_factory=list)
-    room: Decimal = D(0)          # teto para o dia a dia e compras novas
+    room: Decimal = D(0)  # teto para o dia a dia e compras novas
     savings_end: Decimal = D(0)
 
     @property
@@ -86,14 +88,20 @@ def cycles(events: list[Event], opening: Decimal, savings: Decimal, after: date,
             break
         end = starts[i + 1] - timedelta(days=1) if i + 1 < len(starts) else until
         inside = [e for e in events if start <= e.day <= end]
-        out.append(Cycle(start, end, [e for e in inside if _regular(e)],
-                         [e for e in inside if e.pay is Pay.EXTRA],
-                         sorted((e for e in inside if e.amount < 0), key=lambda e: e.day)))
+        out.append(
+            Cycle(
+                start,
+                end,
+                [e for e in inside if _regular(e)],
+                [e for e in inside if e.pay is Pay.EXTRA],
+                sorted((e for e in inside if e.amount < 0), key=lambda e: e.day),
+            )
+        )
     if not out:
         return out
     out[0].opening = opening
     room = [c.opening + c.income - c.bills_total for c in out]
-    for i in range(len(out) - 1, 0, -1):   # o ciclo que não fecha pede ao anterior
+    for i in range(len(out) - 1, 0, -1):  # o ciclo que não fecha pede ao anterior
         if room[i] < 0 and room[i - 1] > 0:
             move = min(-room[i], room[i - 1])
             room[i - 1] -= move
@@ -105,7 +113,7 @@ def cycles(events: list[Event], opening: Decimal, savings: Decimal, after: date,
         available = c.opening + c.income + c.from_previous
         for b in c.bills:
             available += b.amount
-            if available < 0:   # o vencimento não cabe: tira do cofrinho antes de pagar
+            if available < 0:  # o vencimento não cabe: tira do cofrinho antes de pagar
                 take = -available
                 available = D(0)
                 cofre -= take

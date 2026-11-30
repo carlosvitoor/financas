@@ -1,4 +1,5 @@
 """Caso de uso: monta o relatório do banco de horas a partir dos dados e das regras."""
+
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -13,8 +14,8 @@ from .domain.caps import apply_monthly_caps
 from .domain.day_credit import daily_credit, is_off_day, worked_minutes
 from .domain.forecast import recent_pace
 from .domain.models import DayRecord, SubPeriod
-from .domain.periods import cycle_of
 from .domain.payout import hour_values, payout_gross
+from .domain.periods import cycle_of
 from .domain.rules import BankRules
 from .infra.timesheet_ingestor import AddedTimesheet
 from .infra.timesheet_repository import TimesheetData, TimesheetRepository
@@ -44,14 +45,14 @@ class BancoHorasService:
         data = self._timesheets.load()
         punched = sorted(day for day, record in data.days.items() if record.has_punches)
         if not punched:
-            raise MissingDataError("Nenhum registro de ponto encontrado. Coloque o espelho de ponto na pasta configurada.")
+            raise MissingDataError(
+                "Nenhum registro de ponto encontrado. Coloque o espelho de ponto na pasta configurada."
+            )
         profile = self._profiles.current()
         as_of = punched[-1]
         subperiods = cycle_of(as_of, self._rules)
         # Sem projeção, dias futuros valem 0h: tudo reflete só o ponto já batido.
-        pace, sample_days = (
-            self._pace(data.days, as_of, subperiods[0].start) if self._projection else (Decimal(0), 0)
-        )
+        pace, sample_days = self._pace(data.days, as_of, subperiods[0].start) if self._projection else (Decimal(0), 0)
 
         periods = [self._period_report(sp, data.days, as_of, pace) for sp in subperiods]
         balance_now = sum((self._applied_into_bank(p) for p in periods if p.period.start <= as_of), Decimal(0))
@@ -105,8 +106,13 @@ class BancoHorasService:
         return [
             DayReport(
                 day=r.day,
-                kind="holiday" if self._calendar.is_holiday(r.day) or "feriado" in r.day_type.lower()
-                else "sunday" if r.day.weekday() == 6 else "saturday" if r.day.weekday() == 5 else "workday",
+                kind="holiday"
+                if self._calendar.is_holiday(r.day) or "feriado" in r.day_type.lower()
+                else "sunday"
+                if r.day.weekday() == 6
+                else "saturday"
+                if r.day.weekday() == 5
+                else "workday",
                 punches=r.punches,
                 worked_minutes=worked_minutes(r, self._calendar, self._rules),
                 credit=daily_credit(r, self._calendar, self._rules),
@@ -121,13 +127,18 @@ class BancoHorasService:
         workdays = [
             daily_credit(r, self._calendar, self._rules)
             for r in sorted(days.values(), key=lambda r: r.day)
-            if r.day >= cycle_start and r.has_punches and r.day <= as_of
-            and r.day.weekday() < 5 and not is_off_day(r, self._calendar)
+            if r.day >= cycle_start
+            and r.has_punches
+            and r.day <= as_of
+            and r.day.weekday() < 5
+            and not is_off_day(r, self._calendar)
         ]
         sample = workdays[-self._rules.pace_window_days :]
         return recent_pace(workdays, self._rules.pace_window_days), len(sample)
 
-    def _period_report(self, period: SubPeriod, days: dict[date, DayRecord], as_of: date, pace: Decimal) -> PeriodReport:
+    def _period_report(
+        self, period: SubPeriod, days: dict[date, DayRecord], as_of: date, pace: Decimal
+    ) -> PeriodReport:
         applied = projected = Decimal(0)
         missing = absent = 0
         day = period.start

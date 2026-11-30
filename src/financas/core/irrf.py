@@ -4,6 +4,7 @@ Tabela vigente desde maio/2025, com desconto simplificado mensal. A partir de 20
 redutor da Lei 15.270/2025 (isenção até R$ 5.000 e redução parcial até R$ 7.350).
 Conferido contra os holerites reais (folhas de 2025/2026 e 13º de dez/2025).
 """
+
 from __future__ import annotations
 
 from decimal import ROUND_DOWN, Decimal

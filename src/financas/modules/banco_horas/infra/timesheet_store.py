@@ -1,4 +1,5 @@
 """Espaço de dados já processados: um arquivo JSON por ciclo do banco."""
+
 from __future__ import annotations
 
 import json
@@ -57,10 +58,18 @@ class TimesheetStore:
             for k, v in data["days"].items()
         }
         changes = [
-            DayChange(date.fromisoformat(c["day"]), tuple(c["old"]), tuple(c["new"]), c["src"], datetime.fromisoformat(c["at"]))
+            DayChange(
+                date.fromisoformat(c["day"]),
+                tuple(c["old"]),
+                tuple(c["new"]),
+                c["src"],
+                datetime.fromisoformat(c["at"]),
+            )
             for c in data.get("changes", [])
         ]
-        return CycleLedger(date.fromisoformat(data["cycle_start"]), date.fromisoformat(data["cycle_end"]), days, changes)
+        return CycleLedger(
+            date.fromisoformat(data["cycle_start"]), date.fromisoformat(data["cycle_end"]), days, changes
+        )
 
 
 def _to_json(ledger: CycleLedger) -> dict:
@@ -69,7 +78,12 @@ def _to_json(ledger: CycleLedger) -> dict:
         "cycle_start": ledger.start.isoformat(),
         "cycle_end": ledger.end.isoformat(),
         "days": {
-            d.isoformat(): {"p": list(s.record.punches), "t": s.record.day_type, "src": s.source, "mod": s.modified.isoformat()}
+            d.isoformat(): {
+                "p": list(s.record.punches),
+                "t": s.record.day_type,
+                "src": s.source,
+                "mod": s.modified.isoformat(),
+            }
             for d, s in sorted(ledger.days.items())
         },
         "changes": [

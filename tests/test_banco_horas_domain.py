@@ -64,7 +64,8 @@ def test_cycle_of_current_and_boundary_dates():
         (date(2027, 1, 11), date(2027, 2, 10)),
     ]
     last_day = cycle_of(date(2026, 10, 10), RULES)
-    assert last_day[0].start == date(2026, 6, 11) and last_day[-1].end == date(2026, 10, 10)
+    assert last_day[0].start == date(2026, 6, 11)
+    assert last_day[-1].end == date(2026, 10, 10)
 
 
 def test_monthly_caps():

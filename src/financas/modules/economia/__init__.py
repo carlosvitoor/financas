@@ -2,6 +2,7 @@
 
 Não declara `flows`: só analisa o que as outras fontes já trazem.
 """
+
 from ..base import ModuleSpec
 from .router import router
 

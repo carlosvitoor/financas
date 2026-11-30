@@ -23,9 +23,13 @@ def get_service(ctx: AppContext = Depends(get_context)) -> ContaService:
     root = ctx.settings.sources.conta
     cache = ctx.file_cache("conta")  # cada PDF só é lido de novo se mudar
     return ContaService(
-        AccountRepository(root, cache), RuleStore(root / "regras.json"),
-        CategoryStore(ctx.settings.sources.cartoes / "categorias.json"), date.today(), ctx.settings.sources.cartoes,
-        ctx.file_cache("cartoes"), ctx.taxonomy(),
+        AccountRepository(root, cache),
+        RuleStore(root / "regras.json"),
+        CategoryStore(ctx.settings.sources.cartoes / "categorias.json"),
+        date.today(),
+        ctx.settings.sources.cartoes,
+        ctx.file_cache("cartoes"),
+        ctx.taxonomy(),
     )
 
 
@@ -55,4 +59,6 @@ async def upload_statement(request: Request, service: ContaService = Depends(get
     statement, replaced = await run_in_threadpool(service.add_statement, content)
     period = f"{statement.start:%d/%m/%Y} a {statement.end:%d/%m/%Y}"
     action = "substituiu o anterior" if replaced else "adicionado"
-    return SavedOut(message=f"Extrato de {period} {action} ({statement.file_name}). Saldos conferidos: {'sim' if not statement.problems else 'não, veja os avisos'}.")
+    return SavedOut(
+        message=f"Extrato de {period} {action} ({statement.file_name}). Saldos conferidos: {'sim' if not statement.problems else 'não, veja os avisos'}."
+    )

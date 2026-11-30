@@ -1,4 +1,5 @@
 """Módulo Entradas x Saídas: junta o fluxo de todas as fontes (ver core/flows.py)."""
+
 from ..base import ModuleSpec
 from .router import router
 

@@ -1,4 +1,5 @@
 """Saldos de FGTS informados por você (data/processado/fgts.json), um por data."""
+
 from __future__ import annotations
 
 import json

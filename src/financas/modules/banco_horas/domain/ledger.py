@@ -3,6 +3,7 @@
 Um ciclo do banco é "fechado" depois da data de corte (último dia do ciclo): seus dias já
 guardados não mudam mais. O ciclo atual aceita atualização: vale a versão do arquivo mais recente.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -15,8 +16,8 @@ from .models import DayRecord
 @dataclass(frozen=True)
 class StoredDay:
     record: DayRecord
-    source: str          # nome do arquivo de onde veio
-    modified: datetime   # data de modificação desse arquivo
+    source: str  # nome do arquivo de onde veio
+    modified: datetime  # data de modificação desse arquivo
 
 
 @dataclass(frozen=True)
@@ -29,11 +30,11 @@ class DayChange:
 
 
 class MergeKind(Enum):
-    ADDED = "added"          # dia novo
-    UPDATED = "updated"      # ciclo atual: arquivo mais recente trouxe outra versão
+    ADDED = "added"  # dia novo
+    UPDATED = "updated"  # ciclo atual: arquivo mais recente trouxe outra versão
     UNCHANGED = "unchanged"  # já estava igual
-    OUTDATED = "outdated"    # versão mais antiga ou em branco: ignorada
-    CONFLICT = "conflict"    # ciclo fechado: versão diferente ignorada
+    OUTDATED = "outdated"  # versão mais antiga ou em branco: ignorada
+    CONFLICT = "conflict"  # ciclo fechado: versão diferente ignorada
 
 
 @dataclass(frozen=True)

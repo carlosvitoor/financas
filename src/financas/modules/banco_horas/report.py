@@ -1,4 +1,5 @@
 """Resultado do cálculo do banco de horas (modelo de aplicação, sem formato de API)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -13,9 +14,9 @@ from .domain.payout import HourValue
 @dataclass(frozen=True)
 class PeriodReport:
     period: SubPeriod
-    status: str                 # "closed" | "running" | "forecast"
-    applied: Decimal            # minutos já apurados
-    projected: Decimal          # minutos projetados no ritmo recente
+    status: str  # "closed" | "running" | "forecast"
+    applied: Decimal  # minutos já apurados
+    projected: Decimal  # minutos projetados no ritmo recente
     into_bank: Decimal
     excess: Decimal
     missing_days: int
@@ -34,7 +35,7 @@ class PaymentReport:
     status: str
     excess_minutes: Decimal
     bank_paid_minutes: Decimal
-    gross: Decimal              # com DSR
+    gross: Decimal  # com DSR
 
 
 @dataclass(frozen=True)
@@ -50,7 +51,7 @@ class HistoryItem:
 @dataclass(frozen=True)
 class DayReport:
     day: date
-    kind: str                   # "workday" | "saturday" | "sunday" | "holiday"
+    kind: str  # "workday" | "saturday" | "sunday" | "holiday"
     punches: tuple[int, ...]
     worked_minutes: int
     credit: Decimal

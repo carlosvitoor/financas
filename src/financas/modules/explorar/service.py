@@ -1,4 +1,5 @@
 """Caso de uso de "Monte sua visão": acha a fonte pedida (em qualquer módulo) e responde a pergunta."""
+
 from __future__ import annotations
 
 from datetime import date

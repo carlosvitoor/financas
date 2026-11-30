@@ -6,6 +6,7 @@ leitura (saldo anterior + lançamentos do dia = saldo do dia), centavo a centavo
 Tipo e descrição podem continuar na linha de baixo ("PAGAMENTO DE PIX QR" / "CODE").
 A parte "Lançamentos futuros" (agendados) é ignorada.
 """
+
 from __future__ import annotations
 
 import logging
@@ -68,7 +69,7 @@ def read_pdf(path: Path) -> tuple[str, list[_Row], list[tuple[date, str, Decimal
     rows: list[_Row] = []
     header_text: list[str] = []
     future: list[tuple[date, str, Decimal]] = []
-    section = "antes"          # antes -> futuros -> lancamentos -> fim
+    section = "antes"  # antes -> futuros -> lancamentos -> fim
     cols: dict[str, float] | None = None
     with pdfplumber.open(path) as pdf:
         for page in pdf.pages:
@@ -94,7 +95,7 @@ def read_pdf(path: Path) -> tuple[str, list[_Row], list[tuple[date, str, Decimal
                 if text.startswith("Posição consolidada"):
                     section = "fim"
                     continue
-                if section == "futuros":   # ex.: "30/11/2026 SALÁRIO REMUNERACAO/SALARIO 2.604,24"
+                if section == "futuros":  # ex.: "30/11/2026 SALÁRIO REMUNERACAO/SALARIO 2.604,24"
                     m = FUTURE.match(text)
                     if m:
                         future.append((_day(m.group(1)), m.group(2).strip(), _money(m.group(3))))
@@ -107,7 +108,7 @@ def read_pdf(path: Path) -> tuple[str, list[_Row], list[tuple[date, str, Decimal
                     rows.append(row)
                     rest = line[1:]
                 elif rows and 0 < line[0]["top"] - rows[-1].top <= LINE_GAP and line[0]["x0"] >= cols["kind"]:
-                    row = rows[-1]          # continuação do lançamento de cima
+                    row = rows[-1]  # continuação do lançamento de cima
                     row.top = line[0]["top"]
                     rest = line
                 else:
@@ -146,8 +147,15 @@ def parse_statement(path: Path) -> AccountStatement:
     acc = ACCOUNT.search(header)
     holder = header.splitlines()[0].strip() if header else ""
     statement = AccountStatement(
-        bank="Itaú", holder=holder, account=f"{acc.group(1)}/{acc.group(2)}" if acc else "", start=start, end=end,
-        issued=issued, opening=None, closing=None, file_name=path.name,
+        bank="Itaú",
+        holder=holder,
+        account=f"{acc.group(1)}/{acc.group(2)}" if acc else "",
+        start=start,
+        end=end,
+        issued=issued,
+        opening=None,
+        closing=None,
+        file_name=path.name,
     )
     statement.future = [Entry(day, "FUTURO", text, amount) for day, text, amount in future]
 
@@ -169,7 +177,9 @@ def parse_statement(path: Path) -> AccountStatement:
                 running = row.balance
                 statement.opening = row.balance - pending if row.day >= start else row.balance
                 if pending and row.day < start:
-                    statement.problems.append(f"{path.name}: há lançamentos antes do saldo inicial; não deu para conferir.")
+                    statement.problems.append(
+                        f"{path.name}: há lançamentos antes do saldo inicial; não deu para conferir."
+                    )
             elif running == -row.balance:
                 pass  # o PDF não imprime o sinal do saldo negativo (conta no limite)
             elif running != row.balance:

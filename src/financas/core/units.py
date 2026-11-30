@@ -1,4 +1,5 @@
 """Conversões e arredondamentos usados em todo o sistema."""
+
 from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal

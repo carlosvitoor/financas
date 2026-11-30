@@ -1,4 +1,5 @@
 """Suas visões salvas: data/processado/visoes.json (uma lista de perguntas prontas para a tela)."""
+
 from __future__ import annotations
 
 import json

@@ -1,8 +1,10 @@
 """Contexto da aplicação: objetos compartilhados, criados uma vez (composition root)."""
+
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, TypeVar
+from typing import Any, TypeVar
 
 from .core.calendar import BrazilCalendar
 from .core.categorias import Taxonomy
@@ -25,7 +27,7 @@ class AppContext:
     _singletons: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def build(cls, settings: Settings) -> "AppContext":
+    def build(cls, settings: Settings) -> AppContext:
         calendar = BrazilCalendar(settings.calendar.extra_holidays, settings.calendar.corpus_christi)
         sources = {
             "timesheets": FolderSource(settings.sources.timesheets, [".xlsx"]),

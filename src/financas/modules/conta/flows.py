@@ -9,17 +9,20 @@ Nos meses com extrato, Entradas x Saídas usa a conta como base:
 Assim: saldo inicial + entradas - saídas + fora da conta = saldo final do extrato.
 Depois do último extrato, as saídas que se repetem todo mês entram como previsão.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
-from ...core.flows import ENTRADA as FLOW_IN, SAIDA as FLOW_OUT, CashBalance, FlowItem, FlowResult, FlowSource, slug
+from ...core.flows import ENTRADA as FLOW_IN
+from ...core.flows import SAIDA as FLOW_OUT
+from ...core.flows import CashBalance, FlowItem, FlowResult, FlowSource, slug
 from .analysis import load_account
 from .classify import ENTRADA, Movement, Tag
 
-OUT_ID, IN_ID = "conta-itau", "conta-itau-entradas"   # ids estáveis (usados nas preferências da tela)
+OUT_ID, IN_ID = "conta-itau", "conta-itau-entradas"  # ids estáveis (usados nas preferências da tela)
 
 
 def covered(m: Movement) -> FlowSource | None:
@@ -38,12 +41,15 @@ def account_flows(ctx, year: int, today: date) -> FlowResult:
     result = FlowResult(warnings=list(loaded.problems))
     if account is None:
         return result
-    own = [FlowSource(OUT_ID, "Conta Itaú (Pix, boletos, débitos)", FLOW_OUT, "#/conta"), FlowSource(IN_ID, "Conta Itaú (Pix recebidos e outros)", FLOW_IN, "#/conta")]
+    own = [
+        FlowSource(OUT_ID, "Conta Itaú (Pix, boletos, débitos)", FLOW_OUT, "#/conta"),
+        FlowSource(IN_ID, "Conta Itaú (Pix recebidos e outros)", FLOW_IN, "#/conta"),
+    ]
     result.years = {m.entry.day.year for m in account.moves}
     result.notes.append(
         "Base: extrato da Conta Itaú (o que de fato entrou e saiu). O salário do extrato é conferido com os holerites, "
         "a fatura paga com as faturas dos cartões e o Pix seu com o Mercado Livre. Investimentos, crédito de consórcio/empréstimo "
-        "e o que você marcou \"Não contar\" mexem no saldo mas não são entrada nem saída. Nos meses sem extrato, entram as previsões "
+        'e o que você marcou "Não contar" mexem no saldo mas não são entrada nem saída. Nos meses sem extrato, entram as previsões '
         "de cada fonte."
     )
 
@@ -66,14 +72,18 @@ def account_flows(ctx, year: int, today: date) -> FlowResult:
         if cover:
             sources.setdefault(cover.id, cover)
             label = cover.label if cover.direction == FLOW_IN else f"Fatura paga ({cover.label})"
-            totals[(m.month, cover.id, slug(label), label, cover.id, "Cartões" if cover.direction == FLOW_OUT else label)] += m.value
+            totals[
+                (m.month, cover.id, slug(label), label, cover.id, "Cartões" if cover.direction == FLOW_OUT else label)
+            ] += m.value
         elif m.counted:
             source = IN_ID if m.direction == ENTRADA else OUT_ID
             totals[(m.month, source, slug(m.category), m.category, None, m.group)] += m.value
         else:
             outside[m.month] += m.entry.amount
             reasons[m.reason or "Você marcou para não contar"] += m.entry.amount
-    for (month, source, cat_id, category, cover, group), amount in sorted(totals.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2])):
+    for (month, source, cat_id, category, cover, group), amount in sorted(
+        totals.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2])
+    ):
         result.items.append(FlowItem(month, source, cat_id, category, amount, cash=True, covers=cover, group=group))
     # as fontes reais (Salário, Cartões...) vêm antes no registro e prevalecem; estas só cobrem a falta delas
     result.sources = own + list(sources.values())
@@ -94,7 +104,9 @@ def account_flows(ctx, year: int, today: date) -> FlowResult:
     tax = ctx.taxonomy()
     for month in account.future_months(year, today):
         for r in account.recurring:
-            result.items.append(FlowItem(month, OUT_ID, slug(r.category), r.category, r.monthly, projected=True,
-                                         group=tax.group(r.category)))
+            result.items.append(
+                FlowItem(
+                    month, OUT_ID, slug(r.category), r.category, r.monthly, projected=True, group=tax.group(r.category)
+                )
+            )
     return result
-

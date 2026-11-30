@@ -1,4 +1,5 @@
 """Fluxo do módulo Salário: tudo que entra pelos holerites (líquido), com a previsão até dezembro."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -13,7 +14,9 @@ def salary_flows(ctx, year: int, today: date) -> FlowResult:
 
     result = FlowResult(
         sources=[FlowSource("salario", "Salário", ENTRADA, "#/salario")],
-        notes=["Salário, banco de horas, 13º, férias e PLR: valores líquidos dos holerites, com a previsão da aba Salário até dezembro."],
+        notes=[
+            "Salário, banco de horas, 13º, férias e PLR: valores líquidos dos holerites, com a previsão da aba Salário até dezembro."
+        ],
     )
     try:
         service = get_service(ctx)

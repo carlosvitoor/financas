@@ -1,4 +1,5 @@
 """Fluxo do módulo Mercado Livre: o lucro de cada venda entra no mês da venda (só o real)."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -11,7 +12,9 @@ from .service import MercadoLivreService
 def sales_flows(ctx, year: int, today: date) -> FlowResult:
     result = FlowResult(
         sources=[FlowSource("mercado_livre", "Mercado Livre", ENTRADA, "#/mercado-livre")],
-        notes=["Mercado Livre: o lucro de cada venda (recebido já sem tarifas menos o custo do produto), no mês da venda. Não é projetado."],
+        notes=[
+            "Mercado Livre: o lucro de cada venda (recebido já sem tarifas menos o custo do produto), no mês da venda. Não é projetado."
+        ],
     )
     try:
         sales = MercadoLivreService(ctx.settings.sources.mercado_livre, today).state().sales

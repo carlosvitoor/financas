@@ -3,13 +3,14 @@
 O nome vem das datas dentro da planilha (primeiro e último dia), não do nome original.
 Se já existe outro arquivo com o mesmo período, o novo ganha um sufixo (_2, _3...).
 """
+
 from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
-from typing import Iterable
 
 STANDARD_NAME = re.compile(r"^ponto_\d{4}-\d{2}-\d{2}_a_\d{4}-\d{2}-\d{2}(_\d+)?\.xlsx$", re.I)
 # FolderSource ignora nomes que começam com "~$": o envio só aparece na pasta depois de validado.

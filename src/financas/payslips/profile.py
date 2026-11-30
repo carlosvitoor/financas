@@ -1,4 +1,5 @@
 """Perfil de folha: salário, hora, DSR e IR, vindos de settings ou dos holerites."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -18,7 +19,7 @@ class PayrollProfile:
     salary: Decimal
     hours_divisor: int
     dsr_ratio: Decimal  # 0.204 = 20,4% por cima do banco
-    ir_rate: Decimal    # 0.275 = faixa de 27,5%
+    ir_rate: Decimal  # 0.275 = faixa de 27,5%
     provenance: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -44,7 +45,11 @@ class PayrollProfileProvider:
         salary = self._settings.salary
         if salary is None:
             salary = self._latest_salary(payslips, provenance)
-        dsr = self._settings.dsr_pct / 100 if self._settings.dsr_pct is not None else self._dsr_ratio(payslips, provenance)
+        dsr = (
+            self._settings.dsr_pct / 100
+            if self._settings.dsr_pct is not None
+            else self._dsr_ratio(payslips, provenance)
+        )
         ir = self._settings.ir_pct / 100 if self._settings.ir_pct is not None else self._ir_rate(payslips, provenance)
         return PayrollProfile(salary, self._settings.hours_divisor, dsr, ir, provenance)
 

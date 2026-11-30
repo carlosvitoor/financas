@@ -1,4 +1,5 @@
 """Lançamentos da conta corrente para a tela "Monte sua visão": um lançamento do extrato por linha."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -32,11 +33,13 @@ def _load(ctx, today: date) -> Dataset:
         Field("tipo", "Tipo no extrato", TEXT, "Pix, boleto, débito..."),
         Field("categoria", "Categoria", TEXT),
         Field("grupo", "Grupo de categoria", TEXT),
-        Field("conta", "Conta como entrada/saída", BOOL, f"não: investimento, entre contas ou \"{IGNORE}\""),
+        Field("conta", "Conta como entrada/saída", BOOL, f'não: investimento, entre contas ou "{IGNORE}"'),
         Field("valor", "Valor", MONEY, "sempre positivo"),
         Field("saldo", "Efeito no saldo", MONEY, "entrada positiva, saída negativa"),
     ]
-    notes = ["Fatura de cartão paga aparece aqui como um lançamento só; o detalhe das compras está em \"Compras no cartão\"."]
+    notes = [
+        'Fatura de cartão paga aparece aqui como um lançamento só; o detalhe das compras está em "Compras no cartão".'
+    ]
     return Dataset(fields, rows, notes, list(loaded.problems))
 
 

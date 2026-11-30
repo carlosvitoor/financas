@@ -32,8 +32,8 @@ class CategoryOut(BaseModel):
     group: str
     kind: str
     monthly: float
-    share: float              # % da renda
-    trend: float | None       # % de variação dos últimos 3 meses
+    share: float  # % da renda
+    trend: float | None  # % de variação dos últimos 3 meses
     places: list[PlaceOut]
 
 
@@ -47,14 +47,14 @@ class CutOut(BaseModel):
     trend: float | None
     places: list[PlaceOut]
     in_plan: bool
-    cumulative: float         # economia acumulada até este corte (na ordem do plano)
+    cumulative: float  # economia acumulada até este corte (na ordem do plano)
 
 
 class RuleOut(BaseModel):
-    kind: str                 # necessidades | desejos | não identificado | sobra
+    kind: str  # necessidades | desejos | não identificado | sobra
     monthly: float
-    share: float              # % da renda
-    ideal: float | None       # % recomendado (50 / 30 / 20)
+    share: float  # % da renda
+    ideal: float | None  # % recomendado (50 / 30 / 20)
 
 
 class ReserveOut(BaseModel):
@@ -63,15 +63,15 @@ class ReserveOut(BaseModel):
     target: float
     now: float
     missing: float
-    contribution: float       # quanto guardar por mês (a meta)
+    contribution: float  # quanto guardar por mês (a meta)
     months_to_goal: int | None
-    saved_in_period: float    # o que foi para os cofrinhos (líquido) no período, pelo extrato
+    saved_in_period: float  # o que foi para os cofrinhos (líquido) no período, pelo extrato
 
 
 class SummaryOut(BaseModel):
-    period: str               # base da renda (ex.: jan a out/2026)
+    period: str  # base da renda (ex.: jan a out/2026)
     months: int
-    spend_period: str         # base dos gastos (os últimos meses, ex.: ago a out/2026)
+    spend_period: str  # base dos gastos (os últimos meses, ex.: ago a out/2026)
     spend_months: int
     income: list[LineOut]
     income_total: float
@@ -79,7 +79,7 @@ class SummaryOut(BaseModel):
     extras_total: float
     business: float | None
     business_lines: list[LineOut] = []
-    variable: list[LineOut] = []         # renda variável (não entra no orçamento)
+    variable: list[LineOut] = []  # renda variável (não entra no orçamento)
     variable_total: float = 0.0
     spending: float
     leftover: float
@@ -88,7 +88,7 @@ class SummaryOut(BaseModel):
     rule: list[RuleOut]
     goal_pct: float
     goal: float
-    gap: float                # quanto falta por mês para a meta (0 se já atinge)
+    gap: float  # quanto falta por mês para a meta (0 se já atinge)
     cuts: list[CutOut]
     plan_total: float
     leftover_after_plan: float
@@ -128,9 +128,20 @@ def present(r: Report) -> SummaryOut:
     for c in r.cuts:
         if c.in_plan:
             cumulative += c.saving
-        cuts.append(CutOut(category=c.category, group=c.group, monthly=_f(c.monthly), target=_f(c.target), saving=_f(c.saving), action=c.action,
-                           trend=_f(c.trend * 100) if c.trend is not None else None, places=_places(c.places), in_plan=c.in_plan,
-                           cumulative=_f(cumulative) if c.in_plan else 0.0))
+        cuts.append(
+            CutOut(
+                category=c.category,
+                group=c.group,
+                monthly=_f(c.monthly),
+                target=_f(c.target),
+                saving=_f(c.saving),
+                action=c.action,
+                trend=_f(c.trend * 100) if c.trend is not None else None,
+                places=_places(c.places),
+                in_plan=c.in_plan,
+                cumulative=_f(cumulative) if c.in_plan else 0.0,
+            )
+        )
     plan_total = sum((c.saving for c in r.cuts if c.in_plan), D(0))
     needs, wants, unknown = r.share("necessidade"), r.share("desejo"), r.share("não identificado")
     essential = needs
@@ -142,13 +153,21 @@ def present(r: Report) -> SummaryOut:
     rf, rl = (r.recent[0], r.recent[-1]) if r.recent else ("", "")
     spend_period = f"{MONTHS[int(rf[5:]) - 1]} a {MONTHS[int(rl[5:]) - 1]}/{rl[:4]}" if r.recent else ""
     return SummaryOut(
-        period=period, months=len(r.months), spend_period=spend_period, spend_months=len(r.recent),
-        income=[LineOut(label=i.label, monthly=_f(i.monthly), detail=i.detail) for i in r.income], income_total=_f(income),
-        extras=[LineOut(label=i.label, monthly=_f(i.monthly)) for i in r.extras], extras_total=_f(sum((i.monthly for i in r.extras), D(0))),
+        period=period,
+        months=len(r.months),
+        spend_period=spend_period,
+        spend_months=len(r.recent),
+        income=[LineOut(label=i.label, monthly=_f(i.monthly), detail=i.detail) for i in r.income],
+        income_total=_f(income),
+        extras=[LineOut(label=i.label, monthly=_f(i.monthly)) for i in r.extras],
+        extras_total=_f(sum((i.monthly for i in r.extras), D(0))),
         business=_f(r.business) if r.business is not None else None,
         business_lines=[LineOut(label=b.label, monthly=_f(b.monthly), detail=b.detail) for b in r.business_lines],
-        variable=[LineOut(label=v.label, monthly=_f(v.monthly), detail=v.detail) for v in r.variable], variable_total=_f(r.variable_total),
-        spending=_f(r.spending), leftover=_f(leftover), leftover_share=pct(leftover) if income else None,
+        variable=[LineOut(label=v.label, monthly=_f(v.monthly), detail=v.detail) for v in r.variable],
+        variable_total=_f(r.variable_total),
+        spending=_f(r.spending),
+        leftover=_f(leftover),
+        leftover_share=pct(leftover) if income else None,
         ended=[LineOut(label=e.label, monthly=_f(e.monthly), detail=e.detail) for e in r.ended],
         rule=[
             RuleOut(kind="necessidades", monthly=_f(needs), share=pct(needs), ideal=50),
@@ -156,14 +175,34 @@ def present(r: Report) -> SummaryOut:
             RuleOut(kind="não identificado", monthly=_f(unknown), share=pct(unknown), ideal=None),
             RuleOut(kind="sobra", monthly=_f(leftover), share=pct(leftover), ideal=float(r.settings.goal_pct)),
         ],
-        goal_pct=float(r.settings.goal_pct), goal=_f(goal), gap=_f(gap),
-        cuts=cuts, plan_total=_f(plan_total), leftover_after_plan=_f(leftover + plan_total),
-        categories=[CategoryOut(category=c.category, group=c.group, kind=c.kind, monthly=_f(c.monthly), share=pct(c.monthly),
-                                trend=_f(c.trend * 100) if c.trend is not None else None, places=_places(c.places)) for c in r.categories],
+        goal_pct=float(r.settings.goal_pct),
+        goal=_f(goal),
+        gap=_f(gap),
+        cuts=cuts,
+        plan_total=_f(plan_total),
+        leftover_after_plan=_f(leftover + plan_total),
+        categories=[
+            CategoryOut(
+                category=c.category,
+                group=c.group,
+                kind=c.kind,
+                monthly=_f(c.monthly),
+                share=pct(c.monthly),
+                trend=_f(c.trend * 100) if c.trend is not None else None,
+                places=_places(c.places),
+            )
+            for c in r.categories
+        ],
         reserve=ReserveOut(
-            months=r.settings.reserve_months, essential_monthly=_f(essential), target=_f(target), now=_f(r.settings.reserve_now),
-            missing=_f(missing), contribution=_f(contribution),
-            months_to_goal=math.ceil(missing / contribution) if contribution > 0 and missing > 0 else (0 if missing == 0 else None),
+            months=r.settings.reserve_months,
+            essential_monthly=_f(essential),
+            target=_f(target),
+            now=_f(r.settings.reserve_now),
+            missing=_f(missing),
+            contribution=_f(contribution),
+            months_to_goal=math.ceil(missing / contribution)
+            if contribution > 0 and missing > 0
+            else (0 if missing == 0 else None),
             saved_in_period=_f(r.saved_in_period),
         ),
         problems=r.problems,

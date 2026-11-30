@@ -4,10 +4,10 @@ Este manual explica, passo a passo, como instalar, abrir, alimentar com arquivos
 
 ## 1. O que você precisa
 
-- Um computador **pessoal** (Windows, Mac ou Linux). Não use o notebook do Itaú: o termo de sigilo e as regras do banco sobre o ambiente dele continuam valendo.
+- Um computador **pessoal** (Windows, Mac ou Linux). Não use um computador da empresa ou de cliente: as regras de sigilo do ambiente deles continuam valendo.
 - Python 3.10 ou mais novo.
 - Internet **só na primeira vez**, para instalar as bibliotecas.
-- Os arquivos da BRQ, que você já tem:
+- Os arquivos do seu RH, que você já tem:
   - **Espelho de Ponto** e relatórios **PES**, em Excel (`.xlsx`).
   - **Holerites** em PDF.
 
@@ -222,5 +222,5 @@ Feche o programa, apague o conteúdo de `data/processado/` e abra de novo. Só r
 - Dia útil sem batida conta como 0h (não como falta).
 - A projeção assume o seu ritmo recente. Se o ritmo mudar, a previsão muda.
 - Feriados locais e pontos facultativos precisam ser informados em `calendar.extra_holidays`.
-- O sistema só lê arquivos da BRQ (ponto e holerite). Não coloque nas pastas nada que venha de sistemas do Itaú.
-- Só o PDF de holerite no layout da BRQ é lido (primeira página).
+- O sistema só lê o espelho de ponto e o holerite nos layouts suportados. Não coloque nas pastas nada que venha de sistemas de clientes.
+- Só o PDF de holerite no layout "recibo do portal de RH" é lido (primeira página).

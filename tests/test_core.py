@@ -10,9 +10,9 @@ def test_easter_known_dates():
 
 
 def test_movable_and_fixed_holidays(calendar):
-    assert calendar.is_holiday(date(2026, 2, 17))   # terça de Carnaval
+    assert calendar.is_holiday(date(2026, 2, 17))  # terça de Carnaval
     assert calendar.is_holiday(date(2027, 2, 9))
-    assert calendar.is_holiday(date(2027, 3, 26))   # Sexta-feira Santa
+    assert calendar.is_holiday(date(2027, 3, 26))  # Sexta-feira Santa
     assert calendar.is_holiday(date(2026, 11, 20))  # Consciência Negra
     assert not calendar.is_holiday(date(2026, 11, 19))
 
@@ -49,7 +49,7 @@ def test_readers_are_discovered_by_folder():
 
     assert [r.id for r in CARTOES.all()] == ["itau", "nubank"]
     assert [r.id for r in CONTA.all()] == ["itau"]
-    assert [r.id for r in HOLERITES.all()] == ["brq"]
+    assert [r.id for r in HOLERITES.all()] == ["recibo_portal_rh"]
     assert [r.id for r in PONTO.all()] == ["planilha_entradas"]
     for reader in CARTOES.all():
         assert {"bank", "payment_in_account", "name_in_account"} <= set(reader.meta)

@@ -3,6 +3,7 @@
 O tipo de cada documento (folha, adiantamento, 13º, PLR, férias) vem do conteúdo do PDF,
 não do nome do arquivo.
 """
+
 from __future__ import annotations
 
 from datetime import date

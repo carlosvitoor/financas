@@ -6,12 +6,13 @@ O saldo real só a Caixa sabe; aqui ele vem do valor que você informa. A partir
   (junta JAM de 3% a.a., TR e distribuição de lucros);
 - saldo previsto = saldo informado + depósitos seguintes + essa taxa, creditada todo dia 10.
 """
+
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Sequence
 
 from ...core.payroll import BusinessCalendar
 from ...payslips import Payslip, PayslipKind
@@ -24,9 +25,9 @@ JAM_MONTHLY = D("1.03") ** (D(1) / 12) - 1  # 3% a.a., sem TR: usado só sem sal
 
 @dataclass(frozen=True)
 class Deposit:
-    competence: str                           # "AAAA-MM"
-    due: date                                 # vence dia 20 do mês seguinte (ou dia útil anterior)
-    parts: tuple[tuple[str, Decimal], ...]    # (categoria, valor): salario, banco_horas, 13
+    competence: str  # "AAAA-MM"
+    due: date  # vence dia 20 do mês seguinte (ou dia útil anterior)
+    parts: tuple[tuple[str, Decimal], ...]  # (categoria, valor): salario, banco_horas, 13
     projected: bool = False
 
     @property
@@ -51,8 +52,8 @@ class FgtsReport:
     monthly_rate: Decimal | None
     estimate_today: Decimal
     estimate_year_end: Decimal
-    pending_after_year: Decimal               # depósitos do ano que só caem em janeiro
-    regular_deposit: Decimal | None           # 8% do salário-base
+    pending_after_year: Decimal  # depósitos do ano que só caem em janeiro
+    regular_deposit: Decimal | None  # 8% do salário-base
     warnings: list[str] = field(default_factory=list)
 
 
@@ -111,7 +112,7 @@ def projected_deposits(
         if month == 11 and plan.first is None:
             parts.append(("13", cents(plan.first_value * RATE)))
         if month == 12 and not plan.second_paid:
-            first_base = (plan.first.fgts_base if plan.first and plan.first.fgts_base else plan.first_value)
+            first_base = plan.first.fgts_base if plan.first and plan.first.fgts_base else plan.first_value
             parts.append(("13", cents((plan.full - first_base) * RATE)))
         deposits.append(Deposit(competence, due_date(competence, calendar), tuple(parts), projected=True))
     return deposits
@@ -185,7 +186,9 @@ def build_report(
         today_value = grow(D(0), start, today, deposits, JAM_MONTHLY)
         year_end_value = grow(D(0), start, year_end, deposits, JAM_MONTHLY)
         until_anchor = D(0)
-        warnings.append("Informe o saldo do app FGTS para a conta usar o rendimento real; por enquanto é estimado a 3% a.a.")
+        warnings.append(
+            "Informe o saldo do app FGTS para a conta usar o rendimento real; por enquanto é estimado a 3% a.a."
+        )
 
     pending = sum((d.amount for d in deposits if d.competence.startswith(f"{year}-") and d.due > year_end), D(0))
     return FgtsReport(

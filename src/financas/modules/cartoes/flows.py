@@ -3,6 +3,7 @@
 O gasto de cada fatura sai no mês do vencimento, por categoria. Depois da última fatura, as
 parcelas já contratadas e as assinaturas entram como previsão.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -25,8 +26,10 @@ def card_flows(ctx, year: int, today: date) -> FlowResult:
     tax = ctx.taxonomy()
     result = FlowResult(
         warnings=list(loaded.problems),
-        notes=["Cartões: o gasto de cada fatura (soma das compras, por categoria) sai no mês do vencimento. "
-               "Depois da última fatura, entram como previsão as parcelas já contratadas e as assinaturas."],
+        notes=[
+            "Cartões: o gasto de cada fatura (soma das compras, por categoria) sai no mês do vencimento. "
+            "Depois da última fatura, entram como previsão as parcelas já contratadas e as assinaturas."
+        ],
     )
     by_card: dict[str, list] = defaultdict(list)
     for s in loaded.statements:
@@ -35,7 +38,11 @@ def card_flows(ctx, year: int, today: date) -> FlowResult:
     for card, statements in sorted(by_card.items()):
         last = statements[-1]
         source_id = f"cartao-{card}"
-        result.sources.append(FlowSource(source_id, f"Cartão {last.bank}{f' {last.card_last4}' if last.card_last4 else ''}", SAIDA, "#/cartoes"))
+        result.sources.append(
+            FlowSource(
+                source_id, f"Cartão {last.bank}{f' {last.card_last4}' if last.card_last4 else ''}", SAIDA, "#/cartoes"
+            )
+        )
         result.years |= {s.due.year for s in statements}
         spends = categorize(statements, rules, tax)
         totals: dict[tuple[str, str, str], Decimal] = defaultdict(Decimal)
@@ -52,9 +59,15 @@ def card_flows(ctx, year: int, today: date) -> FlowResult:
             if not row["competence"].startswith(f"{year}-"):
                 continue
             if row["installments"]:
-                result.items.append(FlowItem(row["competence"], source_id, "parcelas", "Parcelas já contratadas", row["installments"], True))
+                result.items.append(
+                    FlowItem(
+                        row["competence"], source_id, "parcelas", "Parcelas já contratadas", row["installments"], True
+                    )
+                )
             if row["subscriptions"]:
-                result.items.append(FlowItem(row["competence"], source_id, "assinaturas", "Assinaturas", row["subscriptions"], True))
+                result.items.append(
+                    FlowItem(row["competence"], source_id, "assinaturas", "Assinaturas", row["subscriptions"], True)
+                )
     if not by_card:
         result.notes.append("Nenhuma fatura de cartão na pasta data/cartoes ainda.")
     return result

@@ -3,6 +3,7 @@
 A regra do usuário vale para o estabelecimento inteiro (todas as compras, passadas e futuras).
 Fica em data/cartoes/categorias.json.
 """
+
 from __future__ import annotations
 
 import json
@@ -12,23 +13,44 @@ from pathlib import Path
 
 UNCATEGORIZED = "Sem categoria"
 DEFAULT_CATEGORIES = (
-    "Alimentação", "Transporte", "Lazer", "Compras", "Serviços", "Assinaturas", "Saúde",
-    "Educação", "Viagem", "Casa", "Pets", "IOF e taxas",
+    "Alimentação",
+    "Transporte",
+    "Lazer",
+    "Compras",
+    "Serviços",
+    "Assinaturas",
+    "Saúde",
+    "Educação",
+    "Viagem",
+    "Casa",
+    "Pets",
+    "IOF e taxas",
 )
 # Categoria do banco -> nossa. "outros"/"diversos" não dizem nada: ficam para você categorizar.
 # O formato antigo do Itaú diz "alimentação"; o novo separa supermercado e restaurante.
 # Juntamos as três para os meses serem comparáveis (dá para separar por estabelecimento).
 BANK_MAP = {
-    "supermercado": "Alimentação", "alimentação": "Alimentação", "restaurante": "Alimentação",
-    "transporte": "Transporte", "veículos": "Transporte",
-    "lazer": "Lazer", "hobby": "Lazer", "turismo e entretenimento": "Lazer",
+    "supermercado": "Alimentação",
+    "alimentação": "Alimentação",
+    "restaurante": "Alimentação",
+    "transporte": "Transporte",
+    "veículos": "Transporte",
+    "lazer": "Lazer",
+    "hobby": "Lazer",
+    "turismo e entretenimento": "Lazer",
     "viagem": "Viagem",
-    "vestuário": "Compras", "eletronicos": "Compras", "eletrônicos": "Compras", "beleza": "Compras",
-    "casa": "Casa", "pet": "Pets",
-    "saúde": "Saúde", "farmácia": "Saúde",
+    "vestuário": "Compras",
+    "eletronicos": "Compras",
+    "eletrônicos": "Compras",
+    "beleza": "Compras",
+    "casa": "Casa",
+    "pet": "Pets",
+    "saúde": "Saúde",
+    "farmácia": "Saúde",
     "educação": "Educação",
     "serviços": "Serviços",
-    "IOF": "IOF e taxas", "iof": "IOF e taxas",
+    "IOF": "IOF e taxas",
+    "iof": "IOF e taxas",
 }
 _LOCK = threading.Lock()
 
@@ -62,20 +84,28 @@ class CategoryStore:
                 rules.pop(merchant, None)
             self._path.parent.mkdir(parents=True, exist_ok=True)
             temp = self._path.with_suffix(".tmp")
-            temp.write_text(json.dumps({"merchants": dict(sorted(rules.items()))}, ensure_ascii=False, indent=1), encoding="utf-8")
+            temp.write_text(
+                json.dumps({"merchants": dict(sorted(rules.items()))}, ensure_ascii=False, indent=1), encoding="utf-8"
+            )
             os.replace(temp, self._path)
 
 
 # Quando o banco não diz a categoria (o Nubank nunca diz), o nome do estabelecimento ajuda.
 KEYWORD_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("Transporte", r"\bUBER\b|^99\b|^99\*|\bMETR[OÔ]\b|EMV METR|AUTOPASS|\bPOSTO\b|ESTACIONA|SEM PARAR|VELOE"),
-    ("Alimentação", r"IFOOD|^IFD\*|99FOOD|OXXO|BESTMARKET|LIVEMARKET|PICKNPAY|MERCADINHO|MINI MERCADO|SUPERMERC|ATACAD|PADARIA|"
-                    r"LANCH|\bBAR\b|RESTAUR|PIZZ|BURGER|HAMBURG|PRETZEL|MACCAFE|HIROTA|BEBIDAS|DRINKS|PERNIL|QUIOSQUE|FRANKS|"
-                    r"ARCOS DOURADOS|MCDONALD|BURGUER|SUSHI|LAMEN|ACAI|AÇAÍ|CAFE\b|CAFÉ|DOCES|EMPORIO|EMPÓRIO|HORTIFRUTI|ZIG\*"),
+    (
+        "Alimentação",
+        r"IFOOD|^IFD\*|99FOOD|OXXO|BESTMARKET|LIVEMARKET|PICKNPAY|MERCADINHO|MINI MERCADO|SUPERMERC|ATACAD|PADARIA|"
+        r"LANCH|\bBAR\b|RESTAUR|PIZZ|BURGER|HAMBURG|PRETZEL|MACCAFE|HIROTA|BEBIDAS|DRINKS|PERNIL|QUIOSQUE|FRANKS|"
+        r"ARCOS DOURADOS|MCDONALD|BURGUER|SUSHI|LAMEN|ACAI|AÇAÍ|CAFE\b|CAFÉ|DOCES|EMPORIO|EMPÓRIO|HORTIFRUTI|ZIG\*",
+    ),
     ("Lazer", r"CINEMA|CINEMARK|INGRESSO|SYMPLA|EVENTIM|STEAM|PLAYSTATION|XBOX|NINTENDO|LEITURA|LIVRARIA"),
     ("Saúde", r"\bRAIA|DROGA|FARMA|PANVEL|PAGUE MENOS|HOSPITAL|CLINICA|CLÍNICA|LABORAT"),
     ("Pets", r"PETZ|COBASI|PETLOVE"),
-    ("Compras", r"AMAZON|MERCADOLIVRE|MERCADO LIVRE|SHOPEE|SHEIN|MAGALU|ALIEXPRESS|KABUM|CASES|RENNER|RIACHUELO|C&A|ZARA"),
+    (
+        "Compras",
+        r"AMAZON|MERCADOLIVRE|MERCADO LIVRE|SHOPEE|SHEIN|MAGALU|ALIEXPRESS|KABUM|CASES|RENNER|RIACHUELO|C&A|ZARA",
+    ),
 )
 
 

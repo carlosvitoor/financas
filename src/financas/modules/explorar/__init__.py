@@ -1,4 +1,5 @@
 """Módulo Monte sua visão: agrupa, filtra e mede os dados de qualquer módulo (ver core/datasets.py)."""
+
 from ..base import ModuleSpec
 from .router import router
 

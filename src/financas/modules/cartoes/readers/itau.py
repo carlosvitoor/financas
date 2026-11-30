@@ -6,6 +6,7 @@ da coluna direita, e cada coluna é lida como um fluxo de texto. Um bloco de com
 em "Próxima fatura" é o quadro de parcelas das próximas faturas (não conta como gasto).
 A leitura é conferida com "Total dos lançamentos atuais" e "Próxima fatura".
 """
+
 from __future__ import annotations
 
 import logging
@@ -165,8 +166,12 @@ def _read_columns(columns: list[list[str]], reference: date) -> tuple[list[Trans
             if re.search(r"(?i)comprasparceladas", flat):
                 in_future, international, last = True, False, None
                 continue
-            if "ESTABELECIMENTO" in flat.upper() or re.search(r"(?i)Lan[çc]amentos:|Lan[çc]amentosinternacionais", flat):
-                international = bool(re.search(r"(?i)internacionais", flat)) or (international and "ESTABELECIMENTO" in flat.upper())
+            if "ESTABELECIMENTO" in flat.upper() or re.search(
+                r"(?i)Lan[çc]amentos:|Lan[çc]amentosinternacionais", flat
+            ):
+                international = bool(re.search(r"(?i)internacionais", flat)) or (
+                    international and "ESTABELECIMENTO" in flat.upper()
+                )
                 last = None
                 continue
             if re.match(r"(?i)Pr[óo]ximafatura" + _MONEY, flat):  # pode vir colada com texto da outra coluna
@@ -216,13 +221,32 @@ def _transaction(segment: str, reference: date, international: bool) -> Transact
 # Categorias que o Itaú escreve abaixo de cada compra (formato novo em minúsculas, antigo em
 # maiúsculas). A cidade pode vir colada ("lazerOsasco"), então a leitura é por lista conhecida.
 BANK_CATEGORIES = (
-    "turismo e entretenimento", "turismo e entretenim", "alimentação", "supermercado", "restaurante",
-    "transporte", "veículos", "diversos", "hobby", "serviços", "vestuário", "educação", "viagem",
-    "outros", "lazer", "saúde", "eletronicos", "eletrônicos", "casa", "farmácia", "pet", "beleza",
+    "turismo e entretenimento",
+    "turismo e entretenim",
+    "alimentação",
+    "supermercado",
+    "restaurante",
+    "transporte",
+    "veículos",
+    "diversos",
+    "hobby",
+    "serviços",
+    "vestuário",
+    "educação",
+    "viagem",
+    "outros",
+    "lazer",
+    "saúde",
+    "eletronicos",
+    "eletrônicos",
+    "casa",
+    "farmácia",
+    "pet",
+    "beleza",
 )
 _NAMES = "|".join(re.escape(c).replace(r"\ ", r"\s?") for c in sorted(BANK_CATEGORIES, key=len, reverse=True))
-_CATEGORY_NEW = re.compile(rf"^({_NAMES})(?![a-zà-ü])")                 # minúsculas, cidade pode vir colada
-_CATEGORY_OLD = re.compile(rf"^({_NAMES})\s*(?:\.|$)", re.IGNORECASE)   # "ALIMENTAÇÃO .SAO PAULO"
+_CATEGORY_NEW = re.compile(rf"^({_NAMES})(?![a-zà-ü])")  # minúsculas, cidade pode vir colada
+_CATEGORY_OLD = re.compile(rf"^({_NAMES})\s*(?:\.|$)", re.IGNORECASE)  # "ALIMENTAÇÃO .SAO PAULO"
 
 
 def _category(segment: str) -> str | None:
@@ -259,7 +283,10 @@ def _check(statement: Statement, flat: str) -> None:
 
 
 READER = Reader(
-    id="itau", name="Itaú", detects=is_itau, parse=parse_statement,
+    id="itau",
+    name="Itaú",
+    detects=is_itau,
+    parse=parse_statement,
     meta={
         "bank": "Itaú",
         # como o pagamento desta fatura aparece no extrato da conta

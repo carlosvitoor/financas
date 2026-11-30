@@ -4,6 +4,7 @@ Cada lançamento cai em um grupo de entrada ("de onde veio") ou de saída ("para
 soma dos grupos é exatamente o que entrou e o que saiu no extrato. Os grupos usam linguagem do
 dia a dia: Salário, Cartões (faturas pagas), Guardado nos cofrinhos, Aluguel/Moradia...
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -19,7 +20,7 @@ SALARY = "Salário"
 SALES = "Mercado Livre (Pix seu)"
 
 
-MARKED = "Marcado como \"não contar\""
+MARKED = 'Marcado como "não contar"'
 # o que não é gasto nem renda, com o nome do que é
 IGNORED_LABELS = {
     Tag.CONSORTIUM: "Crédito do consórcio",
@@ -35,7 +36,7 @@ def group_of(m: Movement) -> str:
     known = (OUT_GROUPS if m.entry.amount < 0 else IN_GROUPS).get(m.tag)
     if known:
         return known
-    if m.entry.amount < 0 and m.category == OTHER_CARD:   # você classificou como fatura de outro cartão
+    if m.entry.amount < 0 and m.category == OTHER_CARD:  # você classificou como fatura de outro cartão
         return CARDS
     if m.category == IGNORE:
         return IGNORED_LABELS.get(m.tag, MARKED)

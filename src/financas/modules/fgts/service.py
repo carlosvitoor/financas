@@ -1,9 +1,10 @@
 """Caso de uso do FGTS: holerites + saldo informado + previsão do banco de horas."""
+
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal
-from typing import Callable, Sequence
 
 from ...core import money
 from ...core.calendar import BrazilCalendar

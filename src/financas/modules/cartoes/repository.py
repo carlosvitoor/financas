@@ -3,6 +3,7 @@
 Arquivos soltos na pasta (ex.: Fatura_Itau_2026...pdf) são renomeados para o padrão na leitura.
 Faturas enviadas pela tela vão para a pasta do banco reconhecido no PDF.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -100,7 +101,7 @@ class StatementRepository:
                 reader = READERS.identify(temp)
             except Exception:
                 raise InvalidFileError("Não consegui ler o PDF.") from None
-            reader = reader or READERS.require(temp)   # mensagem com os bancos que já sei ler
+            reader = reader or READERS.require(temp)  # mensagem com os bancos que já sei ler
             card = reader.id
             statement = reader.parse(temp, card=card)
             folder = self._root / card

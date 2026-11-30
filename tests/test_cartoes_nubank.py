@@ -38,13 +38,20 @@ Pagamentos -R$ 705,43
 
 def test_nubank_invoice_is_read_and_checked():
     s = parse_text(TEXT, file_name="nu.pdf")
-    assert (s.bank, s.due, s.closing, s.total, s.competence) == ("Nubank", date(2026, 1, 26), date(2026, 1, 19), D("1050.10"), "2026-01")
-    assert s.problems == []                                    # soma = subtotal do titular
-    assert s.spent == D("1050.10") and len(s.transactions) == 10
+    assert (s.bank, s.due, s.closing, s.total, s.competence) == (
+        "Nubank",
+        date(2026, 1, 26),
+        date(2026, 1, 19),
+        D("1050.10"),
+        "2026-01",
+    )
+    assert s.problems == []  # soma = subtotal do titular
+    assert s.spent == D("1050.10")
+    assert len(s.transactions) == 10
     assert (s.limit_total, s.limit_available, s.next_installments) == (D("12800.00"), D("9908.50"), D("109.63"))
     assert s.card_last4 == "1111/2222"
     first, uber, estorno = s.transactions[:3]
-    assert first.day == date(2025, 12, 19)                     # dezembro é do ano anterior
+    assert first.day == date(2025, 12, 19)  # dezembro é do ano anterior
     assert (uber.description, uber.merchant) == ("Uber", "UBER")
     assert (estorno.kind, estorno.merchant) == ("estorno", s.transactions[3].merchant)
     parcel, early = s.transactions[4], s.transactions[5]
@@ -55,7 +62,8 @@ def test_nubank_invoice_is_read_and_checked():
 
 def test_wrong_sum_is_reported():
     s = parse_text(TEXT.replace("Joao E D Silva R$ 1.050,10", "Joao E D Silva R$ 1.000,00"), file_name="nu.pdf")
-    assert s.problems and "difere do total impresso" in s.problems[0]
+    assert s.problems
+    assert "difere do total impresso" in s.problems[0]
 
 
 def test_categories_by_name_when_the_bank_has_none():

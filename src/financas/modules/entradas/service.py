@@ -3,12 +3,13 @@
 A tela não conhece nenhum módulo: agrupa por categoria o que cada fonte de entrada declara.
 Uma fonte nova de entrada aparece aqui sozinha.
 """
+
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Callable
 
 from ...core.flows import FlowResult
 
@@ -35,14 +36,14 @@ class IncomeReport:
     today: date
     months: list[MonthIncome]
     received_until_today: Decimal
-    categories: list[tuple[str, str, str]]   # (id, rótulo, tela de detalhe), na ordem de exibição
+    categories: list[tuple[str, str, str]]  # (id, rótulo, tela de detalhe), na ordem de exibição
     warnings: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
 
 class EntradasService:
     def __init__(self, collect: Callable[[int], FlowResult], today: date) -> None:
-        self._collect = collect   # fluxo só das fontes de entrada
+        self._collect = collect  # fluxo só das fontes de entrada
         self._today = today
 
     def report(self, year: int | None = None) -> IncomeReport:

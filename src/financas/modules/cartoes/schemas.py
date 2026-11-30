@@ -1,4 +1,5 @@
 """Formato da API de cartões. Dinheiro em reais."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -19,8 +20,8 @@ class InvoiceOut(BaseModel):
     competence: str
     due: date
     closing: date | None
-    spent: float           # gasto da fatura (soma dos lançamentos)
-    to_pay: float          # total do boleto
+    spent: float  # gasto da fatura (soma dos lançamentos)
+    to_pay: float  # total do boleto
     count: int
     by_category: dict[str, float]
 
@@ -42,7 +43,7 @@ class MerchantRowOut(BaseModel):
     merchant: str
     name: str
     category: str
-    source: str            # "você" | "banco" | "—"
+    source: str  # "você" | "banco" | "—"
     count: int
     total: float
     last_day: date
@@ -78,7 +79,7 @@ class InstallmentOut(BaseModel):
     amount: float
     remaining: int
     remaining_total: float
-    ends: str              # competência da última parcela
+    ends: str  # competência da última parcela
 
 
 class CommitmentOut(BaseModel):
@@ -109,13 +110,13 @@ class SummaryOut(BaseModel):
     uncategorized: list[MerchantRowOut]
     merchants: list[MerchantRowOut]
     category_options: list[str]
-    category_groups: list[CategoryGroupOut] = []   # as mesmas opções, por grupo
+    category_groups: list[CategoryGroupOut] = []  # as mesmas opções, por grupo
     problems: list[str]
 
 
 class CategoryIn(BaseModel):
     merchant: str
-    category: str | None   # None/"" remove a regra (volta para a categoria do banco)
+    category: str | None  # None/"" remove a regra (volta para a categoria do banco)
 
 
 class SavedOut(BaseModel):

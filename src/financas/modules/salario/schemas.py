@@ -1,4 +1,5 @@
 """Formato da API do painel de salário (contrato com o front-end). Dinheiro em reais, líquido."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -53,8 +54,8 @@ class VacationOut(BaseModel):
 
 
 class KpisOut(BaseModel):
-    received: float      # já caiu (holerites com data até hoje)
-    to_receive: float    # de amanhã até 31/12 (holerites futuros + previsão)
+    received: float  # já caiu (holerites com data até hoje)
+    to_receive: float  # de amanhã até 31/12 (holerites futuros + previsão)
     year_total: float
     salary: float | None
     hourly_rate: float | None

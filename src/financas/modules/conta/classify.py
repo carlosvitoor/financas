@@ -8,6 +8,7 @@ destinatário/origem (vale para todos os lançamentos dele, passados e futuros).
 
 Tudo aqui é função pura.
 """
+
 from __future__ import annotations
 
 import re
@@ -15,9 +16,9 @@ import statistics
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, replace
-from enum import Enum
 from datetime import date, timedelta
 from decimal import Decimal
+from enum import Enum
 
 from ...core.categorias import Taxonomy
 from .models import Entry
@@ -33,38 +34,59 @@ OTHER_CARD = "Fatura de outro cartão"
 
 class Tag(str, Enum):
     """O que o lançamento é, para as outras telas (o motivo em texto é só para exibir)."""
+
     NONE = ""
-    SALARY = "salario"              # salário: confere com os holerites
-    OWN_SALES = "pix_seu_vendas"    # Pix seu que entra: dinheiro das vendas (Mercado Livre)
-    OWN_TRANSFER = "entre_contas"   # Pix para outra conta sua, ida e volta
-    INVESTMENT = "investimento"     # aplicação/resgate (cofrinho, CDB...)
-    CARD_BILL = "fatura"            # fatura de cartão com aba em Cartões (`card` diz qual)
-    OTHER_CARD = "outro_cartao"     # fatura de cartão sem aba
-    CONSORTIUM = "consorcio"        # crédito do consórcio
-    LOAN = "emprestimo"             # empréstimo recebido
-    MARKETPLACE = "repasse_marketplace"   # repasse do Mercado Pago/Livre
-    RETURNED = "devolvido"          # Pix devolvido que anula um enviado
-    MARKED = "marcado"              # você marcou "não contar"
+    SALARY = "salario"  # salário: confere com os holerites
+    OWN_SALES = "pix_seu_vendas"  # Pix seu que entra: dinheiro das vendas (Mercado Livre)
+    OWN_TRANSFER = "entre_contas"  # Pix para outra conta sua, ida e volta
+    INVESTMENT = "investimento"  # aplicação/resgate (cofrinho, CDB...)
+    CARD_BILL = "fatura"  # fatura de cartão com aba em Cartões (`card` diz qual)
+    OTHER_CARD = "outro_cartao"  # fatura de cartão sem aba
+    CONSORTIUM = "consorcio"  # crédito do consórcio
+    LOAN = "emprestimo"  # empréstimo recebido
+    MARKETPLACE = "repasse_marketplace"  # repasse do Mercado Pago/Livre
+    RETURNED = "devolvido"  # Pix devolvido que anula um enviado
+    MARKED = "marcado"  # você marcou "não contar"
 
 
 @dataclass(frozen=True)
 class CardIssuer:
     """Cartão com aba em Cartões, como o leitor da fatura descreve o banco."""
-    id: str            # pasta/leitor, ex.: "itau"
-    bank: str          # "Itaú"
-    payment: str       # padrão do pagamento da fatura no extrato
-    name: str          # padrão do nome do banco num boleto/QR
+
+    id: str  # pasta/leitor, ex.: "itau"
+    bank: str  # "Itaú"
+    payment: str  # padrão do pagamento da fatura no extrato
+    name: str  # padrão do nome do banco num boleto/QR
+
 
 # (direção, padrão no "tipo + descrição" normalizado, categoria, motivo, marcador). A primeira que casar vence.
 # Motivo só importa para IGNORE: aparece na tela em "Fora da conta".
 Rule = tuple[str | None, str, str, str, Tag]
 DEFAULT_RULES: tuple[Rule, ...] = (
     (ENTRADA, r"^SALARIO\b", IGNORE, "Salário: já entra pelos holerites", Tag.SALARY),
-    (None, r"COFRINHO|APLICACAO|RESGATE|\bCDB\b|\bLCI\b|\bLCA\b|TESOURO", IGNORE, "Investimento: dinheiro guardado ou resgatado, não é gasto nem renda", Tag.INVESTMENT),
+    (
+        None,
+        r"COFRINHO|APLICACAO|RESGATE|\bCDB\b|\bLCI\b|\bLCA\b|TESOURO",
+        IGNORE,
+        "Investimento: dinheiro guardado ou resgatado, não é gasto nem renda",
+        Tag.INVESTMENT,
+    ),
     (ENTRADA, r"AQUISICAOBEM|CONSORCIO", IGNORE, "Crédito do consórcio: não é renda", Tag.CONSORTIUM),
     (ENTRADA, r"CONSIGNADO|EMPRESTIMO", IGNORE, "Empréstimo recebido: não é renda", Tag.LOAN),
-    (ENTRADA, r"MERCADO ?PAGO|MERCADO ?LIVRE|MERCADOPAGO", IGNORE, "Repasse do Mercado Livre: o lucro já conta na aba Mercado Livre", Tag.MARKETPLACE),
-    (SAIDA, r"^PAGAMENTO DE FATURA|NU PAGAMENTOS|BRADESCARD|SMILES|PLATINUM|\bVISA\b|MASTERCARD|PLAYERS BANK", OTHER_CARD, "", Tag.OTHER_CARD),
+    (
+        ENTRADA,
+        r"MERCADO ?PAGO|MERCADO ?LIVRE|MERCADOPAGO",
+        IGNORE,
+        "Repasse do Mercado Livre: o lucro já conta na aba Mercado Livre",
+        Tag.MARKETPLACE,
+    ),
+    (
+        SAIDA,
+        r"^PAGAMENTO DE FATURA|NU PAGAMENTOS|BRADESCARD|SMILES|PLATINUM|\bVISA\b|MASTERCARD|PLAYERS BANK",
+        OTHER_CARD,
+        "",
+        Tag.OTHER_CARD,
+    ),
 )
 # Depois das regras acima, vale a lista de categorias (core/categorias.py): palavras e padrões de
 # cada categoria, iguais para extrato e cartões. Por último, o que sobra:
@@ -101,17 +123,17 @@ def _display(text: str) -> str:
 @dataclass(frozen=True)
 class Movement:
     entry: Entry
-    key: str                 # contraparte (regra do usuário vale por contraparte + direção)
+    key: str  # contraparte (regra do usuário vale por contraparte + direção)
     name: str
-    direction: str           # ENTRADA | SAIDA
-    category: str            # categoria ou IGNORE
-    source: str              # "você" | "automática" | "—"
-    reason: str              # por que não conta (quando IGNORE)
+    direction: str  # ENTRADA | SAIDA
+    category: str  # categoria ou IGNORE
+    source: str  # "você" | "automática" | "—"
+    reason: str  # por que não conta (quando IGNORE)
     by_amount: bool = False  # extrato sem nome: contraparte deduzida pelo valor
-    group: str = ""          # grupo da categoria (Moradia, Locomoção...); "" quando não conta
-    tag: Tag = Tag.NONE      # o que o lançamento é (salário, fatura, investimento...)
-    card: str = ""           # Tag.CARD_BILL: id do cartão (ex.: "itau")
-    card_name: str = ""      # Tag.CARD_BILL: nome do banco (ex.: "Itaú")
+    group: str = ""  # grupo da categoria (Moradia, Locomoção...); "" quando não conta
+    tag: Tag = Tag.NONE  # o que o lançamento é (salário, fatura, investimento...)
+    card: str = ""  # Tag.CARD_BILL: id do cartão (ex.: "itau")
+    card_name: str = ""  # Tag.CARD_BILL: nome do banco (ex.: "Itaú")
 
     @property
     def month(self) -> str:
@@ -160,8 +182,12 @@ def card_bill(entry: Entry, bills: tuple[Bill, ...], cards: tuple[CardIssuer, ..
     by_id = {c.id: c for c in cards}
     for card_id, due, total in bills:
         card = by_id.get(card_id)
-        if (card and -entry.amount == total and abs((entry.day - due).days) <= BILL_WINDOW
-                and re.search(card.name, text)):
+        if (
+            card
+            and -entry.amount == total
+            and abs((entry.day - due).days) <= BILL_WINDOW
+            and re.search(card.name, text)
+        ):
             return card
     return None
 
@@ -174,7 +200,12 @@ def _first(rules: tuple[Rule, ...], text: str, direction: str) -> Decision | Non
 
 
 def default_rule(
-    entry: Entry, direction: str, holder: str, cards: tuple[CardIssuer, ...] = (), bills: tuple[Bill, ...] = (), tax: Taxonomy | None = None,
+    entry: Entry,
+    direction: str,
+    holder: str,
+    cards: tuple[CardIssuer, ...] = (),
+    bills: tuple[Bill, ...] = (),
+    tax: Taxonomy | None = None,
 ) -> Decision:
     """O que o lançamento é pelas regras padrão (sem as suas)."""
     text = norm(f"{entry.kind} {entry.description}")
@@ -184,21 +215,36 @@ def default_rule(
             return Decision(IGNORE, reason=_bill_reason(card), tag=Tag.CARD_BILL, card=card)
     if holder and holder in norm(entry.description):
         if direction == ENTRADA:  # o que entra de outra conta sua é o dinheiro das vendas
-            return Decision(IGNORE, reason="Pix seu (dinheiro do Mercado Livre): o lucro já conta na aba Mercado Livre", tag=Tag.OWN_SALES)
+            return Decision(
+                IGNORE,
+                reason="Pix seu (dinheiro do Mercado Livre): o lucro já conta na aba Mercado Livre",
+                tag=Tag.OWN_SALES,
+            )
         return Decision(IGNORE, reason="Pix para outra conta sua: não é gasto", tag=Tag.OWN_TRANSFER)
     if found := _first(DEFAULT_RULES, text, direction):
         return found
-    if tax is not None and (known := tax.match(entry.description or entry.kind, direction) or tax.match(text, direction)):
+    if tax is not None and (
+        known := tax.match(entry.description or entry.kind, direction) or tax.match(text, direction)
+    ):
         return Decision(known)
     if found := _first(FALLBACK_RULES, text, direction):
         return found
-    if direction == SAIDA and entry.kind.startswith("PIX ENVIADO") and entry.description and not COMPANY.search(norm(entry.description)):
+    if (
+        direction == SAIDA
+        and entry.kind.startswith("PIX ENVIADO")
+        and entry.description
+        and not COMPANY.search(norm(entry.description))
+    ):
         return Decision(PEOPLE)
     return Decision(UNCATEGORIZED if direction == SAIDA else "Outras entradas", source="—")
 
 
 def classify(
-    entries: list[Entry], rules: dict[str, dict[str, str]], holder: str = "", cards: tuple[CardIssuer, ...] = (), bills: tuple[Bill, ...] = (),
+    entries: list[Entry],
+    rules: dict[str, dict[str, str]],
+    holder: str = "",
+    cards: tuple[CardIssuer, ...] = (),
+    bills: tuple[Bill, ...] = (),
     tax: Taxonomy | None = None,
 ) -> list[Movement]:
     tax = tax or Taxonomy.load()
@@ -238,15 +284,31 @@ def classify(
         # regra por valor ("CHAVE@280.00": só os Pix desse valor) vence a regra da pessoa inteira
         mine = rules.get(direction, {}).get(amount_key(key, e.amount)) or rules.get(direction, {}).get(key)
         if mine:
-            decision = (Decision(IGNORE, "você", "Você marcou para não contar", Tag.MARKED) if mine == IGNORE
-                        else Decision(tax.resolve(mine, direction), "você"))
+            decision = (
+                Decision(IGNORE, "você", "Você marcou para não contar", Tag.MARKED)
+                if mine == IGNORE
+                else Decision(tax.resolve(mine, direction), "você")
+            )
         else:
             lookup = e if not by_amount else replace(e, description=names[key])
             decision = default_rule(lookup, direction, holder_key, cards, bills, tax)
         category = decision.category
-        out.append(Movement(e, key, name, direction, category, decision.source, decision.reason, by_amount,
-                            "" if category == IGNORE else tax.group(category, direction), decision.tag,
-                            decision.card.id if decision.card else "", decision.card.bank if decision.card else ""))
+        out.append(
+            Movement(
+                e,
+                key,
+                name,
+                direction,
+                category,
+                decision.source,
+                decision.reason,
+                by_amount,
+                "" if category == IGNORE else tax.group(category, direction),
+                decision.tag,
+                decision.card.id if decision.card else "",
+                decision.card.bank if decision.card else "",
+            )
+        )
     return _round_trips(_cancel_returns(out), holder_key)
 
 
@@ -264,8 +326,13 @@ def _cancel_returns(moves: list[Movement]) -> list[Movement]:
             continue
         for j in range(i - 1, -1, -1):
             o = moves[j]
-            if (j not in used and o.direction == SAIDA and o.key == m.key and o.value == m.value
-                    and m.entry.day - o.entry.day <= timedelta(days=60)):
+            if (
+                j not in used
+                and o.direction == SAIDA
+                and o.key == m.key
+                and o.value == m.value
+                and m.entry.day - o.entry.day <= timedelta(days=60)
+            ):
                 used |= {i, j}
                 reason = "Pix devolvido: a saída e a devolução se anulam"
                 moves[i] = replace(m, category=IGNORE, reason=reason, source="automática", tag=Tag.RETURNED)
@@ -290,8 +357,12 @@ def _round_trips(moves: list[Movement], holder: str) -> list[Movement]:
             continue
         for j in own:
             o = moves[j]
-            if (j not in used and o.direction == ENTRADA and abs((o.entry.day - moves[i].entry.day).days) <= ROUND_TRIP_DAYS
-                    and abs(o.value - moves[i].value) <= max(D("1.00"), moves[i].value * D("0.01"))):
+            if (
+                j not in used
+                and o.direction == ENTRADA
+                and abs((o.entry.day - moves[i].entry.day).days) <= ROUND_TRIP_DAYS
+                and abs(o.value - moves[i].value) <= max(D("1.00"), moves[i].value * D("0.01"))
+            ):
                 used |= {i, j}
                 reason = "Ida e volta entre contas suas: não é entrada nem saída"
                 moves[i] = replace(moves[i], category=IGNORE, reason=reason, source="automática", tag=Tag.OWN_TRANSFER)
@@ -305,8 +376,8 @@ class Recurring:
     key: str
     name: str
     category: str
-    monthly: Decimal         # valor típico por mês (mediana)
-    months: int              # em quantos dos últimos meses apareceu
+    monthly: Decimal  # valor típico por mês (mediana)
+    months: int  # em quantos dos últimos meses apareceu
 
 
 def recurring(moves: list[Movement], months: list[str], window: int = 4, minimum: int = 3) -> list[Recurring]:
@@ -324,5 +395,13 @@ def recurring(moves: list[Movement], months: list[str], window: int = 4, minimum
     for key, by_month in totals.items():
         if len(by_month) >= minimum:
             last = info[key]
-            found.append(Recurring(key, last.name, last.category, D(str(statistics.median(by_month.values()))).quantize(D("0.01")), len(by_month)))
+            found.append(
+                Recurring(
+                    key,
+                    last.name,
+                    last.category,
+                    D(str(statistics.median(by_month.values()))).quantize(D("0.01")),
+                    len(by_month),
+                )
+            )
     return sorted(found, key=lambda r: r.monthly, reverse=True)

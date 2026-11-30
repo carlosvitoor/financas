@@ -2,6 +2,7 @@
 
 Cada função devolve eventos datados (`Event`); o cálculo do caixa fica em cycles.py.
 """
+
 from __future__ import annotations
 
 import statistics
@@ -25,9 +26,9 @@ class OpenBill:
     card: str
     bank: str
     due: date
-    closing: date | None         # fechamento estimado
-    certain: Decimal             # parcelas + cobranças fixas
-    informed: Saved              # parcial informado por você (vale até a fatura fechar)
+    closing: date | None  # fechamento estimado
+    certain: Decimal  # parcelas + cobranças fixas
+    informed: Saved  # parcial informado por você (vale até a fatura fechar)
 
 
 def add_months(d: date, n: int) -> date:
@@ -52,14 +53,20 @@ def _pay(entry) -> Pay:
 
 
 def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list[Event]:
-    from ..salario.api import present_salary, salary_service as get_service, salary_statement
+    from ..salario.api import present_salary, salary_statement
+    from ..salario.api import salary_service as get_service
 
     service = get_service(ctx)
     out: list[Event] = []
     try:
-        entries = present_salary(service.report(after.year), service.years(), ctx.settings.payroll.hours_divisor).entries
-        out = [Event(e.day, e.label, D(str(e.net)), "salário", "previsto pelos holerites", _pay(e)) for e in entries
-               if e.projected and after < e.day <= until]
+        entries = present_salary(
+            service.report(after.year), service.years(), ctx.settings.payroll.hours_divisor
+        ).entries
+        out = [
+            Event(e.day, e.label, D(str(e.net)), "salário", "previsto pelos holerites", _pay(e))
+            for e in entries
+            if e.projected and after < e.day <= until
+        ]
     except AppError:
         pass
     announced_months = {(a.day.year, a.day.month) for a in announced}
@@ -72,7 +79,11 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
     normal = normal_salary(ctx, after.year)
     if normal:
         total = normal[0]
-        advances = [d.amount for d in salary_statement(ctx, after.year).deposits if d.payslip and d.payslip.kind.value == "adiantamento"]
+        advances = [
+            d.amount
+            for d in salary_statement(ctx, after.year).deposits
+            if d.payslip and d.payslip.kind.value == "adiantamento"
+        ]
         advance = advances[-1] if advances else total * D("0.54")
         covered = {(e.day.year, e.day.month) for e in out}
         month = add_months(after, 1)
@@ -80,8 +91,10 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
             if (month.year, month.month) not in covered:
                 adv_day = _business_before(date(month.year, month.month, 15), ctx.calendar)
                 pay_day = payday(month.year, month.month, ctx.calendar, ctx.settings.payroll.december_payday)
-                out += [Event(adv_day, ADVANCE, advance, "salário", "valor do mês normal", Pay.ADVANCE),
-                        Event(pay_day, PAYROLL, total - advance, "salário", "valor do mês normal", Pay.PAYROLL)]
+                out += [
+                    Event(adv_day, ADVANCE, advance, "salário", "valor do mês normal", Pay.ADVANCE),
+                    Event(pay_day, PAYROLL, total - advance, "salário", "valor do mês normal", Pay.PAYROLL),
+                ]
             month = add_months(month, 1)
     return [e for e in out if after < e.day <= until]
 
@@ -109,8 +122,15 @@ def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tu
         last = statements[-1]
         name = f"Fatura {last.bank}"
         if last.due > after and last.due <= until:
-            out.append(Event(last.due, f"{name} · vence {last.due:%d/%m}", -last.total, "fatura",
-                             f"fechada em {last.closing:%d/%m}: valor exato" if last.closing else "fechada: valor exato"))
+            out.append(
+                Event(
+                    last.due,
+                    f"{name} · vence {last.due:%d/%m}",
+                    -last.total,
+                    "fatura",
+                    f"fechada em {last.closing:%d/%m}: valor exato" if last.closing else "fechada: valor exato",
+                )
+            )
         spends = categorize(statements, rules, ctx.taxonomy())
         names = display_names(spends)
         plan = commitments({card: last.competence}, installments(last, names), [], months=4)
@@ -121,16 +141,27 @@ def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tu
             closing = due - timedelta(days=gap) if gap is not None else None
             subs = fixed_by_card.get(last.bank, D(0))
             certain = row["installments"] + subs
-            subs_txt = f"cobranças fixas {subs:.2f} ({', '.join(fixed_names[last.bank])})" if subs else "sem cobranças fixas"
+            subs_txt = (
+                f"cobranças fixas {subs:.2f} ({', '.join(fixed_names[last.bank])})" if subs else "sem cobranças fixas"
+            )
             if not (after < due <= until):
                 continue
-            detail = f"ainda não fechou: parcelas {row['installments']:.2f} + {subs_txt}; o que você comprar até {closing:%d/%m} soma a isso" if closing else \
-                f"ainda não fechou: parcelas {row['installments']:.2f} + {subs_txt}; compras novas somam a isso"
+            detail = (
+                f"ainda não fechou: parcelas {row['installments']:.2f} + {subs_txt}; o que você comprar até {closing:%d/%m} soma a isso"
+                if closing
+                else f"ainda não fechou: parcelas {row['installments']:.2f} + {subs_txt}; compras novas somam a isso"
+            )
             value = certain
             mine = informed.get(card)
-            if i == 0:   # a fatura aberta agora: dá para informar quanto já está nela
+            if i == 0:  # a fatura aberta agora: dá para informar quanto já está nela
                 opened.append(OpenBill(card, last.bank, due, closing, certain, mine or Saved()))
-                if mine and mine.value is not None and mine.day and mine.day > (last.closing or last.due) and mine.value > certain:
+                if (
+                    mine
+                    and mine.value is not None
+                    and mine.day
+                    and mine.day > (last.closing or last.due)
+                    and mine.value > certain
+                ):
                     value = mine.value
                     detail = f"aberta: você informou {mine.value:.2f} em {mine.day:%d/%m}; compras até o fechamento somam a isso"
             if value > 0:
@@ -151,26 +182,40 @@ def fixed_bill_events(ctx, account, after: date, until: date, today: date) -> li
     for item in fixed_build(ctx, today).items:
         if item.hidden or "Conta corrente" not in item.origins:
             continue
-        days = sorted(d for pid, _, origin in item.payers if origin == "Conta corrente" for d in days_by_key.get(pid.removeprefix("conta:"), []))
+        days = sorted(
+            d
+            for pid, _, origin in item.payers
+            if origin == "Conta corrente"
+            for d in days_by_key.get(pid.removeprefix("conta:"), [])
+        )
         if not days:
             continue
         typical = int(statistics.median(d.day for d in days[-3:]))
         paid_months = {(d.year, d.month) for d in days}
-        if item.name in weekly:   # o Pix paga as sessões semanais desde o Pix anterior
+        if item.name in weekly:  # o Pix paga as sessões semanais desde o Pix anterior
             price, prev = weekly[item.name], days[-1]
             month = add_months(prev, 1)
             while month <= until:
                 due = _clamp(month.year, month.month, typical)
                 sessions = round((due - prev).days / 7)
                 if after < due <= until:
-                    out.append(Event(due, item.name, -price * sessions, "conta fixa",
-                                     f"{sessions} sessões x {price:.2f} desde o Pix de {prev:%d/%m} (uma por semana); costuma pagar por volta do dia {typical}"))
+                    out.append(
+                        Event(
+                            due,
+                            item.name,
+                            -price * sessions,
+                            "conta fixa",
+                            f"{sessions} sessões x {price:.2f} desde o Pix de {prev:%d/%m} (uma por semana); costuma pagar por volta do dia {typical}",
+                        )
+                    )
                 prev, month = due, add_months(month, 1)
             continue
         month = date(after.year, after.month, 1)
         while month <= until:
             due = _clamp(month.year, month.month, typical)
             if after < due <= until and (due.year, due.month) not in paid_months:
-                out.append(Event(due, item.name, -item.monthly, "conta fixa", f"costuma sair por volta do dia {typical}"))
+                out.append(
+                    Event(due, item.name, -item.monthly, "conta fixa", f"costuma sair por volta do dia {typical}")
+                )
             month = add_months(month, 1)
     return out

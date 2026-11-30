@@ -5,6 +5,7 @@ compras via NuPay). A seção "TRANSAÇÕES" começa com o subtotal do titular, 
 que entrou nesta fatura; a leitura é conferida com ele. O bloco "Pagamentos" (fatura anterior paga,
 rotativo) não é gasto. Juros e IOF de atraso/rotativo entram como "IOF e taxas".
 """
+
 from __future__ import annotations
 
 import logging
@@ -17,7 +18,9 @@ from ....core.readers import Reader
 from ..models import Statement, Transaction
 from .itau import merchant_key
 
-MONTHS = {m: i for i, m in enumerate(("JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"), 1)}
+MONTHS = {
+    m: i for i, m in enumerate(("JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"), 1)
+}
 _AMOUNT = r"([−-])?R\$\s?(\d{1,3}(?:\.\d{3})*,\d{2})"
 _LINE = re.compile(rf"^(\d{{2}}) ([A-Z]{{3}}) (?:•+ (\d{{4}}) )?(.+?) {_AMOUNT}$")
 _INSTALLMENT = re.compile(r"\s*-\s*Parcela (\d+)/(\d+)$")
@@ -26,7 +29,9 @@ _FEES = re.compile(r"(?i)^(juros|iof|multa|encargos)")
 
 def is_nubank(text: str) -> bool:
     """O rodapé "Nu Pagamentos S.A." só vem nas últimas páginas; nas primeiras, o cabeçalho próprio da fatura."""
-    return "Nu Pagamentos S.A." in text or ("Período vigente" in text and ("EMISSÃO E ENVIO" in text or "NuPay" in text))
+    return "Nu Pagamentos S.A." in text or (
+        "Período vigente" in text and ("EMISSÃO E ENVIO" in text or "NuPay" in text)
+    )
 
 
 def _money(sign: str | None, value: str) -> Decimal:
@@ -64,8 +69,13 @@ def parse_text(text: str, card: str = "nubank", file_name: str = "") -> Statemen
     future_m = _find(text, rf"Saldo em aberto total {_AMOUNT}")
     limit_total = _money(*limit_m.groups()) if limit_m else None
     statement = Statement(
-        card=card, bank="Nubank", file_name=file_name, due=due, closing=closing,
-        total=_money(*total_m.groups()) if total_m else Decimal(0), card_last4=None,
+        card=card,
+        bank="Nubank",
+        file_name=file_name,
+        due=due,
+        closing=closing,
+        total=_money(*total_m.groups()) if total_m else Decimal(0),
+        card_last4=None,
         limit_total=limit_total,
         limit_available=(limit_total - _money(*used_m.groups()[:2])) if limit_total is not None and used_m else None,
         next_installments=_money(*next_m.groups()) if next_m else None,
@@ -101,7 +111,9 @@ def parse_text(text: str, card: str = "nubank", file_name: str = "") -> Statemen
     if holder_total is None:
         statement.problems.append(f"{file_name}: não achei o subtotal das transações para conferir.")
     elif got != holder_total:
-        statement.problems.append(f"{file_name}: soma dos lançamentos lidos (R$ {got}) difere do total impresso (R$ {holder_total}).")
+        statement.problems.append(
+            f"{file_name}: soma dos lançamentos lidos (R$ {got}) difere do total impresso (R$ {holder_total})."
+        )
     statement.card_last4 = "/".join(sorted(cards)) or None
     return statement
 
@@ -113,7 +125,7 @@ def _transaction(day: int, month: int, description: str, amount: Decimal, due: d
     base = estorno.group(1) if estorno else description
     installment = _INSTALLMENT.search(base)
     name = _INSTALLMENT.sub("", base).strip()
-    name = re.sub(r"\s*-\s*NuPay$", "", name)            # "Uber - NuPay" = Uber
+    name = re.sub(r"\s*-\s*NuPay$", "", name)  # "Uber - NuPay" = Uber
     fee = bool(_FEES.match(name))
     return Transaction(
         day=date(year, month, day),
@@ -127,6 +139,9 @@ def _transaction(day: int, month: int, description: str, amount: Decimal, due: d
 
 
 READER = Reader(
-    id="nubank", name="Nubank", detects=is_nubank, parse=parse_statement,
+    id="nubank",
+    name="Nubank",
+    detects=is_nubank,
+    parse=parse_statement,
     meta={"bank": "Nubank", "payment_in_account": r"NU PAGAMENTOS|NUBANK", "name_in_account": r"NU PAGAMENTOS|NUBANK"},
 )

@@ -1,4 +1,5 @@
 """Caso de uso: vendas.xlsx + estoque.xlsx viram o painel e o estoque do Mercado Livre."""
+
 from __future__ import annotations
 
 import os
@@ -11,7 +12,20 @@ from pathlib import Path
 from ...core.errors import InvalidFileError
 from ...core.money import parse_money
 from .domain import StockError, check_sale, product_key, stock
-from .sheet import SALES, SPECS, STOCK, Purchase, Sale, SheetData, SheetError, SheetSpec, append_record, build_template, detect, read_sheet
+from .sheet import (
+    SALES,
+    SPECS,
+    STOCK,
+    Purchase,
+    Sale,
+    SheetData,
+    SheetError,
+    SheetSpec,
+    append_record,
+    build_template,
+    detect,
+    read_sheet,
+)
 
 _LOCK = threading.Lock()  # uma gravação por vez nas planilhas
 
@@ -101,7 +115,15 @@ class MercadoLivreService:
             self._append(SALES, sale)
             return sale
 
-    def add_purchase(self, product: str, quantity: int, unit_cost: str, unit_expected: str | None = None, day: date | None = None, note: str = "") -> Purchase:
+    def add_purchase(
+        self,
+        product: str,
+        quantity: int,
+        unit_cost: str,
+        unit_expected: str | None = None,
+        day: date | None = None,
+        note: str = "",
+    ) -> Purchase:
         """Entrada no estoque: custo e recebido previstos são unitários na tela, totais na planilha."""
         name = " ".join(product.split())
         if not name:
@@ -109,7 +131,9 @@ class MercadoLivreService:
         if quantity <= 0:
             raise InvalidSaleError("A quantidade deve ser maior que zero.")
         cost = self._money(unit_cost, "custo") * quantity
-        expected = self._money(unit_expected, "recebido previsto") * quantity if unit_expected not in (None, "") else None
+        expected = (
+            self._money(unit_expected, "recebido previsto") * quantity if unit_expected not in (None, "") else None
+        )
         with _LOCK:
             current = self.state()
             known = {i.key: i.name for i in stock(current.purchases, current.sales)}
@@ -123,7 +147,9 @@ class MercadoLivreService:
         try:
             append_record(path, spec, record)
         except PermissionError:
-            raise InvalidSaleError(f"A planilha {spec.file_name} está aberta no Excel. Feche o arquivo e tente de novo.") from None
+            raise InvalidSaleError(
+                f"A planilha {spec.file_name} está aberta no Excel. Feche o arquivo e tente de novo."
+            ) from None
 
     @staticmethod
     def _money(text: str | None, label: str) -> Decimal:
@@ -158,5 +184,7 @@ class MercadoLivreService:
                 os.replace(temp, path)
             except PermissionError:
                 temp.unlink(missing_ok=True)
-                raise InvalidFileError(f"A planilha {spec.file_name} está aberta no Excel. Feche o arquivo e envie de novo.") from None
+                raise InvalidFileError(
+                    f"A planilha {spec.file_name} está aberta no Excel. Feche o arquivo e envie de novo."
+                ) from None
         return spec, data

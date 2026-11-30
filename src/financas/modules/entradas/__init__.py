@@ -1,4 +1,5 @@
 """Módulo Entradas: entrada líquida mês a mês, somando todas as fontes."""
+
 from ..base import ModuleSpec
 from .router import router
 

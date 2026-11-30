@@ -74,14 +74,14 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 | Documento | Pasta | Leitores hoje |
 |---|---|---|
-| Holerite | `payslips/readers/` | `brq.py` |
+| Holerite | `payslips/readers/` | `recibo_portal_rh.py` |
 | Espelho de ponto | `modules/banco_horas/infra/readers/` | `planilha_entradas.py` |
 | Extrato da conta | `modules/conta/readers/` | `itau.py` |
 | Fatura de cartão | `modules/cartoes/readers/` | `itau.py`, `nubank.py` |
 
 - O arquivo declara `READER = Reader(id, name, detects, parse, meta)` e é descoberto sozinho; ninguém importa um leitor específico (o teste de arquitetura barra).
 - Cada PDF é lido pelo leitor que se reconhece nele (`detects`), então arquivos antigos continuam com o leitor antigo.
-- **Mudou de emprego?** Copie `payslips/readers/brq.py`, ajuste os padrões ao novo holerite, devolva o mesmo `Payslip` e adicione um teste com o texto de um holerite (sem dados pessoais). Nada mais muda.
+- **Mudou de emprego?** Copie `payslips/readers/recibo_portal_rh.py`, ajuste os padrões ao novo holerite, devolva o mesmo `Payslip` e adicione um teste com o texto de um holerite (sem dados pessoais). Nada mais muda.
 - **Banco novo?** Um arquivo em `modules/cartoes/readers/` (ou `conta/readers/`). Na fatura, `meta` diz como o pagamento dela aparece no extrato (`payment_in_account`, `name_in_account`); a conta usa isso para não contar a fatura duas vezes.
 
 ## O que o lançamento é: marcadores, não texto
@@ -103,6 +103,18 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 - `core/filecache.py`: o cache em disco dos PDFs só é refeito quando muda o código que lê arquivos (`readers/`, `models.py`, `core/readers.py`, `money.py`, `errors.py`). Mudar uma tela ou um cálculo não obriga a reler os PDFs.
 - `/assets` e `/modules` saem com `Cache-Control: no-cache`: o navegador sempre confere (via 304) se o JS mudou, então um script novo nunca convive com um velho.
 - Regra para telas novas: GET só lê. Tudo que muda dados grava em `data/`, e é isso que invalida o cache.
+
+## Fluxo de trabalho e esteira (repositório público)
+
+- **Git Flow**: `feature/<assunto>` → PR para `develop` → `release/x.y.z` → PR para `main`. Correção urgente: `hotfix/x.y.z` → PR para `main`. Ninguém envia direto para `develop` ou `main`.
+- **Versão automática** (`.github/workflows/versao.yml`): quando `release/x.y.z` ou `hotfix/x.y.z` entra em `main`, a esteira cria a tag `vx.y.z`, publica a Release com as mudanças e abre o PR `main → develop`.
+- **Esteira** (`.github/workflows/esteira.yml`), obrigatória em todo PR:
+  - *fluxo*: a origem do PR combina com o destino (regra acima);
+  - *qualidade*: privacidade (`scripts/verificar_privacidade.py`), `ruff check` (code smells, nomes, complexidade, segurança), `ruff format --check`, `pip-audit` e `mypy` (informativo até zerar);
+  - *testes*: todos, no Windows e no Linux, com cobertura mínima (`fail_under` no `pyproject.toml`, que só sobe).
+- **CodeQL** (segurança) e **Dependabot** (atualizações semanais para `develop`) rodam sozinhos.
+- **Dívida técnica**: o bloco "dívida técnica registrada" no `pyproject.toml` lista os arquivos que ainda violam alguma regra. Código novo segue todas as regras; ao corrigir um arquivo, tire a linha dele. A lista só diminui.
+- **Privacidade**: o repositório é público. Dados ficam em `data/` e a configuração real em `config/settings.json` (os dois fora do git; o modelo é `config/settings.exemplo.json`). Testes usam só valores fictícios. Na sua máquina, ative o gancho uma vez com `git config core.hooksPath .githooks`: antes de cada commit ele roda a checagem de privacidade, que também procura os termos de `data/termos-privados.txt` (a sua lista pessoal, que nunca vai para o git), e o padrão de código.
 
 ## Suas decisões pessoais
 

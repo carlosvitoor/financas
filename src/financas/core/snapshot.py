@@ -4,17 +4,19 @@ Tudo que o sistema mostra é função dos arquivos em data/ (e de hoje). Então 
 continua certa enquanto esta versão não mudar: dá para guardá-la e devolver na hora.
 Ler a data de modificação de algumas centenas de arquivos leva poucos milissegundos.
 """
+
 from __future__ import annotations
 
 import hashlib
 import os
 import threading
 from collections import OrderedDict
+from collections.abc import Callable, Iterable
 from datetime import date
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any
 
-DERIVED = {"cache"}   # data/processado/cache: só acelera a leitura, não muda resultado
+DERIVED = {"cache"}  # data/processado/cache: só acelera a leitura, não muda resultado
 
 
 def _walk(root: Path, digest) -> None:
@@ -36,7 +38,7 @@ def _walk(root: Path, digest) -> None:
 
 def data_version(paths: Iterable[Path], today: date | None = None) -> str:
     """Impressão digital das pastas e arquivos (caminho, modificação, tamanho) + o dia de hoje."""
-    digest = hashlib.sha1((today or date.today()).isoformat().encode())
+    digest = hashlib.sha1((today or date.today()).isoformat().encode(), usedforsecurity=False)
     for path in sorted({Path(p) for p in paths}):
         if path.is_file():
             st = path.stat()
@@ -48,7 +50,15 @@ def data_version(paths: Iterable[Path], today: date | None = None) -> str:
 
 def watched_paths(settings) -> list[Path]:
     s = settings.sources
-    return [s.timesheets, s.payslips, s.processed, s.mercado_livre, s.cartoes, s.conta, s.processed.parent / "categorias.json"]
+    return [
+        s.timesheets,
+        s.payslips,
+        s.processed,
+        s.mercado_livre,
+        s.cartoes,
+        s.conta,
+        s.processed.parent / "categorias.json",
+    ]
 
 
 class VersionedCache:
@@ -73,7 +83,7 @@ class VersionedCache:
     def put(self, version: str, key: str, value: Any) -> None:
         with self._lock:
             if version != self._version:
-                return   # os dados mudaram enquanto calculava: não guarda resultado velho
+                return  # os dados mudaram enquanto calculava: não guarda resultado velho
             self._items[key] = value
             while len(self._items) > self._max:
                 self._items.popitem(last=False)

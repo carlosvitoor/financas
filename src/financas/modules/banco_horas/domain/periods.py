@@ -1,4 +1,5 @@
 """Ciclo do banco e seus meses de apuração."""
+
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -22,7 +23,4 @@ def cycle_of(reference: date, rules: BankRules) -> list[SubPeriod]:
     start = max(s for s in starts if s <= reference)
     following = min(s for s in starts if s > start)
     months = (following.year - start.year) * 12 + following.month - start.month
-    return [
-        SubPeriod(_add_months(start, i), _add_months(start, i + 1) - timedelta(days=1))
-        for i in range(months)
-    ]
+    return [SubPeriod(_add_months(start, i), _add_months(start, i + 1) - timedelta(days=1)) for i in range(months)]

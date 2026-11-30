@@ -7,6 +7,7 @@ Data | Produto | Quantidade | Custo | Recebido | Lucro (fórmula) | Observação
 Custo e Recebido são sempre o total da linha. O estoque disponível é calculado: comprado - vendido.
 Como as colunas são iguais, o tipo vem do nome da aba (Vendas/Estoque) ou do nome do arquivo.
 """
+
 from __future__ import annotations
 
 import io
@@ -33,7 +34,7 @@ class Column:
 
 @dataclass(frozen=True)
 class SheetSpec:
-    kind: str                      # "vendas" | "estoque"
+    kind: str  # "vendas" | "estoque"
     sheet_name: str
     file_name: str
     columns: tuple[Column, ...]
@@ -94,10 +95,22 @@ SPECS = (SALES, STOCK)
 
 # Cabeçalho normalizado -> campo. Aceita variações para planilhas montadas à mão.
 _ALIASES = (
-    ("data", "day"), ("produto", "product"), ("quantidade", "quantity"), ("qtd", "quantity"),
-    ("custo", "cost"), ("recebido", "received"), ("valor recebido", "received"), ("observacao", "note"),
+    ("data", "day"),
+    ("produto", "product"),
+    ("quantidade", "quantity"),
+    ("qtd", "quantity"),
+    ("custo", "cost"),
+    ("recebido", "received"),
+    ("valor recebido", "received"),
+    ("observacao", "note"),
 )
-_LABELS = {"day": "a data", "product": "o produto", "quantity": "a quantidade", "cost": "o custo", "received": "o valor recebido"}
+_LABELS = {
+    "day": "a data",
+    "product": "o produto",
+    "quantity": "a quantidade",
+    "cost": "o custo",
+    "received": "o valor recebido",
+}
 
 
 @dataclass(frozen=True)
@@ -106,7 +119,7 @@ class Purchase:
     day: date | None
     product: str
     quantity: int
-    cost: Decimal                    # total da linha
+    cost: Decimal  # total da linha
     received: Decimal | None = None  # quanto espera receber do ML pelo lote (opcional)
     note: str = ""
 
@@ -121,8 +134,8 @@ class Sale:
     day: date
     product: str
     quantity: int
-    cost: Decimal       # total da linha
-    received: Decimal   # total da linha, já sem tarifas
+    cost: Decimal  # total da linha
+    received: Decimal  # total da linha, já sem tarifas
     note: str = ""
 
     @property
@@ -175,9 +188,30 @@ def build_template(spec: SheetSpec = SALES) -> bytes:
 
     last = TEMPLATE_ROWS + 1
     letter = lambda name: sheet.cell(row=1, column=spec.col(name)).column_letter  # noqa: E731
-    date_rule = DataValidation(type="date", operator="greaterThan", formula1="DATE(2000,1,1)", error="Digite uma data, ex.: 15/11/2026.", errorTitle="Data", showErrorMessage=True)
-    qty_rule = DataValidation(type="whole", operator="greaterThan", formula1="0", error="Quantidade inteira maior que zero.", errorTitle="Quantidade", showErrorMessage=True)
-    money_rule = DataValidation(type="decimal", operator="greaterThanOrEqual", formula1="0", error="Valor em reais, ex.: 89,90.", errorTitle="Valor", showErrorMessage=True)
+    date_rule = DataValidation(
+        type="date",
+        operator="greaterThan",
+        formula1="DATE(2000,1,1)",
+        error="Digite uma data, ex.: 15/11/2026.",
+        errorTitle="Data",
+        showErrorMessage=True,
+    )
+    qty_rule = DataValidation(
+        type="whole",
+        operator="greaterThan",
+        formula1="0",
+        error="Quantidade inteira maior que zero.",
+        errorTitle="Quantidade",
+        showErrorMessage=True,
+    )
+    money_rule = DataValidation(
+        type="decimal",
+        operator="greaterThanOrEqual",
+        formula1="0",
+        error="Valor em reais, ex.: 89,90.",
+        errorTitle="Valor",
+        showErrorMessage=True,
+    )
     date_rule.add(f"{letter('day')}2:{letter('day')}{last}")
     qty_rule.add(f"{letter('quantity')}2:{letter('quantity')}{last}")
     money_rule.add(f"{letter('cost')}2:{letter('cost')}{last}")
@@ -260,7 +294,11 @@ def detect(content: bytes | Path, file_name: str = "") -> tuple[SheetSpec, Sheet
     book = _open(content)
     try:
         for sheet in book.worksheets:
-            hint = _kind_hint(sheet.title) or _kind_hint(file_name) or _kind_hint(str(content) if isinstance(content, Path) else "")
+            hint = (
+                _kind_hint(sheet.title)
+                or _kind_hint(file_name)
+                or _kind_hint(str(content) if isinstance(content, Path) else "")
+            )
             rows = list(sheet.iter_rows(values_only=True))
             for index, row in enumerate(rows[:20]):
                 columns = {_field(v): i for i, v in enumerate(row) if _field(v)}
@@ -268,8 +306,8 @@ def detect(content: bytes | Path, file_name: str = "") -> tuple[SheetSpec, Sheet
                     continue
                 if hint is None:
                     raise SheetError(
-                        "Não sei se esta planilha é de vendas ou de estoque. Chame a aba de \"Vendas\" ou "
-                        "\"Estoque\", ou use o botão de envio da planilha certa."
+                        'Não sei se esta planilha é de vendas ou de estoque. Chame a aba de "Vendas" ou '
+                        '"Estoque", ou use o botão de envio da planilha certa.'
                     )
                 return hint, _read_rows(hint, rows[index + 1 :], columns, first_row=index + 2)
     finally:
@@ -293,7 +331,9 @@ def read_sheet(content: bytes | Path, spec: SheetSpec = SALES) -> SheetData:
     finally:
         book.close()
     needed = ", ".join(_LABELS[f].split(" ", 1)[1] for f in spec.required)
-    raise SheetError(f"Não encontrei as colunas da planilha de {spec.kind} ({needed}). Use o modelo da aba Mercado Livre.")
+    raise SheetError(
+        f"Não encontrei as colunas da planilha de {spec.kind} ({needed}). Use o modelo da aba Mercado Livre."
+    )
 
 
 def _read_rows(spec: SheetSpec, rows: list[tuple], columns: dict[str, int], first_row: int) -> SheetData:
@@ -305,19 +345,21 @@ def _read_rows(spec: SheetSpec, rows: list[tuple], columns: dict[str, int], firs
             continue  # linha vazia (inclui as do modelo, que só têm fórmula)
         missing = [_LABELS[f] for f in spec.required if values[f] in (None, "")]
         if missing:
-            data.problems.append(f"{spec.file_name}, linha {number}: falta {' e '.join(missing)}. A linha foi ignorada.")
+            data.problems.append(
+                f"{spec.file_name}, linha {number}: falta {' e '.join(missing)}. A linha foi ignorada."
+            )
             continue
         try:
             quantity = int(Decimal(str(values["quantity"]))) if values["quantity"] not in (None, "") else 1
             if quantity <= 0:
                 raise ValueError("quantidade deve ser maior que zero")
-            common = dict(
-                row=number,
-                product=str(values["product"]).strip(),
-                quantity=quantity,
-                cost=parse_money(values["cost"]),
-                note=str(values["note"] or "").strip(),
-            )
+            common = {
+                "row": number,
+                "product": str(values["product"]).strip(),
+                "quantity": quantity,
+                "cost": parse_money(values["cost"]),
+                "note": str(values["note"] or "").strip(),
+            }
             if spec is SALES:
                 record = Sale(day=_date(values["day"]), received=parse_money(values["received"]), **common)
                 negative = record.cost < 0 or record.received < 0
@@ -332,7 +374,9 @@ def _read_rows(spec: SheetSpec, rows: list[tuple], columns: dict[str, int], firs
             data.problems.append(f"{spec.file_name}, linha {number}: {error}. A linha foi ignorada.")
             continue
         if negative:
-            data.problems.append(f"{spec.file_name}, linha {number}: valores não podem ser negativos. A linha foi ignorada.")
+            data.problems.append(
+                f"{spec.file_name}, linha {number}: valores não podem ser negativos. A linha foi ignorada."
+            )
             continue
         data.records.append(record)
     return data
@@ -355,8 +399,12 @@ def append_record(path: Path, spec: SheetSpec, record: Sale | Purchase) -> int:
     while sheet.cell(row=row, column=product_col).value not in (None, ""):
         row += 1
     values = {
-        "day": record.day, "product": record.product, "quantity": record.quantity, "cost": float(record.cost),
-        "received": float(record.received) if record.received is not None else None, "note": record.note or None,
+        "day": record.day,
+        "product": record.product,
+        "quantity": record.quantity,
+        "cost": float(record.cost),
+        "received": float(record.received) if record.received is not None else None,
+        "note": record.note or None,
     }
     for name, value in values.items():
         cell = sheet.cell(row=row, column=spec.col(name), value=value)

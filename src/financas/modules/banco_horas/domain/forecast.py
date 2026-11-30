@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from decimal import Decimal
-from typing import Sequence
 
 
 def recent_pace(credits: Sequence[Decimal], window: int) -> Decimal:

@@ -1,4 +1,5 @@
 """Extrato de conta corrente já lido do PDF."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -9,16 +10,16 @@ from decimal import Decimal
 @dataclass(frozen=True)
 class Entry:
     day: date
-    kind: str                # tipo do lançamento como o banco escreve (ex.: "PIX ENVIADO", "PAGAMENTO DE BOLETO")
-    description: str         # destinatário/origem ("" quando o banco não informa)
-    amount: Decimal          # positivo = entrou na conta, negativo = saiu
+    kind: str  # tipo do lançamento como o banco escreve (ex.: "PIX ENVIADO", "PAGAMENTO DE BOLETO")
+    description: str  # destinatário/origem ("" quando o banco não informa)
+    amount: Decimal  # positivo = entrou na conta, negativo = saiu
 
 
 @dataclass
 class AccountStatement:
     bank: str
-    holder: str              # titular (Pix de/para o próprio titular é transferência entre contas)
-    account: str             # "agência/conta"
+    holder: str  # titular (Pix de/para o próprio titular é transferência entre contas)
+    account: str  # "agência/conta"
     start: date
     end: date
     issued: datetime | None
@@ -27,7 +28,7 @@ class AccountStatement:
     entries: list[Entry] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
     file_name: str = ""
-    future: list[Entry] = field(default_factory=list)   # "Lançamentos futuros" anunciados (ex.: salário do dia 30)
+    future: list[Entry] = field(default_factory=list)  # "Lançamentos futuros" anunciados (ex.: salário do dia 30)
 
     @property
     def full_month(self) -> bool:

@@ -1,4 +1,5 @@
 """Quanto um dia soma (ou subtrai) do banco."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -17,11 +18,7 @@ class HolidayCalendar(Protocol):
 
 def is_off_day(record: DayRecord, calendar: HolidayCalendar) -> bool:
     """Domingo ou feriado (pelo calendário ou pelo rótulo da fonte)."""
-    return (
-        record.day.weekday() == 6
-        or calendar.is_holiday(record.day)
-        or "feriado" in record.day_type.lower()
-    )
+    return record.day.weekday() == 6 or calendar.is_holiday(record.day) or "feriado" in record.day_type.lower()
 
 
 def punched_minutes(punches: tuple[int, ...]) -> int:

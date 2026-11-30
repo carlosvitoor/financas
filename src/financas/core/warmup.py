@@ -5,6 +5,7 @@ de cada tela e cada fonte de "Monte sua visão" ao próprio servidor (que guarda
 a cada poucos segundos, confere se algum arquivo de dados mudou (ou o dia virou) e, se sim, recalcula
 tudo de novo, para a próxima abertura de tela já sair pronta.
 """
+
 from __future__ import annotations
 
 import json
@@ -17,7 +18,7 @@ import urllib.request
 from .snapshot import data_version, watched_paths
 
 log = logging.getLogger(__name__)
-CHECK_EVERY = 10   # segundos entre uma conferência e outra (custa poucos milissegundos)
+CHECK_EVERY = 10  # segundos entre uma conferência e outra (custa poucos milissegundos)
 
 
 def _get(url: str, timeout: float = 120):
@@ -38,7 +39,7 @@ def warm(base: str) -> int:
             _get(base + path)
             done += 1
         except urllib.error.HTTPError:
-            done += 1   # tela sem dados (ex.: pasta vazia): a resposta de erro também é rápida
+            done += 1  # tela sem dados (ex.: pasta vazia): a resposta de erro também é rápida
         except (urllib.error.URLError, OSError) as error:
             log.debug("pré-carregamento falhou em %s: %s", path, error)
     return done
@@ -46,7 +47,7 @@ def warm(base: str) -> int:
 
 def start(settings, base: str) -> threading.Thread:
     def loop() -> None:
-        for _ in range(120):   # espera o servidor subir
+        for _ in range(120):  # espera o servidor subir
             try:
                 _get(f"{base}/api/modules", timeout=2)
                 break
@@ -62,7 +63,7 @@ def start(settings, base: str) -> threading.Thread:
                     # o próprio cálculo pode gravar dados processados (ponto): a versão vale a de depois
                     warmed = data_version(watched_paths(settings))
                     log.info("pré-carregadas %d telas em %.1fs", count, time.monotonic() - started)
-            except Exception:  # noqa: BLE001 - o pré-carregamento nunca derruba o sistema
+            except Exception:
                 log.debug("pré-carregamento falhou", exc_info=True)
             time.sleep(CHECK_EVERY)
 

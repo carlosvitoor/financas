@@ -1,4 +1,5 @@
 """Regras de calendário de folha reaproveitáveis por qualquer módulo."""
+
 from __future__ import annotations
 
 from calendar import monthrange
