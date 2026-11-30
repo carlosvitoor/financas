@@ -2,12 +2,36 @@
  * Tela Salário: /api/salario/resumo (líquido, real + previsto) e /api/salario/extrato (cada depósito na conta
  * ligado ao holerite que o explica: salário, hora extra, 13º, férias, PLR e descontos).
  */
+
+import { columnsChart } from "/assets/js/core/charts.js";
 import { h } from "/assets/js/core/dom.js";
 import { compact, competence, dateBr, dayMonth, dayParts, money, monthShort, percent } from "/assets/js/core/format.js";
-import { columnsChart } from "/assets/js/core/charts.js";
 import {
-  alert, alerts, breakdown, button, catColor, chip, chips, dataTable, disclosure, dot, empty, fine, page, pageHead, panel, pill, progress,
-  projectedPill, realPill, rows, screen, segmented, stamp, tile, tiles,
+  alert,
+  alerts,
+  breakdown,
+  button,
+  catColor,
+  chip,
+  chips,
+  dataTable,
+  disclosure,
+  dot,
+  empty,
+  fine,
+  page,
+  pageHead,
+  panel,
+  pill,
+  progress,
+  projectedPill,
+  realPill,
+  rows,
+  screen,
+  segmented,
+  stamp,
+  tile,
+  tiles,
 } from "/assets/js/core/ui.js";
 
 const ORDER = ["salario", "banco_horas", "13", "ferias", "plr", "outros"];
@@ -42,9 +66,17 @@ function draw(data, ctx) {
     pageHead({
       eyebrow: "Entradas",
       title: `Salário de ${data.year}`,
-      sub: isCurrent ? `Holerites da pasta até ${dateBr(data.today)} e previsão até 31/12 · valores líquidos` : "Lido dos holerites da pasta · valores líquidos",
+      sub: isCurrent
+        ? `Holerites da pasta até ${dateBr(data.today)} e previsão até 31/12 · valores líquidos`
+        : "Lido dos holerites da pasta · valores líquidos",
       actions: [
-        data.years.length > 1 ? segmented(data.years.map((y) => ({ value: y, label: String(y) })), data.year, ctx.setYear) : null,
+        data.years.length > 1
+          ? segmented(
+              data.years.map((y) => ({ value: y, label: String(y) })),
+              data.year,
+              ctx.setYear,
+            )
+          : null,
         stamp(),
         button("Atualizar", ctx.refresh),
       ].filter(Boolean),
@@ -61,11 +93,20 @@ function draw(data, ctx) {
     h(
       "div",
       { class: "cols" },
-      panel({ title: isCurrent ? "Próximos pagamentos" : "Pagamentos do ano", aside: isCurrent ? `até 31/12/${data.year}` : "" }, timeline(data, label, isCurrent)),
+      panel(
+        {
+          title: isCurrent ? "Próximos pagamentos" : "Pagamentos do ano",
+          aside: isCurrent ? `até 31/12/${data.year}` : "",
+        },
+        timeline(data, label, isCurrent),
+      ),
       h("div", { class: "stack" }, composition(data), essentials(data)),
     ),
     data.assumptions.length
-      ? disclosure({ title: "Como a previsão é feita" }, h("ul", { class: "fine" }, ...data.assumptions.map((a) => h("li", {}, a))))
+      ? disclosure(
+          { title: "Como a previsão é feita" },
+          h("ul", { class: "fine" }, ...data.assumptions.map((a) => h("li", {}, a))),
+        )
       : null,
   );
 }
@@ -83,7 +124,9 @@ function kpis(data, isCurrent) {
       value: money(k.year_total),
       variant: "hero",
       extra: isCurrent ? progress([{ value: k.received }], k.year_total) : null,
-      foot: isCurrent ? `${percent((k.received / (k.year_total || 1)) * 100)} já na conta` : "todos os holerites do ano",
+      foot: isCurrent
+        ? `${percent((k.received / (k.year_total || 1)) * 100)} já na conta`
+        : "todos os holerites do ano",
     }),
     tile({ label: "Já recebido", value: money(k.received), foot: isCurrent ? `até ${dateBr(data.today)}` : "no ano" }),
     tile({
@@ -109,29 +152,52 @@ function columns(data, label) {
       { id, value: m.projected_by_category[id] ?? 0, projected: true },
     ]);
     const lines = ORDER.filter((id) => (m.by_category[id] ?? 0) + (m.projected_by_category[id] ?? 0) > 0).map((id) => {
-      const real = m.by_category[id] ?? 0, plan = m.projected_by_category[id] ?? 0;
+      const real = m.by_category[id] ?? 0,
+        plan = m.projected_by_category[id] ?? 0;
       return `${label[id]}: ${money(real + plan)}${plan ? " (previsto)" : ""}`;
     });
-    return { label: monthShort(m.month), current: m.month === current, segments, title: [`${competence(m.month)}: ${money(m.actual + m.projected)}`, ...lines].join("\n") };
+    return {
+      label: monthShort(m.month),
+      current: m.month === current,
+      segments,
+      title: [`${competence(m.month)}: ${money(m.actual + m.projected)}`, ...lines].join("\n"),
+    };
   });
 }
 
 function legend(data) {
   const present = data.categories.filter((c) => c.actual + c.projected > 0);
-  return chips(...present.map((c) => chip(c.id, c.label)), present.some((c) => c.projected > 0) ? chip(null, "previsto", { ghost: true }) : null);
+  return chips(
+    ...present.map((c) => chip(c.id, c.label)),
+    present.some((c) => c.projected > 0) ? chip(null, "previsto", { ghost: true }) : null,
+  );
 }
 
 // ---- entradas dinâmicas --------------------------------------------------------------
 
 function dynamics(data) {
   const of = (id) => data.entries.filter((e) => e.category === id);
-  return h("div", { class: "dyn-grid" }, thirteenth(of("13"), data), vacation(of("ferias"), data), plr(of("plr")), bank(of("banco_horas")));
+  return h(
+    "div",
+    { class: "dyn-grid" },
+    thirteenth(of("13"), data),
+    vacation(of("ferias"), data),
+    plr(of("plr")),
+    bank(of("banco_horas")),
+  );
 }
 
 const dynCard = (id, title, value, ...content) =>
-  h("article", { class: "dyn", style: catColor(id) }, h("div", { class: "dyn-title" }, dot(id), title), h("div", { class: "dyn-value" }, value), ...content);
+  h(
+    "article",
+    { class: "dyn", style: catColor(id) },
+    h("div", { class: "dyn-title" }, dot(id), title),
+    h("div", { class: "dyn-value" }, value),
+    ...content,
+  );
 
-const entryRows = (entries) => rows(entries.map((e) => [[`${e.label} · ${dayMonth(e.day)} `, e.projected ? projectedPill() : null], money(e.net)]));
+const entryRows = (entries) =>
+  rows(entries.map((e) => [[`${e.label} · ${dayMonth(e.day)} `, e.projected ? projectedPill() : null], money(e.net)]));
 const sum = (entries) => entries.reduce((s, e) => s + e.net, 0);
 
 function thirteenth(entries, data) {
@@ -142,7 +208,13 @@ function thirteenth(entries, data) {
     "13",
     "13º salário",
     money(all),
-    progress([{ value: paid, id: "13" }, { value: all - paid, id: "13", ghost: true }], all),
+    progress(
+      [
+        { value: paid, id: "13" },
+        { value: all - paid, id: "13", ghost: true },
+      ],
+      all,
+    ),
     entryRows(entries),
     data.thirteenth_note ? fine(data.thirteenth_note) : null,
   );
@@ -181,7 +253,12 @@ function bank(entries) {
     "Banco de horas",
     money(sum(entries)),
     entries.length ? entryRows(entries) : fine("Nenhum pagamento de banco neste ano."),
-    h("p", { class: "fine" }, planned ? "Previsão no seu ritmo recente. " : "Líquido estimado na faixa de IR de cada holerite. ", h("a", { href: "#/banco-horas" }, "Ver banco de horas")),
+    h(
+      "p",
+      { class: "fine" },
+      planned ? "Previsão no seu ritmo recente. " : "Líquido estimado na faixa de IR de cada holerite. ",
+      h("a", { href: "#/banco-horas" }, "Ver banco de horas"),
+    ),
   );
 }
 
@@ -213,15 +290,25 @@ function timeline(data, label, isCurrent) {
 
 function composition(data) {
   const items = data.categories.map((c) => ({ id: c.id, label: c.label, value: c.actual + c.projected }));
-  return panel({ title: "De onde vem o ano", aside: money(items.reduce((s, i) => s + i.value, 0)) }, breakdown(items, money));
+  return panel(
+    { title: "De onde vem o ano", aside: money(items.reduce((s, i) => s + i.value, 0)) },
+    breakdown(items, money),
+  );
 }
 
 function essentials(data) {
   const fixed = data.kpis.fixed_month;
   const items = fixed
-    ? [["Adiantamento (dia 15)", money(fixed.advance)], ["Folha (fim do mês)", money(fixed.folha)], ["Fixo por mês, sem extras", money(fixed.total)]]
+    ? [
+        ["Adiantamento (dia 15)", money(fixed.advance)],
+        ["Folha (fim do mês)", money(fixed.folha)],
+        ["Fixo por mês, sem extras", money(fixed.total)],
+      ]
     : [];
-  items.push([`INSS retido em ${data.year}`, money(data.taxes.inss ?? 0)], [`IR retido em ${data.year}`, money(data.taxes.irrf ?? 0)]);
+  items.push(
+    [`INSS retido em ${data.year}`, money(data.taxes.inss ?? 0)],
+    [`IR retido em ${data.year}`, money(data.taxes.irrf ?? 0)],
+  );
   return panel({ title: "Números de apoio" }, rows(items));
 }
 
@@ -231,19 +318,58 @@ function essentials(data) {
 function statementPanel(st) {
   const gross = st.earnings.reduce((s, p) => s + p.value, 0);
   const deducted = st.deductions.reduce((s, p) => s + p.value, 0);
-  const parts = (list, cls) => h("div", { class: "fine" }, list.map((p) => `${p.label} ${money(p.value)}`).join(" · "));
+  const parts = (list, _cls) =>
+    h("div", { class: "fine" }, list.map((p) => `${p.label} ${money(p.value)}`).join(" · "));
   return panel(
     {
       title: "Pelo extrato: o que caiu na conta",
-      aside: st.matched === st.deposits.length ? pill(`${st.matched} depósitos · todos batem com um holerite`, "ok") : pill(`${st.deposits.length - st.matched} sem holerite`, "warn"),
+      aside:
+        st.matched === st.deposits.length
+          ? pill(`${st.matched} depósitos · todos batem com um holerite`, "ok")
+          : pill(`${st.deposits.length - st.matched} sem holerite`, "warn"),
     },
-    h("div", { class: "cols" },
-      h("div", {},
+    h(
+      "div",
+      { class: "cols" },
+      h(
+        "div",
+        {},
         h("b", {}, "Ganhou (bruto)"),
-        breakdown(st.earnings.map((p) => ({ label: p.label, value: p.value, color: p.label.startsWith("Hora") ? "var(--cat-banco_horas)" : p.label.startsWith("13") ? "var(--cat-13)" : p.label.startsWith("Férias") ? "var(--cat-ferias)" : p.label === "PLR" ? "var(--cat-plr)" : "var(--cat-salario)" })), money)),
-      h("div", {},
+        breakdown(
+          st.earnings.map((p) => ({
+            label: p.label,
+            value: p.value,
+            color: p.label.startsWith("Hora")
+              ? "var(--cat-banco_horas)"
+              : p.label.startsWith("13")
+                ? "var(--cat-13)"
+                : p.label.startsWith("Férias")
+                  ? "var(--cat-ferias)"
+                  : p.label === "PLR"
+                    ? "var(--cat-plr)"
+                    : "var(--cat-salario)",
+          })),
+          money,
+        ),
+      ),
+      h(
+        "div",
+        {},
         h("b", {}, "Descontado"),
-        breakdown(st.deductions.map((p) => ({ label: p.label, value: p.value, color: p.label.startsWith("Empréstimo") ? "var(--danger)" : p.label.startsWith("Impostos") ? "var(--warn)" : "var(--cat-outros)" })), money))),
+        breakdown(
+          st.deductions.map((p) => ({
+            label: p.label,
+            value: p.value,
+            color: p.label.startsWith("Empréstimo")
+              ? "var(--danger)"
+              : p.label.startsWith("Impostos")
+                ? "var(--warn)"
+                : "var(--cat-outros)",
+          })),
+          money,
+        ),
+      ),
+    ),
     rows([
       ["Bruto (sem contar adiantamento e férias duas vezes)", money(gross)],
       ["− Descontos", money(deducted)],
@@ -254,14 +380,37 @@ function statementPanel(st) {
       dataTable(
         [
           { title: "Dia", render: (d) => dateBr(d.day) },
-          { title: "Holerite", render: (d) => (d.matched ? [d.kind, " ", h("span", { class: "fine" }, competence(d.competence))] : pill("sem holerite", "warn")) },
-          { title: "Composição", render: (d) => (d.matched ? [parts(d.earnings), d.deductions.length ? h("div", { class: "fine loss" }, "− " + d.deductions.map((p) => `${p.label} ${money(p.value)}`).join(" · ")) : null] : "-") },
+          {
+            title: "Holerite",
+            render: (d) =>
+              d.matched
+                ? [d.kind, " ", h("span", { class: "fine" }, competence(d.competence))]
+                : pill("sem holerite", "warn"),
+          },
+          {
+            title: "Composição",
+            render: (d) =>
+              d.matched
+                ? [
+                    parts(d.earnings),
+                    d.deductions.length
+                      ? h(
+                          "div",
+                          { class: "fine loss" },
+                          `− ${d.deductions.map((p) => `${p.label} ${money(p.value)}`).join(" · ")}`,
+                        )
+                      : null,
+                  ]
+                : "-",
+          },
           { title: "Na conta", num: true, strong: true, render: (d) => money(d.amount) },
         ],
         st.deposits,
       ),
     ),
     st.missing.length ? fine(`Holerites sem depósito na conta: ${st.missing.join("; ")}.`) : null,
-    fine("Cada \"SALÁRIO\" do extrato é ligado ao holerite de mesmo líquido. A folha repete o adiantamento e as férias já pagos e os desconta; aqui eles contam uma vez só."),
+    fine(
+      'Cada "SALÁRIO" do extrato é ligado ao holerite de mesmo líquido. A folha repete o adiantamento e as férias já pagos e os desconta; aqui eles contam uma vez só.',
+    ),
   );
 }

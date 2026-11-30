@@ -12,7 +12,13 @@ export const pageHead = ({ eyebrow, title, sub, actions = [] }) =>
   h(
     "header",
     { class: "page-head" },
-    h("div", {}, eyebrow && h("div", { class: "eyebrow" }, eyebrow), h("h1", {}, title), sub && h("p", { class: "page-sub" }, sub)),
+    h(
+      "div",
+      {},
+      eyebrow && h("div", { class: "eyebrow" }, eyebrow),
+      h("h1", {}, title),
+      sub && h("p", { class: "page-sub" }, sub),
+    ),
     actions.length ? h("div", { class: "actions" }, ...actions) : null,
   );
 
@@ -24,7 +30,13 @@ export const stamp = () => h("span", { class: "stamp" }, `Atualizado às ${new D
 
 /** Placeholder enquanto a primeira resposta não chega. */
 export const loading = () =>
-  h("div", { class: "skeleton", "aria-busy": "true" }, h("div", { style: "height:64px" }), h("div", { style: "height:96px" }), h("div", { style: "height:280px" }));
+  h(
+    "div",
+    { class: "skeleton", "aria-busy": "true" },
+    h("div", { style: "height:64px" }),
+    h("div", { style: "height:96px" }),
+    h("div", { style: "height:280px" }),
+  );
 
 /**
  * Ciclo padrão de tela: carrega, desenha, atualiza a cada minuto e ao voltar para a aba.
@@ -63,14 +75,28 @@ export function screen(root, { load, draw, everyMs = 60_000, auto = true }) {
 
 /** Botão: variant "primary" para a ação principal da tela. */
 export const button = (label, onClick, { variant, type = "button", small = false } = {}) =>
-  h("button", { type, class: [variant && `btn--${variant}`, small && "btn--small"].filter(Boolean).join(" "), onclick: onClick }, label);
+  h(
+    "button",
+    { type, class: [variant && `btn--${variant}`, small && "btn--small"].filter(Boolean).join(" "), onclick: onClick },
+    label,
+  );
 
 /** Controle segmentado: options [{ value, label }]. */
 export const segmented = (options, current, onChange) =>
   h(
     "div",
     { class: "seg", role: "group" },
-    ...options.map((o) => h("button", { type: "button", "aria-pressed": String(o.value === current), onclick: () => o.value !== current && onChange(o.value) }, o.label)),
+    ...options.map((o) =>
+      h(
+        "button",
+        {
+          type: "button",
+          "aria-pressed": String(o.value === current),
+          onclick: () => o.value !== current && onChange(o.value),
+        },
+        o.label,
+      ),
+    ),
   );
 
 /** Abas da página (seções da mesma tela): options [{ value, label, count? }]. */
@@ -81,7 +107,12 @@ export const tabs = (options, current, onChange) =>
     ...options.map((o) =>
       h(
         "button",
-        { type: "button", role: "tab", "aria-selected": String(o.value === current), onclick: () => o.value !== current && onChange(o.value) },
+        {
+          type: "button",
+          role: "tab",
+          "aria-selected": String(o.value === current),
+          onclick: () => o.value !== current && onChange(o.value),
+        },
         o.label,
         o.count != null ? h("span", { class: "tab-count" }, String(o.count)) : null,
       ),
@@ -92,11 +123,23 @@ export const tabs = (options, current, onChange) =>
 
 /** Campo com rótulo. `input` é o elemento (input/select); hint aparece embaixo. */
 export const field = (label, input, { hint, wide = false } = {}) =>
-  h("label", { class: `field${wide ? " field--wide" : ""}` }, label, input, hint ? h("span", { class: "field-hint" }, hint) : null);
+  h(
+    "label",
+    { class: `field${wide ? " field--wide" : ""}` },
+    label,
+    input,
+    hint ? h("span", { class: "field-hint" }, hint) : null,
+  );
 
 /** Grade de campos + linha de ações. */
 export const formGrid = (fields, actions, preview) =>
-  h("div", {}, h("div", { class: "form-grid" }, ...fields), preview ?? null, h("div", { class: "form-actions" }, ...actions));
+  h(
+    "div",
+    {},
+    h("div", { class: "form-grid" }, ...fields),
+    preview ?? null,
+    h("div", { class: "form-actions" }, ...actions),
+  );
 
 /** Caixa de resumo do que vai ser salvo (ex.: custo e lucro calculados). */
 export const preview = () => h("div", { class: "form-preview", "aria-live": "polite" });
@@ -104,7 +147,12 @@ export const preview = () => h("div", { class: "form-preview", "aria-live": "pol
 // ---- mensagens -----------------------------------------------------------------------
 
 /** Alerta: variant "info" (padrão), "warn", "error" ou "ok". */
-export const alert = (message, variant = "info") => h("div", { class: `alert${variant === "info" ? "" : ` alert--${variant}`}`, role: variant === "error" ? "alert" : "status" }, h("div", {}, message));
+export const alert = (message, variant = "info") =>
+  h(
+    "div",
+    { class: `alert${variant === "info" ? "" : ` alert--${variant}`}`, role: variant === "error" ? "alert" : "status" },
+    h("div", {}, message),
+  );
 
 /** Grupo de alertas (some quando vazio). */
 export const alerts = (...items) => h("div", { class: "alerts" }, ...items.flat());
@@ -147,7 +195,12 @@ export const panel = ({ title, aside, foot, variant }, ...content) =>
  */
 export function disclosure({ title, aside, reload = false }, content) {
   const body = h("div");
-  const details = h("details", { class: "panel" }, h("summary", {}, title, aside && h("span", { class: "panel-aside" }, aside)), body);
+  const details = h(
+    "details",
+    { class: "panel" },
+    h("summary", {}, title, aside && h("span", { class: "panel-aside" }, aside)),
+    body,
+  );
   if (typeof content !== "function") {
     body.append(...[content].flat());
     return details;
@@ -181,8 +234,14 @@ export function dataTable(columns, rows, { emptyText = "Nada a mostrar.", footer
       "table",
       { class: "dt" },
       h("thead", {}, h("tr", {}, ...columns.map((c) => h("th", { class: c.num ? "num" : "" }, c.title)))),
-      h("tbody", {}, ...rows.map((row) => h("tr", {}, ...columns.map((c) => h("td", { class: cls(c, row) }, c.render(row)))))),
-      footer ? h("tfoot", {}, h("tr", {}, ...columns.map((c) => h("td", { class: c.num ? "num" : "" }, c.render(footer))))) : null,
+      h(
+        "tbody",
+        {},
+        ...rows.map((row) => h("tr", {}, ...columns.map((c) => h("td", { class: cls(c, row) }, c.render(row))))),
+      ),
+      footer
+        ? h("tfoot", {}, h("tr", {}, ...columns.map((c) => h("td", { class: c.num ? "num" : "" }, c.render(footer)))))
+        : null,
     ),
   );
 }
@@ -197,12 +256,22 @@ export const dot = (id, color) => h("i", { class: "dot", style: color ? `--c:${c
 
 /** Insight: leitura curta com tom ("warn" | "info" | "ok"), título e detalhe. */
 export const insight = ({ tone = "info", title, detail }) =>
-  h("li", { class: `insight insight--${tone}` }, h("div", { class: "insight-title" }, title), detail ? h("div", { class: "insight-detail" }, detail) : null);
+  h(
+    "li",
+    { class: `insight insight--${tone}` },
+    h("div", { class: "insight-title" }, title),
+    detail ? h("div", { class: "insight-detail" }, detail) : null,
+  );
 
 export const insights = (items) => h("ul", { class: "insights" }, ...items.map(insight));
 
 export const chip = (id, label, { ghost = false, color } = {}) =>
-  h("span", { class: "chip" }, h("i", { class: `dot${ghost ? " dot--ghost" : ""}`, style: color ? `--c:${color}` : catColor(id) }), label);
+  h(
+    "span",
+    { class: "chip" },
+    h("i", { class: `dot${ghost ? " dot--ghost" : ""}`, style: color ? `--c:${color}` : catColor(id) }),
+    label,
+  );
 
 export const chips = (...items) => h("div", { class: "chips" }, ...items.flat());
 
@@ -221,7 +290,12 @@ export function progress(parts, total, { split = false } = {}) {
     { class: `progress${split ? " progress--split" : ""}`, role: "img" },
     ...parts
       .filter((p) => p.value > 0)
-      .map((p) => h("span", { class: p.ghost ? "ghost" : "", style: `width:${(p.value / safe) * 100}%;${p.color ? `--c:${p.color}` : p.id ? catColor(p.id) : ""}` })),
+      .map((p) =>
+        h("span", {
+          class: p.ghost ? "ghost" : "",
+          style: `width:${(p.value / safe) * 100}%;${p.color ? `--c:${p.color}` : p.id ? catColor(p.id) : ""}`,
+        }),
+      ),
   );
 }
 
@@ -235,7 +309,11 @@ export function breakdown(items, format) {
   return h(
     "div",
     {},
-    progress(shown.map((i) => ({ value: i.value, id: i.id, color: i.color })), total, { split: true }),
+    progress(
+      shown.map((i) => ({ value: i.value, id: i.id, color: i.color })),
+      total,
+      { split: true },
+    ),
     h(
       "ul",
       { class: "legend-list" },
@@ -254,4 +332,5 @@ export function breakdown(items, format) {
 }
 
 /** Lista "rótulo ...... valor". items: [[label, value]] */
-export const rows = (items) => h("ul", { class: "rows" }, ...items.map(([label, value]) => h("li", {}, h("span", {}, label), h("b", {}, value))));
+export const rows = (items) =>
+  h("ul", { class: "rows" }, ...items.map(([label, value]) => h("li", {}, h("span", {}, label), h("b", {}, value))));

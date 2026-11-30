@@ -22,3 +22,6 @@ coverage.xml
 htmlcov/
 .ruff_cache/
 .mypy_cache/
+
+# ferramentas do front
+node_modules/
