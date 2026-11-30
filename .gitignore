@@ -1,5 +1,12 @@
 # dados financeiros pessoais: nunca versionar
 data/
+config/settings.json
+# documentos e planilhas reais em qualquer pasta (testes geram os seus na hora)
+*.pdf
+*.xlsx
+*.xls
+*.csv
+*.ofx
 # ambiente e caches
 .venv/
 __pycache__/
