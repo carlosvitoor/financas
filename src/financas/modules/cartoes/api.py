@@ -1,4 +1,5 @@
 """Porta de entrada do módulo Cartões: o que os outros módulos podem usar (o resto é interno)."""
+
 from __future__ import annotations
 
 from .analysis import Spend, add_months, categorize, commitments, display_names, installments, subscriptions
@@ -19,6 +20,19 @@ def card_rules(ctx) -> dict:
 
 
 __all__ = [
-    "READERS", "CategoryStore", "Loaded", "Spend", "Statement", "StatementRepository", "Transaction", "add_months",
-    "card_rules", "categorize", "commitments", "display_names", "installments", "load_cards", "subscriptions",
+    "READERS",
+    "CategoryStore",
+    "Loaded",
+    "Spend",
+    "Statement",
+    "StatementRepository",
+    "Transaction",
+    "add_months",
+    "card_rules",
+    "categorize",
+    "commitments",
+    "display_names",
+    "installments",
+    "load_cards",
+    "subscriptions",
 ]

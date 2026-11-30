@@ -1,15 +1,23 @@
 """Caso de uso do painel de salário: junta holerites, regras de projeção e o banco de horas."""
+
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from datetime import date
-from typing import Callable, Sequence
 
 from ...core.calendar import BrazilCalendar
 from ...core.errors import AppError, MissingDataError
 from ...payslips import PayslipRepository
 from .domain import (
-    BankPayment, SalaryReport, actual_entries, build_basis, cash_day, project,
-    salary_changes, vacation_info, year_taxes,
+    BankPayment,
+    SalaryReport,
+    actual_entries,
+    build_basis,
+    cash_day,
+    project,
+    salary_changes,
+    vacation_info,
+    year_taxes,
 )
 
 

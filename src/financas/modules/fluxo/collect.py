@@ -1,4 +1,5 @@
 """Junta o fluxo de todos os módulos que declaram `flows` (ver core/flows.py)."""
+
 from __future__ import annotations
 
 from datetime import date

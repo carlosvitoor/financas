@@ -1,4 +1,5 @@
 """Módulo Banco de horas."""
+
 from ..base import ModuleSpec
 from .router import router
 

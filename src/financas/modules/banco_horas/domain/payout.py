@@ -1,9 +1,10 @@
 """Valor do saldo do banco e da hora trabalhada a mais."""
+
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Sequence
 
 from ....core.units import MINUTES_PER_HOUR
 from .rules import BankRules, PayoutTier
@@ -27,7 +28,7 @@ def payout_gross(balance_minutes: Decimal, hourly_rate: Decimal, tiers: Sequence
 @dataclass(frozen=True)
 class HourValue:
     label: str
-    into_bank: Decimal       # horas que 1h trabalhada vira no banco
+    into_bank: Decimal  # horas que 1h trabalhada vira no banco
     over_normal_pct: Decimal  # acréscimo sobre a hora normal
     gross: Decimal
     gross_with_dsr: Decimal

@@ -1,4 +1,5 @@
 """Converte o relatório de aplicação no formato da API (dinheiro em reais, tempo em minutos)."""
+
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -9,8 +10,20 @@ from .domain.ledger import DayChange
 from .infra.timesheet_repository import TimesheetData
 from .report import BankReport, DayReport, PaymentReport
 from .schemas import (
-    BalanceOut, ClosingOut, CycleOut, DayChangeOut, DayOut, HistoryOut, HourValueOut,
-    IngestedFileOut, IngestionOut, PaceOut, PaymentOut, PeriodOut, ProfileOut, SummaryOut,
+    BalanceOut,
+    ClosingOut,
+    CycleOut,
+    DayChangeOut,
+    DayOut,
+    HistoryOut,
+    HourValueOut,
+    IngestedFileOut,
+    IngestionOut,
+    PaceOut,
+    PaymentOut,
+    PeriodOut,
+    ProfileOut,
+    SummaryOut,
 )
 
 
@@ -49,34 +62,50 @@ def present_summary(report: BankReport, projection: bool = False) -> SummaryOut:
         remaining=BalanceOut(minutes=0, gross=_money(remaining), net=_money(remaining * net)),
         periods=[
             PeriodOut(
-                start=p.period.start, end=p.period.end, status=p.status,
-                applied_minutes=round_minutes(p.applied), projected_minutes=round_minutes(p.projected),
-                total_minutes=round_minutes(p.total), into_bank_minutes=round_minutes(p.into_bank),
-                excess_minutes=round_minutes(p.excess), missing_days=p.missing_days, absent_days=p.absent_days,
+                start=p.period.start,
+                end=p.period.end,
+                status=p.status,
+                applied_minutes=round_minutes(p.applied),
+                projected_minutes=round_minutes(p.projected),
+                total_minutes=round_minutes(p.total),
+                into_bank_minutes=round_minutes(p.into_bank),
+                excess_minutes=round_minutes(p.excess),
+                missing_days=p.missing_days,
+                absent_days=p.absent_days,
             )
             for p in report.periods
         ],
         payments=payments,
         hour_values=[
             HourValueOut(
-                label=h.label, into_bank=float(h.into_bank), over_normal_pct=float(round(h.over_normal_pct)),
-                gross=_money(h.gross), gross_with_dsr=_money(h.gross_with_dsr), net=_money(h.net),
+                label=h.label,
+                into_bank=float(h.into_bank),
+                over_normal_pct=float(round(h.over_normal_pct)),
+                gross=_money(h.gross),
+                gross_with_dsr=_money(h.gross_with_dsr),
+                net=_money(h.net),
             )
             for h in report.hour_values
         ],
         history=[
             HistoryOut(
-                competence=h.competence, paid_on=h.paid_on, minutes=round_minutes(h.minutes),
-                bank_gross=_money(h.bank_gross), dsr_gross=_money(h.dsr_gross),
+                competence=h.competence,
+                paid_on=h.paid_on,
+                minutes=round_minutes(h.minutes),
+                bank_gross=_money(h.bank_gross),
+                dsr_gross=_money(h.dsr_gross),
                 total_gross=_money(h.bank_gross + h.dsr_gross),
                 net_estimate=_money((h.bank_gross + h.dsr_gross) * (1 - h.ir_rate)),
             )
             for h in report.history
         ],
         profile=ProfileOut(
-            salary=_money(report.profile.salary), hourly_rate=_money(report.profile.hourly_rate),
-            dsr_pct=float(report.profile.dsr_ratio * 100), ir_pct=float(report.profile.ir_rate * 100),
-            net_pct=float(net * 100), sources=report.profile.provenance,
+            salary=_money(report.profile.salary),
+            hourly_rate=_money(report.profile.hourly_rate),
+            dsr_pct=float(report.profile.dsr_ratio * 100),
+            ir_pct=float(report.profile.ir_rate * 100),
+            net_pct=float(net * 100),
+            sources=report.profile.provenance,
         ),
         pace=PaceOut(minutes_per_workday=round_minutes(report.pace_minutes), sample_days=report.pace_sample_days),
         projection=projection,
@@ -88,9 +117,11 @@ def present_summary(report: BankReport, projection: bool = False) -> SummaryOut:
 def present_days(days: list[DayReport]) -> list[DayOut]:
     return [
         DayOut(
-            day=d.day, kind=d.kind,
+            day=d.day,
+            kind=d.kind,
             punches=[f"{m // 60 % 24:02d}:{m % 60:02d}" for m in d.punches],
-            worked_minutes=d.worked_minutes, credit_minutes=round_minutes(d.credit),
+            worked_minutes=d.worked_minutes,
+            credit_minutes=round_minutes(d.credit),
         )
         for d in days
     ]
@@ -98,10 +129,15 @@ def present_days(days: list[DayReport]) -> list[DayOut]:
 
 def _payment(payment: PaymentReport, net: Decimal) -> PaymentOut:
     return PaymentOut(
-        competence=payment.competence, pay_date=payment.pay_date,
-        period_start=payment.period.start, period_end=payment.period.end, status=payment.status,
-        excess_minutes=round_minutes(payment.excess_minutes), bank_paid_minutes=round_minutes(payment.bank_paid_minutes),
-        gross=_money(payment.gross), net=_money(payment.gross * net),
+        competence=payment.competence,
+        pay_date=payment.pay_date,
+        period_start=payment.period.start,
+        period_end=payment.period.end,
+        status=payment.status,
+        excess_minutes=round_minutes(payment.excess_minutes),
+        bank_paid_minutes=round_minutes(payment.bank_paid_minutes),
+        gross=_money(payment.gross),
+        net=_money(payment.gross * net),
     )
 
 
@@ -112,22 +148,31 @@ def _warnings(report: BankReport) -> list[str]:
         if p.missing_days:
             messages.append(f"Faltam {p.missing_days} dia(s) do período {span} nos arquivos de ponto.")
         if p.absent_days:
-            messages.append(f"{p.absent_days} dia(s) útil(eis) sem batida em {span} foram tratados como 0h (folga ou feriado local).")
+            messages.append(
+                f"{p.absent_days} dia(s) útil(eis) sem batida em {span} foram tratados como 0h (folga ou feriado local)."
+            )
     return messages
 
 
 def present_ingestion(data: TimesheetData) -> IngestionOut:
-    all_changes = sorted((c for ledger in data.cycles for c in ledger.changes), key=lambda c: (c.day, c.at), reverse=True)
-    as_of = max((l.latest_punched_day() for l in data.cycles if l.latest_punched_day()), default=date.min)
+    all_changes = sorted(
+        (c for ledger in data.cycles for c in ledger.changes), key=lambda c: (c.day, c.at), reverse=True
+    )
+    as_of = max(
+        (ledger.latest_punched_day() for ledger in data.cycles if ledger.latest_punched_day()), default=date.min
+    )
     return IngestionOut(
         files=[IngestedFileOut(**vars(f)) for f in data.report.files],
         cycles=[
             CycleOut(
-                start=l.start, end=l.end, status="closed" if l.end < as_of else "open",
-                days=len(l.days), punched_days=sum(1 for s in l.days.values() if s.record.has_punches),
-                updated_at=l.updated_at,
+                start=ledger.start,
+                end=ledger.end,
+                status="closed" if ledger.end < as_of else "open",
+                days=len(ledger.days),
+                punched_days=sum(1 for s in ledger.days.values() if s.record.has_punches),
+                updated_at=ledger.updated_at,
             )
-            for l in reversed(data.cycles)
+            for ledger in reversed(data.cycles)
         ],
         changes=[_change(c) for c in all_changes[:100]],
         conflicts=[_change(c) for c in data.report.conflicts],
@@ -140,4 +185,6 @@ def _clock(punches: tuple[int, ...]) -> list[str]:
 
 
 def _change(change: DayChange) -> DayChangeOut:
-    return DayChangeOut(day=change.day, old=_clock(change.old), new=_clock(change.new), source=change.source, at=change.at)
+    return DayChangeOut(
+        day=change.day, old=_clock(change.old), new=_clock(change.new), source=change.source, at=change.at
+    )

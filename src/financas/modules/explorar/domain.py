@@ -2,20 +2,22 @@
 
 Função pura: recebe a tabela e a pergunta, devolve a resposta. Não sabe de onde vêm os dados.
 """
+
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Iterable
+from typing import Any
 
 from ...core.datasets import BOOL, DATE, HOURS, MONEY, MONTH, NUMBER, TEXT, Dataset, Field
 
 D = Decimal
 PERCENT = "percent"
 MONEY_PER_HOUR = "money_per_hour"
-EMPTY = ""            # chave de grupo para valor em branco
+EMPTY = ""  # chave de grupo para valor em branco
 OTHERS = "__outros__"  # séries além do limite viram uma só
 MAX_SERIES = 12
 
@@ -41,7 +43,7 @@ class Dimension:
 class Measure:
     agg: str
     field: str | None = None
-    field2: str | None = None   # só na razão: field ÷ field2
+    field2: str | None = None  # só na razão: field ÷ field2
 
 
 @dataclass(frozen=True)
@@ -57,8 +59,8 @@ class Query:
     group: Dimension | None = None
     split: Dimension | None = None
     filters: tuple[Filter, ...] = ()
-    sort: str = "key"           # "key" (ordem natural) | "desc" | "asc" (pela 1ª métrica)
-    limit: int | None = None    # só os N primeiros grupos depois de ordenar
+    sort: str = "key"  # "key" (ordem natural) | "desc" | "asc" (pela 1ª métrica)
+    limit: int | None = None  # só os N primeiros grupos depois de ordenar
 
 
 @dataclass(frozen=True)
@@ -72,7 +74,7 @@ class Result:
     measures: list[MeasureInfo]
     groups: list[str]
     splits: list[str]
-    cells: dict[tuple[str, str], list[float | None]]   # (grupo, série) -> valores
+    cells: dict[tuple[str, str], list[float | None]]  # (grupo, série) -> valores
     group_totals: dict[str, list[float | None]]
     split_totals: dict[str, list[float | None]]
     total: list[float | None]
@@ -87,8 +89,8 @@ class Result:
 @dataclass
 class FieldInfo:
     field: Field
-    values: list[str] = field(default_factory=list)   # texto/sim-não: valores mais frequentes
-    first: str | None = None                          # data/mês: o menor e o maior
+    values: list[str] = field(default_factory=list)  # texto/sim-não: valores mais frequentes
+    first: str | None = None  # data/mês: o menor e o maior
     last: str | None = None
 
 
@@ -128,7 +130,7 @@ def _default_bucket(f: Field, bucket: str | None) -> str | None:
     if bucket is None:
         return "month"
     if bucket not in BUCKETS[f.kind]:
-        raise QueryError(f"\"{f.label}\" não agrupa por {bucket}.")
+        raise QueryError(f'"{f.label}" não agrupa por {bucket}.')
     return bucket
 
 
@@ -138,8 +140,8 @@ def _default_bucket(f: Field, bucket: str | None) -> str | None:
 def _number(value: Any) -> Decimal:
     try:
         return D(str(value).replace(",", "."))
-    except Exception as error:  # noqa: BLE001 - entrada do usuário
-        raise QueryError(f"\"{value}\" não é um número.") from error
+    except Exception as error:
+        raise QueryError(f'"{value}" não é um número.') from error
 
 
 def _comparable(value: Any, kind: str) -> Any:
@@ -165,13 +167,13 @@ def _matcher(f: Field, flt: Filter, today: date):
         return lambda v: v is not None and needle in str(v).lower()
     if op == "last_days":
         if f.kind not in (DATE, MONTH):
-            raise QueryError(f"\"{f.label}\" não é uma data.")
+            raise QueryError(f'"{f.label}" não é uma data.')
         since = today - timedelta(days=int(_number(value)) - 1)
         floor = since.isoformat() if f.kind == DATE else f"{since:%Y-%m}"
         return lambda v: v is not None and _comparable(v, f.kind) >= floor
     if op == "year":
         if f.kind not in (DATE, MONTH):
-            raise QueryError(f"\"{f.label}\" não é uma data.")
+            raise QueryError(f'"{f.label}" não é uma data.')
         year = str(int(_number(value)))
         return lambda v: v is not None and _comparable(v, f.kind)[:4] == year
     bound = _comparable(value, f.kind)
@@ -198,7 +200,7 @@ def _field(dataset: Dataset, field_id: str | None) -> Field:
 def _numeric(dataset: Dataset, field_id: str | None) -> Field:
     f = _field(dataset, field_id)
     if not f.numeric:
-        raise QueryError(f"\"{f.label}\" não é um número: dá para contar, não somar.")
+        raise QueryError(f'"{f.label}" não é um número: dá para contar, não somar.')
     return f
 
 
@@ -321,12 +323,19 @@ def run(dataset: Dataset, query: Query, today: date) -> Result:
             cells[(g, EMPTY)] = [_out(v) for v in group_totals[g]]
 
     return Result(
-        measures=infos, groups=groups, splits=splits, cells=cells,
-        group_totals={g: [_out(v) for v in group_totals[g]] for g in groups}, split_totals=split_totals,
+        measures=infos,
+        groups=groups,
+        splits=splits,
+        cells=cells,
+        group_totals={g: [_out(v) for v in group_totals[g]] for g in groups},
+        split_totals=split_totals,
         total=[_out(compute(rows, m, grand)) for m in query.measures],
-        row_count=len(rows), hidden_groups=hidden,
-        group_kind=group_f.kind if group_f else None, split_kind=split_f.kind if split_f else None,
-        group_bucket=group_b, split_bucket=split_b,
+        row_count=len(rows),
+        hidden_groups=hidden,
+        group_kind=group_f.kind if group_f else None,
+        split_kind=split_f.kind if split_f else None,
+        group_bucket=group_b,
+        split_bucket=split_b,
     )
 
 

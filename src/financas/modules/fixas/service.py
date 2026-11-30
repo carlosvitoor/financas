@@ -9,6 +9,7 @@ administradora (de uma imobiliária para outra) ou o banco escreve o nome de doi
 Só entra o que apareceu recentemente (o que parou de cobrar sai sozinho).
 Parcelas ficam à parte: são fixas até acabar.
 """
+
 from __future__ import annotations
 
 import json
@@ -23,23 +24,39 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from ..conta.api import Tag
-from ..cartoes.api import add_months, categorize, CategoryStore, display_names, installments, StatementRepository, subscriptions
-from ..conta.api import load_account, SAIDA
+from ..cartoes.api import (
+    CategoryStore,
+    StatementRepository,
+    add_months,
+    categorize,
+    display_names,
+    installments,
+    subscriptions,
+)
+from ..conta.api import SAIDA, Tag, load_account
 
 D = Decimal
-CARD_WINDOW = 7          # faturas olhadas para achar assinaturas
-RECENT_DAYS = 62         # a despesa precisa ter aparecido nesse intervalo antes do último dado
+CARD_WINDOW = 7  # faturas olhadas para achar assinaturas
+RECENT_DAYS = 62  # a despesa precisa ter aparecido nesse intervalo antes do último dado
 # categorias que são despesa fixa por natureza: classificou como uma delas, entra aqui sozinha
 # (Despesa paga por sessão semanal: preferencias.json "sessoes_semanais"; o valor do mês é
 # preço x 52/12, não a média dos Pix, que juntam 2 a 5 sessões.)
 FIXED_BY_NATURE = {
-    "Aluguel", "Condomínio", "Luz", "Água e gás", "Internet e telefone", "Celular",
-    "Terapia", "Academia", "Consultas e plano",
-    "Streaming e música", "Nuvem e apps", "Outras assinaturas",
+    "Aluguel",
+    "Condomínio",
+    "Luz",
+    "Água e gás",
+    "Internet e telefone",
+    "Celular",
+    "Terapia",
+    "Academia",
+    "Consultas e plano",
+    "Streaming e música",
+    "Nuvem e apps",
+    "Outras assinaturas",
 }
-VALUE_MONTHS = 3         # o valor por mês é a média dos últimos meses com cobrança
-HISTORY_MONTHS = 6       # meses mostrados na tabela
+VALUE_MONTHS = 3  # o valor por mês é a média dos últimos meses com cobrança
+HISTORY_MONTHS = 6  # meses mostrados na tabela
 _LOCK = threading.Lock()
 
 # (nome da despesa, categoria, padrão no nome do pagador)
@@ -85,32 +102,33 @@ def catalog(name: str) -> tuple[str, str] | None:
 @dataclass
 class Payer:
     """Um pagador (destinatário na conta ou estabelecimento no cartão) e o que pagou por mês."""
-    id: str                        # "conta:<chave>" ou "<cartão>:<chave>"
+
+    id: str  # "conta:<chave>" ou "<cartão>:<chave>"
     name: str
-    origin: str                    # "Conta corrente" | "Cartão Itaú"...
+    origin: str  # "Conta corrente" | "Cartão Itaú"...
     how: str
     category: str
     by_month: dict[str, Decimal] = field(default_factory=lambda: defaultdict(Decimal))
     last_day: date | None = None
-    recent: bool = False           # apareceu nos últimos RECENT_DAYS
-    recurring: bool = False        # a detecção automática achou que se repete
+    recent: bool = False  # apareceu nos últimos RECENT_DAYS
+    recurring: bool = False  # a detecção automática achou que se repete
 
 
 @dataclass(frozen=True)
 class Fixed:
-    id: str                        # "grupo:<nome>"
+    id: str  # "grupo:<nome>"
     name: str
     category: str
     origins: tuple[str, ...]
     hows: tuple[str, ...]
-    payers: tuple[tuple[str, str, str], ...]   # (id, nome, origem) de cada pagador
+    payers: tuple[tuple[str, str, str], ...]  # (id, nome, origem) de cada pagador
     monthly: Decimal
-    months: int                    # meses com cobrança entre os últimos 4
+    months: int  # meses com cobrança entre os últimos 4
     window: int
     last_day: date
-    source: str                    # "você" | "catálogo" | "automática"
+    source: str  # "você" | "catálogo" | "automática"
     hidden: bool = False
-    history: tuple[Decimal, ...] = ()   # valor pago em cada mês de FixedReport.months
+    history: tuple[Decimal, ...] = ()  # valor pago em cada mês de FixedReport.months
 
 
 @dataclass(frozen=True)
@@ -122,7 +140,7 @@ class Parcel:
     amount: Decimal
     remaining: int
     remaining_total: Decimal
-    ends: str                      # competência da última parcela
+    ends: str  # competência da última parcela
 
 
 @dataclass(frozen=True)
@@ -131,7 +149,7 @@ class Candidate:
     name: str
     origin: str
     category: str
-    total: Decimal                 # nos últimos meses
+    total: Decimal  # nos últimos meses
     months: int
     last_day: date
 
@@ -142,10 +160,10 @@ class FixedReport:
     items: list[Fixed]
     parcels: list[Parcel]
     candidates: list[Candidate]
-    names: list[str]               # nomes de despesa conhecidos (para juntar um pagador)
+    names: list[str]  # nomes de despesa conhecidos (para juntar um pagador)
     salary_month: Decimal | None
     problems: list[str]
-    months: list[str] = field(default_factory=list)   # os últimos meses mostrados na tabela
+    months: list[str] = field(default_factory=list)  # os últimos meses mostrados na tabela
 
 
 class FixedStore:
@@ -207,7 +225,7 @@ def _how(kind: str) -> str:
 
 
 def _clean(name: str) -> str:
-    """"EBN *SPOTIFYCUR" -> "SPOTIFYCUR"; tira prefixos de intermediador."""
+    """ "EBN *SPOTIFYCUR" -> "SPOTIFYCUR"; tira prefixos de intermediador."""
     return re.sub(r"^(EBN|MP|PG|PAG|IFD|DL|HTM|EC)\s*\*\s*", "", name.strip(), flags=re.I).strip() or name
 
 
@@ -228,7 +246,14 @@ def _payers(ctx, cartoes_root, card_cache) -> tuple[list[Payer], list[Parcel], D
                 continue
             p = by_key.get(m.key)
             if p is None:
-                p = by_key[m.key] = Payer(f"conta:{m.key}", m.name, "Conta corrente", _how(m.entry.kind), m.category, recurring=m.key in recurring)
+                p = by_key[m.key] = Payer(
+                    f"conta:{m.key}",
+                    m.name,
+                    "Conta corrente",
+                    _how(m.entry.kind),
+                    m.category,
+                    recurring=m.key in recurring,
+                )
             p.by_month[m.month] += m.value
             p.last_day = max(p.last_day or m.entry.day, m.entry.day)
             p.category, p.how = m.category, _how(m.entry.kind)
@@ -263,15 +288,32 @@ def _payers(ctx, cartoes_root, card_cache) -> tuple[list[Payer], list[Parcel], D
             key = sp.txn.merchant
             p = by_key.get(key)
             if p is None:
-                p = by_key[key] = Payer(f"{card}:{key}", _clean(names.get(key, sp.txn.description)), origin, "no cartão", sp.category, recurring=key in subs)
+                p = by_key[key] = Payer(
+                    f"{card}:{key}",
+                    _clean(names.get(key, sp.txn.description)),
+                    origin,
+                    "no cartão",
+                    sp.category,
+                    recurring=key in subs,
+                )
             p.by_month[sp.competence] += sp.txn.amount
             p.last_day = max(p.last_day or sp.txn.day, sp.txn.day)
             p.category = sp.category
             p.recent = p.recent or sp.competence in recent
         payers += by_key.values()
         for i in installments(latest, names):
-            parcels.append(Parcel(_clean(i.name), origin, i.current, i.total, i.amount, i.remaining, i.remaining_total,
-                                  add_months(latest.competence, i.remaining)))
+            parcels.append(
+                Parcel(
+                    _clean(i.name),
+                    origin,
+                    i.current,
+                    i.total,
+                    i.amount,
+                    i.remaining,
+                    i.remaining_total,
+                    add_months(latest.competence, i.remaining),
+                )
+            )
     return payers, parcels, salary_month, problems
 
 
@@ -294,7 +336,7 @@ def build(ctx, today: date) -> FixedReport:
 
     # cada pagador vai para uma despesa: sua escolha > catálogo > repetição automática
     groups: dict[str, list[Payer]] = defaultdict(list)
-    meta: dict[str, tuple[str, str]] = {}          # despesa -> (categoria, origem da decisão)
+    meta: dict[str, tuple[str, str]] = {}  # despesa -> (categoria, origem da decisão)
     tax = ctx.taxonomy()
     for p in payers:
         if p.id in hidden:
@@ -306,10 +348,7 @@ def build(ctx, today: date) -> FixedReport:
         elif p.category in FIXED_BY_NATURE:
             # a categoria diz que é fixa (Aluguel, Terapia, Streaming...): nome da despesa = categoria,
             # menos assinaturas, que ficam uma por serviço (Spotify, Crunchyroll...)
-            if group == "Assinaturas":
-                name = (catalog(p.name) or (_clean(p.name), None))[0]
-            else:
-                name = p.category
+            name = (catalog(p.name) or (_clean(p.name), None))[0] if group == "Assinaturas" else p.category
             category, source = group, "categoria"
         elif p.recurring and p.recent:
             name, category, source = _clean(p.name), group, "automática"
@@ -323,7 +362,7 @@ def build(ctx, today: date) -> FixedReport:
     items = []
     for name, members in groups.items():
         if not any(p.recent for p in members):
-            continue   # todos pararam de cobrar
+            continue  # todos pararam de cobrar
         by_month: dict[str, Decimal] = defaultdict(Decimal)
         for p in members:
             for month, value in p.by_month.items():
@@ -336,14 +375,23 @@ def build(ctx, today: date) -> FixedReport:
         category, source = meta[name]
         if category == "Sem categoria":
             category = next((p.category for p in members if p.category != "Sem categoria"), category)
-        items.append(Fixed(
-            f"grupo:{name}", name, category,
-            tuple(sorted({p.origin for p in members})), tuple(sorted({p.how for p in members})),
-            tuple((p.id, p.name, p.origin) for p in sorted(members, key=lambda p: p.last_day, reverse=True)),
-            monthly, sum(1 for m in last_months if by_month[m] > 0), len(last_months),
-            max(p.last_day for p in members), source, f"grupo:{name}" in hidden,
-            tuple(by_month.get(m, D(0)) for m in months),
-        ))
+        items.append(
+            Fixed(
+                f"grupo:{name}",
+                name,
+                category,
+                tuple(sorted({p.origin for p in members})),
+                tuple(sorted({p.how for p in members})),
+                tuple((p.id, p.name, p.origin) for p in sorted(members, key=lambda p: p.last_day, reverse=True)),
+                monthly,
+                sum(1 for m in last_months if by_month[m] > 0),
+                len(last_months),
+                max(p.last_day for p in members),
+                source,
+                f"grupo:{name}" in hidden,
+                tuple(by_month.get(m, D(0)) for m in months),
+            )
+        )
     items.sort(key=lambda i: i.monthly, reverse=True)
 
     grouped = {pid for i in items for pid, _, _ in i.payers}
@@ -352,7 +400,11 @@ def build(ctx, today: date) -> FixedReport:
         if p.id in grouped or not p.recent:
             continue
         recent = _recent_months(p.by_month, 3)
-        candidates.append(Candidate(p.id, p.name, p.origin, p.category, sum((p.by_month[m] for m in recent), D(0)), len(recent), p.last_day))
+        candidates.append(
+            Candidate(
+                p.id, p.name, p.origin, p.category, sum((p.by_month[m] for m in recent), D(0)), len(recent), p.last_day
+            )
+        )
     candidates.sort(key=lambda c: (-c.months, -c.total))
     names = sorted({i.name for i in items} | {n for n, _, _ in CATALOG})
     parcels.sort(key=lambda p: p.ends)

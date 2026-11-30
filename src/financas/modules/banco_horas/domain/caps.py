@@ -8,7 +8,7 @@ from .rules import BankRules
 
 class CapResult(NamedTuple):
     into_bank: Decimal  # o que entra no banco no mês
-    excess: Decimal     # o que passa do teto e é pago no mês
+    excess: Decimal  # o que passa do teto e é pago no mês
 
 
 def apply_monthly_caps(net_minutes: Decimal, rules: BankRules) -> CapResult:

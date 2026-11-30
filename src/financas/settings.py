@@ -1,4 +1,5 @@
 """Configuração da aplicação, lida de config/settings.json."""
+
 from __future__ import annotations
 
 import json
@@ -52,7 +53,7 @@ class Settings(BaseModel):
     banco_horas: BankHoursSettings = Field(default_factory=BankHoursSettings)
 
     @classmethod
-    def load(cls, path: Path | None = None) -> "Settings":
+    def load(cls, path: Path | None = None) -> Settings:
         """Lê o JSON (ou usa os padrões) e resolve caminhos relativos a partir da raiz do projeto."""
         config_path = path or Path(os.environ.get("FINANCAS_CONFIG", DEFAULT_CONFIG_PATH))
         data = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}

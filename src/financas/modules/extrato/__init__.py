@@ -1,4 +1,5 @@
 """Módulo Extrato explicado: o extrato da conta dividido por assunto, conferido e fechado com o saldo."""
+
 from ..base import ModuleSpec
 from .router import router
 

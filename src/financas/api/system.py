@@ -1,4 +1,5 @@
 """Rotas do sistema: menu de módulos e estado das fontes de dados."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends

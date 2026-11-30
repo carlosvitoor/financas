@@ -6,6 +6,7 @@ novo (outra empresa, outro banco) basta criar um arquivo ali, com um PDF de exem
 mais no sistema muda. Cada documento é lido pelo leitor que se reconhece nele (`detects`), então
 os arquivos antigos continuam com o leitor antigo.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -23,11 +24,11 @@ T = TypeVar("T")
 
 @dataclass(frozen=True)
 class Reader(Generic[T]):
-    id: str                                  # identificador estável (nome da pasta/arquivo), ex.: "itau"
-    name: str                                # para exibir, ex.: "Itaú"
-    detects: Callable[[str], bool]           # True se a amostra (texto do documento) é deste leitor
-    parse: Callable[..., T]                  # caminho do arquivo (+ argumentos do tipo) -> modelo
-    meta: Mapping[str, Any] = field(default_factory=dict)   # o que o resto do sistema precisa saber do emissor
+    id: str  # identificador estável (nome da pasta/arquivo), ex.: "itau"
+    name: str  # para exibir, ex.: "Itaú"
+    detects: Callable[[str], bool]  # True se a amostra (texto do documento) é deste leitor
+    parse: Callable[..., T]  # caminho do arquivo (+ argumentos do tipo) -> modelo
+    meta: Mapping[str, Any] = field(default_factory=dict)  # o que o resto do sistema precisa saber do emissor
 
 
 def pdf_text(path: Path, pages: int | None = None) -> str:
@@ -44,7 +45,7 @@ class Readers(Generic[T]):
     """Registro dos leitores de um tipo de documento."""
 
     def __init__(self, what: str, package: str, sample: Callable[[Path], str] = pdf_text) -> None:
-        self.what = what              # "fatura de cartão", "holerite"...
+        self.what = what  # "fatura de cartão", "holerite"...
         self._package = package
         self._sample = sample
         self._readers: list[Reader[T]] | None = None

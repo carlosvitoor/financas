@@ -1,4 +1,5 @@
 """Holerite da BRQ (recibo do portal de RH). O texto vira modelo em `parse_payslip_text` (função pura)."""
+
 from __future__ import annotations
 
 import re

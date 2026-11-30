@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 import pytest
 
+from conftest import touch, write_timesheet
 from financas.core.errors import InvalidFileError
 from financas.core.filecache import FileCache
 from financas.core.sources import FolderSource
@@ -9,8 +10,6 @@ from financas.modules.banco_horas.domain.rules import BankRules
 from financas.modules.banco_horas.infra.timesheet_ingestor import TimesheetIngestor
 from financas.modules.banco_horas.infra.timesheet_repository import TimesheetRepository
 from financas.modules.banco_horas.infra.timesheet_store import TimesheetStore
-
-from conftest import touch, write_timesheet
 from test_api import make_client
 
 DAY = ["09:00", "18:00"]
@@ -21,7 +20,9 @@ NAME = "ponto_2026-11-11_a_2026-11-12.xlsx"
 def build(tmp_path):
     inbox = tmp_path / "ponto"
     inbox.mkdir(exist_ok=True)
-    ingestor = TimesheetIngestor(FolderSource(inbox, [".xlsx"]), FileCache(), TimesheetStore(tmp_path / "processado"), BankRules())
+    ingestor = TimesheetIngestor(
+        FolderSource(inbox, [".xlsx"]), FileCache(), TimesheetStore(tmp_path / "processado"), BankRules()
+    )
     return inbox, TimesheetRepository(ingestor)
 
 
@@ -44,7 +45,8 @@ def test_same_period_gets_suffix_and_newest_still_wins(tmp_path):
     inbox, repo = build(tmp_path)
     old = write_timesheet(inbox / "a.xlsx", {**NOV, date(2026, 11, 11): ["09:00", "20:01"]})
     new = write_timesheet(inbox / "b.xlsx", {**NOV, date(2026, 11, 11): ["09:00", "20:00"]})
-    touch(old, datetime(2026, 11, 18)); touch(new, datetime(2026, 11, 26))
+    touch(old, datetime(2026, 11, 18))
+    touch(new, datetime(2026, 11, 26))
     data = repo.load()
     assert names(inbox) == [NAME, "ponto_2026-11-11_a_2026-11-12_2.xlsx"]
     assert data.days[date(2026, 11, 11)].punches == (540, 1200)
@@ -89,7 +91,8 @@ def test_add_file_validates_and_saves_with_standard_name(tmp_path):
     assert date(2026, 11, 12) in repo.load().days
 
     again = repo.add(content)
-    assert again.duplicate and again.name == NAME
+    assert again.duplicate
+    assert again.name == NAME
     assert names(inbox) == [NAME]
 
 
@@ -109,9 +112,12 @@ def test_upload_endpoint(tmp_path):
     response = client.post("/api/banco-horas/ponto", content=content, headers={"X-Filename": "meu%20ponto.xlsx"})
     assert response.status_code == 200
     body = response.json()
-    assert body["original"] == "meu ponto.xlsx" and body["name"] == NAME and not body["duplicate"]
+    assert body["original"] == "meu ponto.xlsx"
+    assert body["name"] == NAME
+    assert not body["duplicate"]
     assert client.get("/api/banco-horas/resumo").json()["as_of"] == "2026-11-12"
 
     bad = client.post("/api/banco-horas/ponto", content=b"lixo")
-    assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_file"
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "invalid_file"
     assert client.post("/api/banco-horas/ponto", content=b"").status_code == 422

@@ -1,4 +1,5 @@
 """Formato da API do banco de horas (contrato com o front-end)."""
+
 from __future__ import annotations
 
 from datetime import date, datetime

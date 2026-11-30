@@ -13,20 +13,33 @@ def e(day, kind, description, amount):
 
 
 def test_subjects_and_what_is_unexplained():
-    moves = classify([
-        e("2026-11-13", "SALÁRIO", "EMPRESA EXEMPLO S.", "3400.00"),
-        e("2026-11-09", "PAGAMENTO DE PIX QR CODE", "QUINTOANDAR", "-1278.73"),
-        e("2026-11-05", "PIX ENVIADO", "CARLA EXEMPLO NUNES", "-1325.00"),    # Pix para pessoa: sem explicação
-        e("2026-11-03", "PIX RECEBIDO", "DIEGO EXEMPLO ALVES", "110.00"),       # Pix recebido sem categoria
-        e("2026-11-10", "RESGATE", "COFRINHOS", "1500.00"),
-        e("2026-11-24", "PIX ENVIADO", "MARIA EXEMPLO SOUZA", "-220.00"),
-    ], {"saida": {"MARIA EXEMPLO SOUZA": "Fornecedor"}, "entrada": {}}, HOLDER)
+    moves = classify(
+        [
+            e("2026-11-13", "SALÁRIO", "EMPRESA EXEMPLO S.", "3400.00"),
+            e("2026-11-09", "PAGAMENTO DE PIX QR CODE", "QUINTOANDAR", "-1278.73"),
+            e("2026-11-05", "PIX ENVIADO", "CARLA EXEMPLO NUNES", "-1325.00"),  # Pix para pessoa: sem explicação
+            e("2026-11-03", "PIX RECEBIDO", "DIEGO EXEMPLO ALVES", "110.00"),  # Pix recebido sem categoria
+            e("2026-11-10", "RESGATE", "COFRINHOS", "1500.00"),
+            e("2026-11-24", "PIX ENVIADO", "MARIA EXEMPLO SOUZA", "-220.00"),
+        ],
+        {"saida": {"MARIA EXEMPLO SOUZA": "Fornecedor"}, "entrada": {}},
+        HOLDER,
+    )
     got = [subject(m) for m in moves]
-    assert got == ["Salário", "Moradia", UNEXPLAINED, UNEXPLAINED, "Resgate dos cofrinhos", "Outros"]   # categoria sua sem grupo cadastrado: "Outros"
+    assert got == [
+        "Salário",
+        "Moradia",
+        UNEXPLAINED,
+        UNEXPLAINED,
+        "Resgate dos cofrinhos",
+        "Outros",
+    ]  # categoria sua sem grupo cadastrado: "Outros"
 
 
 def test_api_without_statements(tmp_path):
     from test_api import make_client
 
     body = make_client(tmp_path).get("/api/extrato/resumo").json()
-    assert body["entradas"] == [] and body["pending"] == [] and body["balance_ok"] is None
+    assert body["entradas"] == []
+    assert body["pending"] == []
+    assert body["balance_ok"] is None

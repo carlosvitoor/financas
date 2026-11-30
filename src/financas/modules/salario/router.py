@@ -31,7 +31,9 @@ def get_service(ctx: AppContext = Depends(get_context)) -> SalarioService:
 
 
 @router.get("/resumo", response_model=SalaryOut)
-def summary(ano: int | None = None, ctx: AppContext = Depends(get_context), service: SalarioService = Depends(get_service)) -> SalaryOut:
+def summary(
+    ano: int | None = None, ctx: AppContext = Depends(get_context), service: SalarioService = Depends(get_service)
+) -> SalaryOut:
     return present_salary(service.report(ano), service.years(), ctx.settings.payroll.hours_divisor)
 
 
@@ -41,7 +43,8 @@ from decimal import Decimal  # noqa: E402
 
 from pydantic import BaseModel  # noqa: E402
 
-from .extrato import KIND_LABEL, annual, build as build_statement  # noqa: E402
+from .extrato import KIND_LABEL, annual  # noqa: E402
+from .extrato import build as build_statement
 
 
 class PartOut(BaseModel):
@@ -62,12 +65,12 @@ class DepositOut(BaseModel):
 
 class StatementOut(BaseModel):
     year: int
-    total: float                 # o que caiu na conta como salário
+    total: float  # o que caiu na conta como salário
     matched: int
     deposits: list[DepositOut]
-    earnings: list[PartOut]      # o ano em partes, sem contar duas vezes
+    earnings: list[PartOut]  # o ano em partes, sem contar duas vezes
     deductions: list[PartOut]
-    missing: list[str]           # holerites sem depósito na conta
+    missing: list[str]  # holerites sem depósito na conta
     statement_until: date | None
 
 
@@ -81,17 +84,27 @@ def statement(ano: int | None = None, ctx: AppContext = Depends(get_context)) ->
     s = build_statement(ctx, year)
     earnings, deductions = annual(s)
     return StatementOut(
-        year=year, total=float(round(sum((d.amount for d in s.deposits), Decimal(0)), 2)), matched=sum(1 for d in s.deposits if d.matched),
+        year=year,
+        total=float(round(sum((d.amount for d in s.deposits), Decimal(0)), 2)),
+        matched=sum(1 for d in s.deposits if d.matched),
         deposits=[
             DepositOut(
-                day=d.day, amount=float(d.amount), matched=d.matched,
-                kind=KIND_LABEL.get(d.payslip.kind.value) if d.payslip else None, competence=d.payslip.competence if d.payslip else None,
+                day=d.day,
+                amount=float(d.amount),
+                matched=d.matched,
+                kind=KIND_LABEL.get(d.payslip.kind.value) if d.payslip else None,
+                competence=d.payslip.competence if d.payslip else None,
                 gross=float(sum(d.earnings.values(), Decimal(0))) if d.payslip else None,
-                earnings=_parts(d.earnings), deductions=_parts(d.deductions),
+                earnings=_parts(d.earnings),
+                deductions=_parts(d.deductions),
             )
             for d in reversed(s.deposits)
         ],
-        earnings=_parts(earnings), deductions=_parts(deductions),
-        missing=[f"{KIND_LABEL.get(p.kind.value, p.kind.value)} {p.competence} (pago em {p.paid_on:%d/%m}, R$ {p.net})" for p in s.missing],
+        earnings=_parts(earnings),
+        deductions=_parts(deductions),
+        missing=[
+            f"{KIND_LABEL.get(p.kind.value, p.kind.value)} {p.competence} (pago em {p.paid_on:%d/%m}, R$ {p.net})"
+            for p in s.missing
+        ],
         statement_until=s.statement_until,
     )

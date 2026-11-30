@@ -6,6 +6,7 @@ própria fonte (holerites, faturas). O que não tem assunto fica em "Sem explica
 classificar até chegar perto de zero.
 Fecha com o saldo: saldo inicial + entrou - saiu = saldo final (o mesmo do banco).
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -13,7 +14,21 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from ..conta.api import CARDS, ENTRADA, group_of, IGNORE, load_account, Movement, PEOPLE, RESCUED, SAIDA, SALARY, SALES, SAVED, UNCATEGORIZED
+from ..conta.api import (
+    CARDS,
+    ENTRADA,
+    IGNORE,
+    PEOPLE,
+    RESCUED,
+    SAIDA,
+    SALARY,
+    SALES,
+    SAVED,
+    UNCATEGORIZED,
+    Movement,
+    group_of,
+    load_account,
+)
 
 D = Decimal
 UNEXPLAINED = "Sem explicação"
@@ -21,11 +36,26 @@ AUTO_IN = {"Pix recebido", "Outras entradas"}
 
 # assunto -> tela que detalha (os grupos de categoria vão para Categorias, exceto os que têm tela própria)
 LINKS = {
-    SALARY: "#/salario", SALES: "#/mercado-livre", CARDS: "#/cartoes", "Negócios": "#/negocios",
-    SAVED: "#/conta/historico", RESCUED: "#/conta/historico", "Moradia": "#/fixas", "Assinaturas": "#/fixas",
-    UNEXPLAINED: "#/extrato", "Família": "#/conta/categorizar",
-    **{label: "#/conta/categorizar" for label in ("Crédito do consórcio", "Empréstimo recebido", "Transferência entre contas suas",
-                                                    "Marcado como \"não contar\"", "Pix devolvido")},
+    SALARY: "#/salario",
+    SALES: "#/mercado-livre",
+    CARDS: "#/cartoes",
+    "Negócios": "#/negocios",
+    SAVED: "#/conta/historico",
+    RESCUED: "#/conta/historico",
+    "Moradia": "#/fixas",
+    "Assinaturas": "#/fixas",
+    UNEXPLAINED: "#/extrato",
+    "Família": "#/conta/categorizar",
+    **dict.fromkeys(
+        (
+            "Crédito do consórcio",
+            "Empréstimo recebido",
+            "Transferência entre contas suas",
+            'Marcado como "não contar"',
+            "Pix devolvido",
+        ),
+        "#/conta/categorizar",
+    ),
 }
 # conferência que Entradas x Saídas já faz (fonte do fluxo -> assunto daqui)
 CHECKED = {"salario": SALARY, "mercado_livre": SALES}
@@ -63,8 +93,10 @@ class Report:
     closing: Decimal | None
     closing_day: date | None
     rows: list[Row]
-    months: list[tuple[str, Decimal, Decimal, Decimal]]     # (mês, entrou, saiu, sem explicação)
-    pending: list[tuple[str, str, str, str, Decimal, int, date]]   # (chave, direção, nome, categoria, total, vezes, último dia)
+    months: list[tuple[str, Decimal, Decimal, Decimal]]  # (mês, entrou, saiu, sem explicação)
+    pending: list[
+        tuple[str, str, str, str, Decimal, int, date]
+    ]  # (chave, direção, nome, categoria, total, vezes, último dia)
     problems: list[str]
 
 
@@ -131,4 +163,6 @@ def build(ctx, year: int, month: str | None = None) -> Report:
 
     out = sorted(rows.values(), key=lambda r: (r.label == UNEXPLAINED, -r.total))
     pend = sorted(((k, d, v[0], v[1], v[2], v[3], v[4]) for (k, d), v in pending.items()), key=lambda x: -x[4])
-    return Report(year, month, months_available, opening, opening_day, closing, closing_day, out, by_month, pend, loaded.problems)
+    return Report(
+        year, month, months_available, opening, opening_day, closing, closing_day, out, by_month, pend, loaded.problems
+    )

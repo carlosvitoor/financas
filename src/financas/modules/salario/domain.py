@@ -2,25 +2,33 @@
 
 Tudo aqui é função pura sobre holerites já lidos, para ser testado sem PDFs.
 """
+
 from __future__ import annotations
 
 import statistics
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
-from typing import Iterable, Sequence
 
 from ...core.irrf import irrf
 from ...core.payroll import BusinessCalendar, payday
 from ...payslips import Payslip, PayslipKind
 
 D = Decimal
-VARIABLE_PREFIXES = ("BANCO DE HORAS", "DESCANSO SEMANAL", "ADIC NOTURNO", "DSR PARA ADIC", "HORA EXTRA", "HORAS EXTRAS")
+VARIABLE_PREFIXES = (
+    "BANCO DE HORAS",
+    "DESCANSO SEMANAL",
+    "ADIC NOTURNO",
+    "DSR PARA ADIC",
+    "HORA EXTRA",
+    "HORAS EXTRAS",
+)
 BANK_PREFIXES = ("BANCO DE HORAS", "DESCANSO SEMANAL")
 
 
-ADVANCE, PAYROLL = "Adiantamento", "Folha"   # rótulos dos dois pagamentos de salário do mês
+ADVANCE, PAYROLL = "Adiantamento", "Folha"  # rótulos dos dois pagamentos de salário do mês
 
 
 class Category(str, Enum):
@@ -34,7 +42,7 @@ class Category(str, Enum):
 
 @dataclass(frozen=True)
 class Entry:
-    day: date              # quando cai na conta
+    day: date  # quando cai na conta
     category: Category
     label: str
     net: Decimal
@@ -77,8 +85,8 @@ class Vacation:
     net: Decimal = D(0)
     leave_start: date | None = None
     leave_end: date | None = None
-    next_right: date | None = None      # quando completa o próximo período aquisitivo
-    deadline: date | None = None        # limite para tirar essas próximas férias
+    next_right: date | None = None  # quando completa o próximo período aquisitivo
+    deadline: date | None = None  # limite para tirar essas próximas férias
 
 
 @dataclass
@@ -161,14 +169,27 @@ def actual_entries(docs: Sequence[Payslip], calendar: BusinessCalendar, december
             bank_net = min(cents(bank_gross * (1 - rate)), max(p.net, D(0)))
             entries.append(Entry(day, Category.SALARIO, PAYROLL, p.net - bank_net, False))
             if bank_net > 0:
-                entries.append(Entry(day, Category.BANCO, "Banco de horas", bank_net, False, "líquido estimado na faixa de IR do holerite"))
+                entries.append(
+                    Entry(
+                        day,
+                        Category.BANCO,
+                        "Banco de horas",
+                        bank_net,
+                        False,
+                        "líquido estimado na faixa de IR do holerite",
+                    )
+                )
         elif p.kind is PayslipKind.DECIMO_TERCEIRO:
             entries.append(Entry(day, Category.DECIMO, _thirteenth_label(p), p.net, False))
         elif p.kind is PayslipKind.PLR:
             entries.append(Entry(day, Category.PLR, "PLR", p.net, False))
         elif p.kind is PayslipKind.FERIAS:
             leave = p.vacation
-            detail = f"gozo {leave.leave_start:%d/%m} a {leave.leave_end:%d/%m}" if leave and leave.leave_start and leave.leave_end else ""
+            detail = (
+                f"gozo {leave.leave_start:%d/%m} a {leave.leave_end:%d/%m}"
+                if leave and leave.leave_start and leave.leave_end
+                else ""
+            )
             entries.append(Entry(day, Category.FERIAS, "Férias", p.net, False, detail))
         else:
             entries.append(Entry(day, Category.OUTROS, "Outros", p.net, False))
@@ -176,7 +197,7 @@ def actual_entries(docs: Sequence[Payslip], calendar: BusinessCalendar, december
 
 
 def _thirteenth_label(p: Payslip) -> str:
-    descriptions = " ".join(_plain(l.description) for l in p.lines)
+    descriptions = " ".join(_plain(line.description) for line in p.lines)
     if "2A PARCELA" in descriptions:
         return "13º · 2ª parcela"
     if "1A PARCELA" in descriptions:
@@ -184,13 +205,18 @@ def _thirteenth_label(p: Payslip) -> str:
     return "13º salário"
 
 
-def year_taxes(docs: Sequence[Payslip], year: int, calendar: BusinessCalendar, december_payday: int = 30) -> dict[str, Decimal]:
+def year_taxes(
+    docs: Sequence[Payslip], year: int, calendar: BusinessCalendar, december_payday: int = 30
+) -> dict[str, Decimal]:
     """INSS e IR retidos no ano. O recibo de férias não conta quando a folha do mês de gozo
     já repete os mesmos impostos (ela desconta o recibo como adiantamento)."""
     in_year = [p for p in docs if cash_day(p, calendar, december_payday).year == year]
     vacation_advances = {
-        l.deduction for p in in_year if p.kind is PayslipKind.FOLHA
-        for l in p.lines if _plain(l.description).startswith("ADIANTAMENTO CONF")
+        line.deduction
+        for p in in_year
+        if p.kind is PayslipKind.FOLHA
+        for line in p.lines
+        if _plain(line.description).startswith("ADIANTAMENTO CONF")
     }
     counted = [p for p in in_year if not (p.kind is PayslipKind.FERIAS and p.net in vacation_advances)]
     return {"inss": sum((_inss(p) for p in counted), D(0)), "irrf": sum((_irrf(p) for p in counted), D(0))}
@@ -268,11 +294,29 @@ def project(
         day = payday(year, month, calendar, december_payday)
         if day < today:
             continue
-        projected.append(Entry(day, Category.SALARIO, PAYROLL, regular, True, "salário-base menos INSS, IR, adiantamento e descontos recorrentes"))
+        projected.append(
+            Entry(
+                day,
+                Category.SALARIO,
+                PAYROLL,
+                regular,
+                True,
+                "salário-base menos INSS, IR, adiantamento e descontos recorrentes",
+            )
+        )
         bank_gross = sum((g for d, g in bank_by_day.items() if d.year == year and d.month == month), D(0))
         if bank_gross > 0:
             bank_net = basis.folha_net(bank_gross) - regular
-            projected.append(Entry(day, Category.BANCO, "Banco de horas", bank_net, True, "previsão do módulo Banco de horas, no seu ritmo recente"))
+            projected.append(
+                Entry(
+                    day,
+                    Category.BANCO,
+                    "Banco de horas",
+                    bank_net,
+                    True,
+                    "previsão do módulo Banco de horas, no seu ritmo recente",
+                )
+            )
 
     thirteenth, note = _project_thirteenth(in_year, basis, year, today, calendar)
     projected.extend(thirteenth)
@@ -285,10 +329,10 @@ class ThirteenthPlan:
     """13º do ano: o que já saiu e o valor cheio estimado (bruto)."""
 
     avos: Decimal
-    averages: Decimal           # média mensal de variáveis que entra no 13º
-    full: Decimal               # 13º bruto do ano, com médias
-    first: Payslip | None       # recibo da 1ª parcela, se já saiu
-    first_value: Decimal        # 1ª parcela (real ou estimada)
+    averages: Decimal  # média mensal de variáveis que entra no 13º
+    full: Decimal  # 13º bruto do ano, com médias
+    first: Payslip | None  # recibo da 1ª parcela, se já saiu
+    first_value: Decimal  # 1ª parcela (real ou estimada)
     second_paid: bool
 
 
@@ -313,7 +357,9 @@ def thirteenth_plan(in_year: Sequence[Payslip], basis: Basis) -> ThirteenthPlan:
     return ThirteenthPlan(avos, averages, full, first, first_value, second is not None)
 
 
-def _project_thirteenth(in_year: Sequence[Payslip], basis: Basis, year: int, today: date, calendar: BusinessCalendar) -> tuple[list[Entry], str]:
+def _project_thirteenth(
+    in_year: Sequence[Payslip], basis: Basis, year: int, today: date, calendar: BusinessCalendar
+) -> tuple[list[Entry], str]:
     plan = thirteenth_plan(in_year, basis)
     if plan.second_paid:
         return [], ""
@@ -322,12 +368,21 @@ def _project_thirteenth(in_year: Sequence[Payslip], basis: Basis, year: int, tod
     if not first:
         day = _previous_business_day(date(year, 11, 30), calendar)
         if day >= today:
-            entries.append(Entry(day, Category.DECIMO, "13º · 1ª parcela", first_value, True, "metade do salário-base, sem descontos"))
+            entries.append(
+                Entry(
+                    day, Category.DECIMO, "13º · 1ª parcela", first_value, True, "metade do salário-base, sem descontos"
+                )
+            )
     inss = min(basis.inss, full)
     tax = irrf(full, inss, year)
     second_net = cents(full - first_value - inss - tax)
     without_averages = cents(basis.salary * avos / 12)
-    plain = cents(without_averages - first_value - min(basis.inss, without_averages) - irrf(without_averages, min(basis.inss, without_averages), year))
+    plain = cents(
+        without_averages
+        - first_value
+        - min(basis.inss, without_averages)
+        - irrf(without_averages, min(basis.inss, without_averages), year)
+    )
     day = _previous_business_day(date(year, 12, 20), calendar)
     note = ""
     if day >= today:
@@ -340,7 +395,9 @@ def _project_thirteenth(in_year: Sequence[Payslip], basis: Basis, year: int, tod
     return entries, note
 
 
-def _project_plr(docs: Sequence[Payslip], actual: Sequence[Entry], year: int, today: date, calendar: BusinessCalendar) -> list[Entry]:
+def _project_plr(
+    docs: Sequence[Payslip], actual: Sequence[Entry], year: int, today: date, calendar: BusinessCalendar
+) -> list[Entry]:
     """PLR que caiu no mesmo mês do ano passado e ainda não caiu neste ano."""
     done = {e.day.month for e in actual if e.category is Category.PLR and e.day.year == year}
     entries = []

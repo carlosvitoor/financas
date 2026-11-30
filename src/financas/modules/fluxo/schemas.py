@@ -1,4 +1,5 @@
 """Formato da API de Entradas x Saídas. Dinheiro líquido, em reais."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -9,7 +10,7 @@ from pydantic import BaseModel
 class SourceOut(BaseModel):
     id: str
     label: str
-    direction: str       # "entrada" | "saida"
+    direction: str  # "entrada" | "saida"
     href: str
     actual: float
     projected: float
@@ -17,9 +18,9 @@ class SourceOut(BaseModel):
 
 class MonthOut(BaseModel):
     month: str
-    entradas: float              # real + previsto
+    entradas: float  # real + previsto
     saidas: float
-    entradas_projected: float    # parte prevista
+    entradas_projected: float  # parte prevista
     saidas_projected: float
     saldo: float
     acumulado: float
@@ -31,7 +32,7 @@ class CategoryOut(BaseModel):
     id: str
     label: str
     value: float
-    group: str = ""   # grupo da categoria (Moradia, Locomoção...)
+    group: str = ""  # grupo da categoria (Moradia, Locomoção...)
 
 
 class BestWorstOut(BaseModel):
@@ -65,7 +66,7 @@ class CheckOut(BaseModel):
     id: str
     label: str
     direction: str
-    compared_with: str            # "holerites", "faturas"...
+    compared_with: str  # "holerites", "faturas"...
     by_statement: float
     by_source: float
     difference: float
@@ -85,8 +86,8 @@ class BalanceOut(BaseModel):
     entradas: float
     saidas: float
     outside: float
-    expected: float                # inicial + entradas - saídas + fora
-    closing: float                 # o saldo do extrato
+    expected: float  # inicial + entradas - saídas + fora
+    closing: float  # o saldo do extrato
     closing_day: date
     ok: bool
     reasons: list[ReasonOut]

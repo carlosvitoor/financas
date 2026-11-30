@@ -4,6 +4,7 @@ Arquivos soltos (ex.: document.pdf) são renomeados para o padrão na leitura. S
 chegar duas vezes, vale o extrato emitido por último; o outro vira .anterior.pdf.bak.
 Períodos que se sobrepõem não duplicam: cada dia vem do extrato mais recente que o cobre.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -26,11 +27,11 @@ _LOCK = threading.Lock()
 
 @dataclass
 class Loaded:
-    statements: list[AccountStatement] = field(default_factory=list)   # do mais antigo para o mais novo
-    entries: list[Entry] = field(default_factory=list)                 # sem dias repetidos, em ordem de data
+    statements: list[AccountStatement] = field(default_factory=list)  # do mais antigo para o mais novo
+    entries: list[Entry] = field(default_factory=list)  # sem dias repetidos, em ordem de data
     problems: list[str] = field(default_factory=list)
     holder: str = ""
-    future: list[Entry] = field(default_factory=list)   # lançamentos futuros anunciados no extrato mais recente
+    future: list[Entry] = field(default_factory=list)  # lançamentos futuros anunciados no extrato mais recente
 
 
 class AccountRepository:
@@ -88,7 +89,11 @@ class AccountRepository:
                 pdf.unlink()
                 return False
             current = self._cache.get(target, READERS.read)
-            older, newer = (target, pdf) if (current.issued or datetime.min) <= (statement.issued or datetime.min) else (pdf, target)
+            older, newer = (
+                (target, pdf)
+                if (current.issued or datetime.min) <= (statement.issued or datetime.min)
+                else (pdf, target)
+            )
             backup = older.with_name(f"{bank}_{statement.label}.anterior.pdf.bak")
             try:
                 os.replace(older, backup)
@@ -120,7 +125,7 @@ class AccountRepository:
                 reader = READERS.identify(temp)
             except Exception:
                 raise InvalidFileError("Não consegui ler o PDF.") from None
-            reader = reader or READERS.require(temp)   # mensagem com os bancos que já sei ler
+            reader = reader or READERS.require(temp)  # mensagem com os bancos que já sei ler
             statement = reader.parse(temp)
             folder = self._root / reader.id
             folder.mkdir(exist_ok=True)

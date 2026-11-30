@@ -1,4 +1,5 @@
 """Dados do ponto para a tela "Monte sua visão": um dia por linha, de todos os ciclos já processados."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -36,18 +37,20 @@ def _load(ctx, today: date) -> Dataset:
     for d in days:
         credit = _hours(d.credit)
         bank_gross = credit * rate * first_tier * (1 + dsr) if rate is not None else None
-        rows.append({
-            "data": d.day,
-            "tipo": KINDS[d.kind],
-            "batida": bool(d.punches),
-            "entrada": _hours(d.punches[0]) if d.punches else None,
-            "saida": _hours(d.punches[-1]) if d.punches else None,
-            "trabalhadas": _hours(d.worked_minutes),
-            "banco": credit,
-            "extras": max(credit, Decimal(0)),
-            "valor_banco": bank_gross,
-            "valor_banco_liquido": bank_gross * net if bank_gross is not None else None,
-        })
+        rows.append(
+            {
+                "data": d.day,
+                "tipo": KINDS[d.kind],
+                "batida": bool(d.punches),
+                "entrada": _hours(d.punches[0]) if d.punches else None,
+                "saida": _hours(d.punches[-1]) if d.punches else None,
+                "trabalhadas": _hours(d.worked_minutes),
+                "banco": credit,
+                "extras": max(credit, Decimal(0)),
+                "valor_banco": bank_gross,
+                "valor_banco_liquido": bank_gross * net if bank_gross is not None else None,
+            }
+        )
     fields = [
         Field("data", "Dia", DATE),
         Field("tipo", "Tipo de dia", TEXT),

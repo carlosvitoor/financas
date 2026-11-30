@@ -1,4 +1,5 @@
 """Erros de aplicação com código estável e status HTTP associado."""
+
 from __future__ import annotations
 
 

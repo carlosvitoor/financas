@@ -1,4 +1,5 @@
 """Processa os arquivos da pasta de entrada e empilha os dias no espaço processado."""
+
 from __future__ import annotations
 
 import os
@@ -14,8 +15,8 @@ from ..domain.ledger import DayChange, MergeKind, StoredDay, merge_day
 from ..domain.models import DayRecord
 from ..domain.periods import cycle_of
 from ..domain.rules import BankRules
-from .timesheet_files import UPLOAD_PREFIX, find_identical, free_path, is_standard, standard_stem
 from .readers import READERS
+from .timesheet_files import UPLOAD_PREFIX, find_identical, free_path, is_standard, standard_stem
 from .timesheet_store import CycleLedger, TimesheetStore
 
 
@@ -24,9 +25,9 @@ class FileIngestion:
     name: str
     modified: str
     days_read: int
-    applied: int   # dias gravados nesta passada (novos ou atualizados)
-    in_use: int    # dias hoje guardados com este arquivo como origem
-    ignored: int   # dias diferentes que não foram aplicados
+    applied: int  # dias gravados nesta passada (novos ou atualizados)
+    in_use: int  # dias hoje guardados com este arquivo como origem
+    ignored: int  # dias diferentes que não foram aplicados
 
 
 @dataclass(frozen=True)
@@ -38,15 +39,17 @@ class IngestionReport:
 
 @dataclass(frozen=True)
 class AddedTimesheet:
-    name: str          # nome padronizado com que o arquivo ficou na pasta
+    name: str  # nome padronizado com que o arquivo ficou na pasta
     first_day: date
     last_day: date
     days: int
-    duplicate: bool    # conteúdo idêntico a um arquivo que já estava na pasta: não foi gravado de novo
+    duplicate: bool  # conteúdo idêntico a um arquivo que já estava na pasta: não foi gravado de novo
 
 
 class TimesheetIngestor:
-    def __init__(self, source: FolderSource, cache: FileCache[dict[date, DayRecord]], store: TimesheetStore, rules: BankRules) -> None:
+    def __init__(
+        self, source: FolderSource, cache: FileCache[dict[date, DayRecord]], store: TimesheetStore, rules: BankRules
+    ) -> None:
         self._source = source
         self._cache = cache
         self._store = store
@@ -73,7 +76,7 @@ class TimesheetIngestor:
                 if not days:
                     raise InvalidFileError(
                         "Não reconheci o arquivo como espelho de ponto. Envie o .xlsx do Espelho de Ponto do portal "
-                        "ou o relatório PES (com a coluna \"Entrada\")."
+                        'ou o relatório PES (com a coluna "Entrada").'
                     )
                 stem = standard_stem(days)
                 identical = find_identical(temp, root, stem)
@@ -110,7 +113,11 @@ class TimesheetIngestor:
                 cycle = cycle_of(day, self._rules)
                 start, end = cycle[0].start, cycle[-1].end
                 ledger = ledgers.setdefault(start, CycleLedger(start, end))
-                result = merge_day(ledger.days.get(day), StoredDay(record, file.name, file.modified), frozen=end < as_of and start in known_cycles)
+                result = merge_day(
+                    ledger.days.get(day),
+                    StoredDay(record, file.name, file.modified),
+                    frozen=end < as_of and start in known_cycles,
+                )
                 if result.kind in (MergeKind.ADDED, MergeKind.UPDATED):
                     ledger.days[day] = result.stored
                     counts["applied"] += 1
@@ -130,7 +137,12 @@ class TimesheetIngestor:
                 modified=f.modified.isoformat(timespec="minutes"),
                 days_read=per_file[f.name]["read"],
                 applied=per_file[f.name]["applied"],
-                in_use=sum(1 for l in ledgers.values() for s in l.days.values() if s.source == f.name and s.modified == f.modified),
+                in_use=sum(
+                    1
+                    for ledger in ledgers.values()
+                    for s in ledger.days.values()
+                    if s.source == f.name and s.modified == f.modified
+                ),
                 ignored=per_file[f.name]["ignored"],
             )
             for f, _ in parsed
@@ -140,7 +152,9 @@ class TimesheetIngestor:
                 f"{len(conflicts)} dia(s) de ciclo já fechado vieram diferentes nos arquivos e foram ignorados "
                 "(o ciclo fechado não muda). Veja a lista em Dados processados."
             )
-        return sorted(ledgers.values(), key=lambda l: l.start), IngestionReport(report_files, conflicts, warnings)
+        return sorted(ledgers.values(), key=lambda ledger: ledger.start), IngestionReport(
+            report_files, conflicts, warnings
+        )
 
     def _standardize_names(
         self,
@@ -187,6 +201,6 @@ class TimesheetIngestor:
 
     @staticmethod
     def _latest_punched_day(ledgers: dict[date, CycleLedger], incoming: list[dict[date, DayRecord]]) -> date:
-        days = [l.latest_punched_day() for l in ledgers.values()]
+        days = [ledger.latest_punched_day() for ledger in ledgers.values()]
         days += [d for chunk in incoming for d, r in chunk.items() if r.has_punches]
         return max((d for d in days if d), default=date.min)

@@ -1,4 +1,5 @@
 """Onde ficam o saldo do cofrinho que você informou e o parcial das faturas abertas: data/processado/patrimonio.json."""
+
 from __future__ import annotations
 
 import json
@@ -32,7 +33,10 @@ class Store:
 
     @staticmethod
     def _saved(data: dict) -> Saved:
-        return Saved(D(str(data["valor"])) if "valor" in data else None, date.fromisoformat(data["data"]) if "data" in data else None)
+        return Saved(
+            D(str(data["valor"])) if "valor" in data else None,
+            date.fromisoformat(data["data"]) if "data" in data else None,
+        )
 
     def load(self) -> Saved:
         return self._saved(self._raw().get("cofrinho", {}))

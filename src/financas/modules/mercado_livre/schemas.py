@@ -1,4 +1,5 @@
 """Formato da API do Mercado Livre. Dinheiro em reais."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -13,9 +14,9 @@ class TotalsOut(BaseModel):
     cost: float
     received: float
     profit: float
-    margin_pct: float | None   # lucro / recebido
-    roi_pct: float | None      # lucro / custo
-    avg_profit: float | None   # lucro médio por venda
+    margin_pct: float | None  # lucro / recebido
+    roi_pct: float | None  # lucro / custo
+    avg_profit: float | None  # lucro médio por venda
 
 
 class MonthOut(BaseModel):
@@ -54,20 +55,20 @@ class StockItemOut(BaseModel):
     sold: int
     available: int
     unit_cost: float | None
-    unit_expected: float | None    # recebido previsto por unidade
-    stock_value: float             # disponível x custo médio
+    unit_expected: float | None  # recebido previsto por unidade
+    stock_value: float  # disponível x custo médio
     expected_profit: float | None  # lucro previsto do disponível
     last_purchase: date | None
     last_sale: date | None
 
 
 class StockTotalsOut(BaseModel):
-    products: int        # com unidades disponíveis
+    products: int  # com unidades disponíveis
     units: int
     value: float
     expected_profit: float | None
-    out_of_stock: int    # já teve estoque e zerou
-    oversold: int        # vendido mais do que entrou
+    out_of_stock: int  # já teve estoque e zerou
+    oversold: int  # vendido mais do que entrou
 
 
 class FileOut(BaseModel):
@@ -79,7 +80,7 @@ class FileOut(BaseModel):
 
 class SummaryOut(BaseModel):
     today: date
-    year: int | None          # None = todo o período
+    year: int | None  # None = todo o período
     years: list[int]
     files: list[FileOut]
     problems: list[str]
@@ -96,7 +97,7 @@ class SummaryOut(BaseModel):
 class SaleIn(BaseModel):
     produto: str
     quantidade: int = 1
-    recebido: str               # total recebido, já sem tarifas
+    recebido: str  # total recebido, já sem tarifas
     data: dt.date | None = None
     observacao: str = ""
 

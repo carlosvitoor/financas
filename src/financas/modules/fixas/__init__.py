@@ -2,6 +2,7 @@
 
 Não declara `flows`: as mesmas despesas já entram em Entradas x Saídas pela conta e pelos cartões.
 """
+
 from ..base import ModuleSpec
 from .router import router
 

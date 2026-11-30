@@ -1,4 +1,5 @@
 """Compras no cartão para a tela "Monte sua visão": uma compra por linha, já com a sua categoria."""
+
 from __future__ import annotations
 
 from datetime import date

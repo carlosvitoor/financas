@@ -1,4 +1,5 @@
 """Visão da conta: lançamentos classificados, meses cobertos e previsão das saídas recorrentes."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -14,8 +15,8 @@ PROJECT_IF_WITHIN = 62  # dias: só prevê o resto do ano se o último extrato f
 @dataclass
 class Account:
     moves: list[Movement]
-    months: list[str]            # meses inteiros cobertos por extratos, em ordem
-    last_day: date | None        # último dia coberto
+    months: list[str]  # meses inteiros cobertos por extratos, em ordem
+    last_day: date | None  # último dia coberto
     recurring: list[Recurring]
 
     def future_months(self, year: int, today: date) -> list[str]:
@@ -28,7 +29,11 @@ class Account:
 
 
 def analyze(
-    loaded: Loaded, rules: dict[str, dict[str, str]], cards: tuple[CardIssuer, ...] = (), bills: tuple[Bill, ...] = (), tax: Taxonomy | None = None,
+    loaded: Loaded,
+    rules: dict[str, dict[str, str]],
+    cards: tuple[CardIssuer, ...] = (),
+    bills: tuple[Bill, ...] = (),
+    tax: Taxonomy | None = None,
 ) -> Account:
     """`cards`: cartões com aba própria em Cartões; `bills`: as faturas deles (o pagamento não conta aqui)."""
     moves = classify(loaded.entries, rules, loaded.holder, cards, bills, tax)
@@ -76,6 +81,11 @@ def load_account(ctx) -> tuple[Loaded, Account | None]:
     if not loaded.statements:
         return loaded, None
     cartoes = ctx.settings.sources.cartoes
-    account = analyze(loaded, RuleStore(root / "regras.json").load(), card_folders(cartoes),
-                      card_bills(cartoes, ctx.file_cache("cartoes")), ctx.taxonomy())
+    account = analyze(
+        loaded,
+        RuleStore(root / "regras.json").load(),
+        card_folders(cartoes),
+        card_bills(cartoes, ctx.file_cache("cartoes")),
+        ctx.taxonomy(),
+    )
     return loaded, account

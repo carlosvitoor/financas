@@ -4,7 +4,8 @@ from datetime import date
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field as PydField
+from pydantic import BaseModel
+from pydantic import Field as PydField
 
 from ...api.deps import get_context
 from ...context import AppContext
@@ -107,7 +108,9 @@ def _field_out(f) -> dict:
 
 @router.get("/fontes")
 def sources(service: ExplorarService = Depends(get_service)) -> list[dict]:
-    return [{"id": s.id, "label": s.label, "description": s.description, "module": title} for s, title in service.specs()]
+    return [
+        {"id": s.id, "label": s.label, "description": s.description, "module": title} for s, title in service.specs()
+    ]
 
 
 @router.get("/fontes/{dataset_id}")
@@ -134,7 +137,10 @@ def consult(body: ConsultaIn, service: ExplorarService = Depends(get_service)) -
         "split": {"kind": result.split_kind, "bucket": result.split_bucket} if result.split_kind else None,
         "groups": result.groups,
         "splits": result.splits,
-        "cells": [{"group": g, "split": s if s != EMPTY or result.splits else None, "values": v} for (g, s), v in result.cells.items()],
+        "cells": [
+            {"group": g, "split": s if s != EMPTY or result.splits else None, "values": v}
+            for (g, s), v in result.cells.items()
+        ],
         "group_totals": [{"group": g, "values": v} for g, v in result.group_totals.items()],
         "split_totals": [{"split": s, "values": v} for s, v in result.split_totals.items()],
         "total": result.total,

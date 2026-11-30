@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27"]
+dev = ["pytest>=8", "httpx>=0.27", "pytest-cov>=7", "ruff==0.14.10", "mypy==1.19.1", "pip-audit>=2.10"]
 
 [project.scripts]
 financas = "financas.__main__:main"
@@ -28,3 +28,59 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.coverage.run]
+source = ["financas"]
+
+[tool.coverage.report]
+# catraca: a cobertura nunca pode cair abaixo do que já existe (sobe junto quando melhorar)
+fail_under = 84
+skip_covered = true
+
+# ---- qualidade (o "Sonar" local: roda igual na sua máquina e na esteira) ---------------
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W", "F",        # erros e estilo básico (pycodestyle, pyflakes)
+  "B",                  # bugs prováveis (bugbear)
+  "C4", "SIM", "PIE",   # código que dá para simplificar
+  "N",                  # nomes (pep8-naming)
+  "UP",                 # sintaxe moderna do Python
+  "C90",                # complexidade ciclomática
+  "PL",                 # pylint: tamanho de função, números mágicos, argumentos demais
+  "RUF", "RET", "ARG",  # retornos, argumentos não usados, armadilhas
+  "S",                  # segurança (bandit)
+  "PERF", "TRY", "ERA", # desempenho, exceções, código comentado
+  "PT",                 # boas práticas de pytest
+  "I",                  # ordem dos imports
+]
+ignore = [
+  "E501",    # tamanho de linha fica com o formatador (ruff format)
+  "TRY003",  # as mensagens de erro em português fazem parte da API (viram o texto da tela)
+  "RUF001", "RUF002", "RUF003",  # texto em português usa "×", "–" e afins de propósito
+  "N817",    # `Decimal as D`: convenção do projeto para valores em dinheiro
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.flake8-bugbear]
+# dependências do FastAPI são declaradas como valor padrão: é o jeito do framework
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Body", "fastapi.File", "fastapi.Header"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+  "S101",     # assert é o próprio teste
+  "PLR2004",  # valores esperados escritos no teste são o ponto do teste
+  "ARG",      # fixtures do pytest entram como argumento mesmo sem uso direto
+]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+ignore_missing_imports = true
+warn_unused_ignores = true

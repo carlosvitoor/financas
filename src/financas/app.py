@@ -1,4 +1,5 @@
 """Fábrica da aplicação FastAPI."""
+
 from __future__ import annotations
 
 import hashlib
@@ -7,8 +8,8 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from . import __version__
 from .api import system
@@ -28,9 +29,10 @@ def versioned_index(web_dir: Path) -> str:
     em todo import, inclusive os relativos e o import() das telas. Arquivo mudou = endereço novo: o navegador
     nunca usa uma cópia velha guardada, nem mistura um script novo com um velho.
     """
+
     def url(path: Path) -> str:
         st = path.stat()
-        tag = hashlib.sha1(f"{st.st_mtime_ns}|{st.st_size}".encode()).hexdigest()[:10]
+        tag = hashlib.sha1(f"{st.st_mtime_ns}|{st.st_size}".encode(), usedforsecurity=False).hexdigest()[:10]
         return f"/{path.relative_to(web_dir).as_posix()}?v={tag}"
 
     scripts = {}

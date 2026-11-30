@@ -1,4 +1,5 @@
 """Leitores de espelho de ponto: um arquivo por formato, com `READER = Reader(...)`."""
+
 from __future__ import annotations
 
 from pathlib import Path

@@ -1,4 +1,5 @@
 """Leitura de valores digitados por pessoas (formulários e planilhas)."""
+
 from __future__ import annotations
 
 import re

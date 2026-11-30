@@ -10,9 +10,9 @@ def test_easter_known_dates():
 
 
 def test_movable_and_fixed_holidays(calendar):
-    assert calendar.is_holiday(date(2026, 2, 17))   # terça de Carnaval
+    assert calendar.is_holiday(date(2026, 2, 17))  # terça de Carnaval
     assert calendar.is_holiday(date(2027, 2, 9))
-    assert calendar.is_holiday(date(2027, 3, 26))   # Sexta-feira Santa
+    assert calendar.is_holiday(date(2027, 3, 26))  # Sexta-feira Santa
     assert calendar.is_holiday(date(2026, 11, 20))  # Consciência Negra
     assert not calendar.is_holiday(date(2026, 11, 19))
 

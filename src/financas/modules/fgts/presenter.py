@@ -32,7 +32,13 @@ def present_fgts(report: FgtsReport) -> FgtsOut:
         annual_rate_pct=float(round(annual(rate) * 100, 2)) if rate is not None else None,
         fine_estimate=_f(report.estimate_today * Decimal("0.4")),
         deposits=[
-            DepositOut(competence=d.competence, due=d.due, amount=_f(d.amount), parts={k: _f(v) for k, v in d.parts}, projected=d.projected)
+            DepositOut(
+                competence=d.competence,
+                due=d.due,
+                amount=_f(d.amount),
+                parts={k: _f(v) for k, v in d.parts},
+                projected=d.projected,
+            )
             for d in report.deposits
         ],
         informed=[informed(b) for b in report.informed],

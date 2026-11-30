@@ -3,6 +3,7 @@
 Mudou de emprego? Crie um arquivo aqui (copie brq.py como modelo) que devolva `Payslip`;
 os holerites antigos continuam sendo lidos pelo leitor antigo.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

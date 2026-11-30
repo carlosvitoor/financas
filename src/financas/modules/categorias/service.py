@@ -3,6 +3,7 @@
 Junta compras dos cartões e lançamentos da conta do ano. Classificar aqui grava no mesmo lugar
 que as telas Cartões e Conta corrente (vale para todos os lançamentos daquele nome).
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -10,8 +11,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from ...core.categorias import SAIDA, UNCATEGORIZED, Taxonomy
-from ..cartoes.api import card_rules, categorize, CategoryStore, display_names, load_cards
-from ..conta.api import IGNORE, load_account, OTHER_CARD, PEOPLE
+from ..cartoes.api import CategoryStore, card_rules, categorize, display_names, load_cards
+from ..conta.api import IGNORE, OTHER_CARD, PEOPLE, load_account
 
 D = Decimal
 
@@ -25,12 +26,12 @@ class Usage:
 
 @dataclass(frozen=True)
 class Pending:
-    source: str          # "cartao" | "conta"
-    key: str             # estabelecimento (cartão) ou contraparte (conta)
+    source: str  # "cartao" | "conta"
+    key: str  # estabelecimento (cartão) ou contraparte (conta)
     direction: str
     name: str
     origin: str
-    category: str        # Sem categoria | Pix para pessoas | Pix recebido...
+    category: str  # Sem categoria | Pix para pessoas | Pix recebido...
     total: Decimal
     count: int
 
@@ -39,9 +40,9 @@ class Pending:
 class Report:
     year: int
     tax: Taxonomy
-    usage: dict[tuple[str, str], Usage]          # (direção, categoria) -> uso no ano
+    usage: dict[tuple[str, str], Usage]  # (direção, categoria) -> uso no ano
     pending: list[Pending]
-    classified_share: Decimal | None             # parte das saídas (valor) com categoria de verdade
+    classified_share: Decimal | None  # parte das saídas (valor) com categoria de verdade
     problems: list[str]
 
 
@@ -70,7 +71,9 @@ def build(ctx, year: int) -> Report:
         u.count += 1
         u.names[name] += t.amount
         if sp.category == UNCATEGORIZED:
-            row = pending.setdefault(("cartao", t.merchant, SAIDA), [name, f"Cartão {bank[sp.card]}", sp.category, D(0), 0])
+            row = pending.setdefault(
+                ("cartao", t.merchant, SAIDA), [name, f"Cartão {bank[sp.card]}", sp.category, D(0), 0]
+            )
             row[3] += t.amount
             row[4] += 1
 
@@ -105,4 +108,3 @@ def classify(ctx, source: str, key: str, direction: str, category: str | None) -
         CategoryStore(ctx.settings.sources.cartoes / "categorias.json").save(key, category)
     else:
         RuleStore(ctx.settings.sources.conta / "regras.json").save(direction, key, category)
-

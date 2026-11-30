@@ -35,8 +35,8 @@ class FixedOut(BaseModel):
     last_day: dt.date
     source: str
     hidden: bool
-    history: list[float]          # um valor por mês de SummaryOut.months
-    low: float | None             # menor e maior valor pago nos meses com cobrança
+    history: list[float]  # um valor por mês de SummaryOut.months
+    low: float | None  # menor e maior valor pago nos meses com cobrança
     high: float | None
 
 
@@ -75,10 +75,10 @@ class InsightOut(BaseModel):
 
 class SummaryOut(BaseModel):
     today: dt.date
-    fixed_month: float           # despesas fixas por mês (sem parcelas)
-    parcels_month: float         # parcelas por mês
-    salary_month: float | None   # salário líquido típico
-    share: float | None          # (fixas + parcelas) / salário, em %
+    fixed_month: float  # despesas fixas por mês (sem parcelas)
+    parcels_month: float  # parcelas por mês
+    salary_month: float | None  # salário líquido típico
+    share: float | None  # (fixas + parcelas) / salário, em %
     items: list[FixedOut]
     parcels: list[ParcelOut]
     candidates: list[CandidateOut]
@@ -97,7 +97,7 @@ class HideIn(BaseModel):
 
 class GroupIn(BaseModel):
     payer_id: str
-    name: str | None             # None/"" tira o pagador da despesa
+    name: str | None  # None/"" tira o pagador da despesa
 
 
 class RenameIn(BaseModel):
@@ -134,12 +134,14 @@ def present(r: FixedReport) -> SummaryOut:
     insights: list[InsightOut] = []
     if share is not None:
         pct = share * 100
-        insights.append(InsightOut(
-            tone="warn" if pct > 60 else ("info" if pct > 40 else "ok"),
-            title=f"Fixas + parcelas levam {pct:.0f}% do salário",
-            detail=f"{_brl(fixed + parcels_month)} por mês contra um salário típico de {_brl(r.salary_month)}. "
-                   "Uma referência comum é deixar as despesas fixas abaixo de 50% da renda.",
-        ))
+        insights.append(
+            InsightOut(
+                tone="warn" if pct > 60 else ("info" if pct > 40 else "ok"),
+                title=f"Fixas + parcelas levam {pct:.0f}% do salário",
+                detail=f"{_brl(fixed + parcels_month)} por mês contra um salário típico de {_brl(r.salary_month)}. "
+                "Uma referência comum é deixar as despesas fixas abaixo de 50% da renda.",
+            )
+        )
     housing = [i for i in active if i.category == "Moradia"]
     if housing:
         total = sum((i.monthly for i in housing), D(0))
@@ -150,35 +152,61 @@ def present(r: FixedReport) -> SummaryOut:
     subs = [i for i in active if i.category == "Assinaturas"]
     if subs:
         total = sum((i.monthly for i in subs), D(0))
-        insights.append(InsightOut(tone="info", title=f"Assinaturas: {_brl(total)}/mês ({_brl(total * 12)}/ano)",
-                                   detail=", ".join(i.name for i in subs) + ". Vale revisar se ainda usa todas."))
+        insights.append(
+            InsightOut(
+                tone="info",
+                title=f"Assinaturas: {_brl(total)}/mês ({_brl(total * 12)}/ano)",
+                detail=", ".join(i.name for i in subs) + ". Vale revisar se ainda usa todas.",
+            )
+        )
     if r.parcels:
         soon = [p for p in r.parcels if p.remaining <= 3]
         if soon:
             freed = sum((p.amount for p in soon), D(0))
-            insights.append(InsightOut(tone="ok", title=f"Em até 3 meses, {_brl(freed)}/mês de parcelas acabam",
-                                       detail=", ".join(f"{p.name} ({p.ends[5:]}/{p.ends[:4]})" for p in soon[:4]) + "."))
+            insights.append(
+                InsightOut(
+                    tone="ok",
+                    title=f"Em até 3 meses, {_brl(freed)}/mês de parcelas acabam",
+                    detail=", ".join(f"{p.name} ({p.ends[5:]}/{p.ends[:4]})" for p in soon[:4]) + ".",
+                )
+            )
     return SummaryOut(
-        today=r.today, fixed_month=_f(fixed), parcels_month=_f(parcels_month),
-        salary_month=_f(r.salary_month) if r.salary_month else None, share=float(round(share * 100, 1)) if share is not None else None,
+        today=r.today,
+        fixed_month=_f(fixed),
+        parcels_month=_f(parcels_month),
+        salary_month=_f(r.salary_month) if r.salary_month else None,
+        share=float(round(share * 100, 1)) if share is not None else None,
         items=[
             FixedOut(
-                id=i.id, name=i.name, category=i.category, origins=list(i.origins), hows=list(i.hows),
-                payers=[PayerOut(id=a, name=b, origin=c) for a, b, c in i.payers], monthly=_f(i.monthly), months=i.months,
-                window=i.window, last_day=i.last_day, source=i.source, hidden=i.hidden,
+                id=i.id,
+                name=i.name,
+                category=i.category,
+                origins=list(i.origins),
+                hows=list(i.hows),
+                payers=[PayerOut(id=a, name=b, origin=c) for a, b, c in i.payers],
+                monthly=_f(i.monthly),
+                months=i.months,
+                window=i.window,
+                last_day=i.last_day,
+                source=i.source,
+                hidden=i.hidden,
                 history=[_f(v) for v in i.history],
                 low=_f(min(v for v in i.history if v > 0)) if any(v > 0 for v in i.history) else None,
                 high=_f(max(i.history)) if any(v > 0 for v in i.history) else None,
             )
             for i in r.items
         ],
-        parcels=[ParcelOut(**{**p.__dict__, "amount": _f(p.amount), "remaining_total": _f(p.remaining_total)}) for p in r.parcels],
+        parcels=[
+            ParcelOut(**{**p.__dict__, "amount": _f(p.amount), "remaining_total": _f(p.remaining_total)})
+            for p in r.parcels
+        ],
         candidates=[CandidateOut(**{**c.__dict__, "total": _f(c.total)}) for c in r.candidates],
         names=r.names,
         months=r.months,
         by_category=_groups(active, lambda i: i.category),
         by_origin=_groups(active, lambda i: " / ".join(i.origins)),
-        insights=insights, problems=r.problems,
+        insights=insights,
+        problems=r.problems,
     )
 
 
@@ -201,7 +229,7 @@ def hide(body: HideIn, ctx: AppContext = Depends(get_context)) -> SavedOut:
 def group(body: GroupIn, ctx: AppContext = Depends(get_context)) -> SavedOut:
     name = " ".join((body.name or "").split())
     _store(ctx).group(body.payer_id, name or None)
-    return SavedOut(message=f"Agora faz parte de \"{name}\"." if name else "Saiu da despesa.")
+    return SavedOut(message=f'Agora faz parte de "{name}".' if name else "Saiu da despesa.")
 
 
 @router.post("/renomear", response_model=SavedOut)
@@ -214,4 +242,4 @@ def rename(body: RenameIn, ctx: AppContext = Depends(get_context)) -> SavedOut:
     if item is None:
         raise InvalidFileError("Despesa não encontrada. Atualize a página.")
     _store(ctx).rename(body.old, new, [pid for pid, _, _ in item.payers])
-    return SavedOut(message=f"Renomeada para \"{new}\".")
+    return SavedOut(message=f'Renomeada para "{new}".')

@@ -1,4 +1,5 @@
 """Formato da API do FGTS."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -18,8 +19,8 @@ class DepositOut(BaseModel):
 class InformedOut(BaseModel):
     date: dt.date  # campo chamado "date": a anotação usa o módulo para não se sombrear
     balance: float
-    deposited: float   # depósitos que já deviam estar na conta nessa data
-    gain: float        # saldo - depósitos (rendimento acumulado)
+    deposited: float  # depósitos que já deviam estar na conta nessa data
+    gain: float  # saldo - depósitos (rendimento acumulado)
 
 
 class FgtsOut(BaseModel):
@@ -29,12 +30,12 @@ class FgtsOut(BaseModel):
     estimate_today: float
     estimate_year_end: float
     pending_after_year: float
-    deposited_total: float        # depósitos dos holerites (sem previsão)
+    deposited_total: float  # depósitos dos holerites (sem previsão)
     deposited_in_year: float
     regular_deposit: float | None
     monthly_rate_pct: float | None
     annual_rate_pct: float | None
-    fine_estimate: float          # 40% sobre o saldo estimado de hoje
+    fine_estimate: float  # 40% sobre o saldo estimado de hoje
     deposits: list[DepositOut]
     informed: list[InformedOut]
     warnings: list[str]

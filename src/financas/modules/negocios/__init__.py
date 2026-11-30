@@ -2,6 +2,7 @@
 
 Não declara `flows`: os mesmos Pix já entram em Entradas x Saídas pela conta corrente.
 """
+
 from ..base import ModuleSpec
 from .router import router
 

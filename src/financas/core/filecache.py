@@ -3,15 +3,17 @@
 Com `folder`, o resultado também fica salvo em disco (data/processado/cache/...): ao abrir o
 sistema de novo, cada PDF só é lido outra vez se o arquivo mudou ou se o código do sistema mudou.
 """
+
 from __future__ import annotations
 
 import hashlib
 import logging
 import os
 import pickle
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Generic, TypeVar
+from typing import Generic, TypeVar
 
 T = TypeVar("T")
 log = logging.getLogger(__name__)
@@ -30,7 +32,7 @@ def _affects_reading(rel: Path) -> bool:
 def code_version() -> str:
     """Muda quando o código que lê os arquivos muda: um leitor corrigido não usa cache velho."""
     root = Path(__file__).resolve().parents[1]
-    digest = hashlib.sha1()
+    digest = hashlib.sha1(usedforsecurity=False)
     for path in sorted(root.rglob("*.py")):
         rel = path.relative_to(root)
         if "__pycache__" in rel.parts or not _affects_reading(rel):
@@ -71,14 +73,16 @@ class FileCache(Generic[T]):
     def _disk_path(self, path: Path, signature: tuple[int, int]) -> Path | None:
         if self._folder is None:
             return None
-        key = hashlib.sha1(f"{path.resolve()}|{signature[0]}|{signature[1]}".encode()).hexdigest()
+        key = hashlib.sha1(
+            f"{path.resolve()}|{signature[0]}|{signature[1]}".encode(), usedforsecurity=False
+        ).hexdigest()
         return self._folder / f"{key}.pkl"
 
     @staticmethod
     def _read(disk: Path):
         try:
             with disk.open("rb") as fh:
-                return pickle.load(fh)  # arquivo gerado por este próprio sistema, na pasta local
+                return pickle.load(fh)  # noqa: S301 - arquivo gerado por este próprio sistema, na pasta local
         except FileNotFoundError:
             return None
         except Exception:  # cache corrompido ou de outra versão: lê o PDF de novo

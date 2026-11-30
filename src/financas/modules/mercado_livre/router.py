@@ -45,12 +45,16 @@ def summary(ano: str | None = None, service: MercadoLivreService = Depends(get_s
 @router.post("/vendas", response_model=SavedOut)
 def add_sale(body: SaleIn, service: MercadoLivreService = Depends(get_service)) -> SavedOut:
     sale = service.add_sale(body.produto, body.quantidade, body.recebido, body.data, body.observacao)
-    return SavedOut(message=f"Venda registrada: {sale.quantity}x {sale.product}, lucro de R$ {_br(sale.profit)}. Saiu do estoque.")
+    return SavedOut(
+        message=f"Venda registrada: {sale.quantity}x {sale.product}, lucro de R$ {_br(sale.profit)}. Saiu do estoque."
+    )
 
 
 @router.post("/estoque", response_model=SavedOut)
 def add_purchase(body: PurchaseIn, service: MercadoLivreService = Depends(get_service)) -> SavedOut:
-    p = service.add_purchase(body.produto, body.quantidade, body.custo_unitario, body.recebido_unitario, body.data, body.observacao)
+    p = service.add_purchase(
+        body.produto, body.quantidade, body.custo_unitario, body.recebido_unitario, body.data, body.observacao
+    )
     return SavedOut(message=f"Entrada registrada: {p.quantity}x {p.product} (custo total R$ {_br(p.cost)}).")
 
 
@@ -58,17 +62,25 @@ def add_purchase(body: PurchaseIn, service: MercadoLivreService = Depends(get_se
 def download_sheet(tipo: str = "vendas", service: MercadoLivreService = Depends(get_service)) -> FileResponse:
     """A planilha atual (criada a partir do modelo se ainda não existir)."""
     spec = spec_for(tipo)
-    return FileResponse(service.ensure_sheet(spec), media_type=XLSX, filename=spec.file_name, headers={"Cache-Control": "no-store"})
+    return FileResponse(
+        service.ensure_sheet(spec), media_type=XLSX, filename=spec.file_name, headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.get("/modelo")
 def download_template(tipo: str = "vendas") -> Response:
     spec = spec_for(tipo)
-    return Response(build_template(spec), media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="modelo-{spec.file_name}"'})
+    return Response(
+        build_template(spec),
+        media_type=XLSX,
+        headers={"Content-Disposition": f'attachment; filename="modelo-{spec.file_name}"'},
+    )
 
 
 @router.post("/planilha", response_model=UploadOut)
-async def upload_sheet(request: Request, tipo: str | None = None, service: MercadoLivreService = Depends(get_service)) -> UploadOut:
+async def upload_sheet(
+    request: Request, tipo: str | None = None, service: MercadoLivreService = Depends(get_service)
+) -> UploadOut:
     content = await request.body()
     if not content:
         raise InvalidFileError("Arquivo vazio.")

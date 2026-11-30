@@ -1,11 +1,12 @@
 """Números do painel de vendas: totais, mês a mês e ranking de produtos."""
+
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Sequence
 
 from .sheet import Purchase, Sale
 
@@ -108,10 +109,10 @@ class StockItem:
     name: str
     bought: int
     sold: int
-    bought_cost: Decimal          # total pago em todas as entradas
+    bought_cost: Decimal  # total pago em todas as entradas
     last_purchase: date | None
     last_sale: date | None
-    expected_units: int = 0       # unidades de entradas que informaram o recebido previsto
+    expected_units: int = 0  # unidades de entradas que informaram o recebido previsto
     expected_total: Decimal = D(0)
 
     @property
@@ -169,8 +170,15 @@ def stock(purchases: Sequence[Purchase], sales: Sequence[Sale]) -> list[StockIte
             last_out[k] = s.day
     items = [
         StockItem(
-            k, keys[k], bought.get(k, 0), sold.get(k, 0), cost.get(k, D(0)), last_in.get(k), last_out.get(k),
-            exp_units.get(k, 0), exp_total.get(k, D(0)),
+            k,
+            keys[k],
+            bought.get(k, 0),
+            sold.get(k, 0),
+            cost.get(k, D(0)),
+            last_in.get(k),
+            last_out.get(k),
+            exp_units.get(k, 0),
+            exp_total.get(k, D(0)),
         )
         for k in keys
     ]

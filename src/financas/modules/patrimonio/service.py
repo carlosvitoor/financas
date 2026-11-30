@@ -12,6 +12,7 @@
   Gastos do dia a dia (mercado, bares, Uber...) não entram: não são certos. O saldo que sobra é para eles.
 O que você informa (cofrinho, faturas abertas) fica em store.py.
 """
+
 from __future__ import annotations
 
 from calendar import monthrange
@@ -26,7 +27,7 @@ from .events import OpenBill, add_months, card_events, fixed_bill_events, salary
 from .store import Saved, Store
 
 D = Decimal
-MONTHS_AHEAD = 3      # os próximos 3 meses inteiros (ex.: extrato até nov -> dez, jan e fev)
+MONTHS_AHEAD = 3  # os próximos 3 meses inteiros (ex.: extrato até nov -> dez, jan e fev)
 
 
 @dataclass
@@ -60,6 +61,7 @@ class Report:
 
 # ---- relatório -------------------------------------------------------------------------------------
 
+
 def build(ctx, today: date) -> Report:
     store = Store(ctx.settings.sources.processed / "patrimonio.json")
     informed = store.load()
@@ -79,7 +81,7 @@ def build(ctx, today: date) -> Report:
         from ..fgts.api import fgts_service
 
         fgts = D(str(fgts_service(ctx).report().estimate_today))
-    except AppError:   # sem holerite/FGTS informado
+    except AppError:  # sem holerite/FGTS informado
         fgts = None
 
     report = Report(today, account_now, account_day, savings, informed, moves, fgts, problems=list(loaded.problems))
@@ -89,17 +91,30 @@ def build(ctx, today: date) -> Report:
     end_month = add_months(account_day, MONTHS_AHEAD)
     until = date(end_month.year, end_month.month, monthrange(end_month.year, end_month.month)[1])
     horizon = add_months(end_month, 1)
-    until_events = date(horizon.year, horizon.month, 20)   # o último ciclo vai até a véspera do adiantamento seguinte
-    announced = [Event(e.day, "Salário (anunciado pelo banco)", e.amount, "salário", "aparece no extrato como lançamento futuro", Pay.PAYROLL)
-                 for e in loaded.future if "SALARIO" in e.description.upper().replace("Á", "A")]
+    until_events = date(horizon.year, horizon.month, 20)  # o último ciclo vai até a véspera do adiantamento seguinte
+    announced = [
+        Event(
+            e.day,
+            "Salário (anunciado pelo banco)",
+            e.amount,
+            "salário",
+            "aparece no extrato como lançamento futuro",
+            Pay.PAYROLL,
+        )
+        for e in loaded.future
+        if "SALARIO" in e.description.upper().replace("Á", "A")
+    ]
     bills, report.open_bills = card_events(ctx, account_day, until_events, store.open_bills())
-    events = (salary_events(ctx, account_day, until_events, announced) + bills
-              + fixed_bill_events(ctx, account, account_day, until_events, today))
+    events = (
+        salary_events(ctx, account_day, until_events, announced)
+        + bills
+        + fixed_bill_events(ctx, account, account_day, until_events, today)
+    )
     from ..economia.api import normal_salary
 
     normal = normal_salary(ctx, account_day.year)
     report.normal_salary = normal[0] if normal else D(0)
-    events.sort(key=lambda e: (e.day, e.amount < 0))   # no mesmo dia, o que entra vem antes do que sai
+    events.sort(key=lambda e: (e.day, e.amount < 0))  # no mesmo dia, o que entra vem antes do que sai
     report.cycles = cycles(events, account_now, savings or D(0), account_day, until)
     if report.cycles:
         until = report.cycles[-1].end

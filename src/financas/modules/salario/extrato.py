@@ -4,6 +4,7 @@ O extrato é a fonte principal. Cada "SALÁRIO" que caiu na conta é casado com 
 líquido (pagamento perto da data). O holerite abre o depósito em partes: salário, hora extra/banco
 de horas, 13º, férias, PLR e os descontos (impostos, adiantamento já recebido, consignado...).
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -11,18 +12,27 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ..conta.api import Tag
 from ...payslips import Payslip
-from ..conta.api import load_account
+from ..conta.api import Tag, load_account
 
 D = Decimal
 WINDOW_DAYS = 45
 PENDING_ADVANCE = "Adiantamento (a folha do mês ainda não saiu)"
-KIND_LABEL = {"folha": "Folha", "adiantamento": "Adiantamento", "13": "13º salário", "plr": "PLR", "ferias": "Férias", "outro": "Outro"}
+KIND_LABEL = {
+    "folha": "Folha",
+    "adiantamento": "Adiantamento",
+    "13": "13º salário",
+    "plr": "PLR",
+    "ferias": "Férias",
+    "outro": "Outro",
+}
 
 # (grupo, prefixos da descrição da linha do holerite). A primeira que casar vence.
 EARNINGS = (
-    ("Hora extra e banco de horas", ("BANCO DE HORAS", "HORA EXTRA", "HORAS EXTRAS", "ADIC NOTURNO", "DSR PARA ADICIONAL", "ADICIONAL NOTURNO")),
+    (
+        "Hora extra e banco de horas",
+        ("BANCO DE HORAS", "HORA EXTRA", "HORAS EXTRAS", "ADIC NOTURNO", "DSR PARA ADICIONAL", "ADICIONAL NOTURNO"),
+    ),
     ("13º salário", ("1A PARCELA 13", "2A PARCELA 13", "13O SALARIO", "13 SALARIO")),
     ("Férias", ("FERIAS", "1/3", "ABONO", "MEDIAS DE FERIAS", "MÉDIAS DE FÉRIAS")),
     ("PLR", ("PARTICIPACAO NOS LUCROS",)),
@@ -62,7 +72,7 @@ class Deposit:
 class SalaryStatement:
     year: int
     deposits: list[Deposit]
-    missing: list[Payslip]          # holerites do ano sem depósito na conta (ainda não caiu, ou caiu em outra conta)
+    missing: list[Payslip]  # holerites do ano sem depósito na conta (ainda não caiu, ou caiu em outra conta)
     statement_until: date | None
 
 
@@ -78,8 +88,9 @@ def build(ctx, year: int) -> SalaryStatement:
     loaded, account = load_account(ctx)
     deposits = []
     if account is not None:
-        deposits = [Deposit(m.entry.day, m.value) for m in account.moves
-                    if m.entry.day.year == year and m.tag is Tag.SALARY]
+        deposits = [
+            Deposit(m.entry.day, m.value) for m in account.moves if m.entry.day.year == year and m.tag is Tag.SALARY
+        ]
     docs = [p for p in ctx.payslips.documents() if p.net and p.net > 0]
     used: set[int] = set()
     for dep in sorted(deposits, key=lambda d: d.day):
@@ -90,9 +101,15 @@ def build(ctx, year: int) -> SalaryStatement:
             gap = abs((dep.day - p.paid_on).days) if p.paid_on else 999
             if gap <= WINDOW_DAYS and (best is None or gap < best[0]):
                 best = (gap, i)
-        if best is None:   # mesmo líquido, data impressa fora da janela (acontece em recibo de férias/folha adiantada)
-            best = next(((999, i) for i, p in enumerate(docs) if i not in used and p.net == dep.amount
-                         and p.paid_on and abs((dep.day - p.paid_on).days) <= 120), None)
+        if best is None:  # mesmo líquido, data impressa fora da janela (acontece em recibo de férias/folha adiantada)
+            best = next(
+                (
+                    (999, i)
+                    for i, p in enumerate(docs)
+                    if i not in used and p.net == dep.amount and p.paid_on and abs((dep.day - p.paid_on).days) <= 120
+                ),
+                None,
+            )
         if best:
             used.add(best[1])
             dep.payslip = docs[best[1]]
@@ -102,11 +119,10 @@ def build(ctx, year: int) -> SalaryStatement:
     return SalaryStatement(year, sorted(deposits, key=lambda d: d.day), sorted(missing, key=lambda p: p.paid_on), until)
 
 
-
 def _restated(p: Payslip, description: str) -> bool:
     """Linha que repete dinheiro já pago em outro recibo: o adiantamento, e as férias que a folha seguinte reapresenta."""
     text = description.upper()
-    if text.startswith("PAGAMENTO ADIANTAMENTO") or text.startswith("ADIANTAMENTO"):
+    if text.startswith(("PAGAMENTO ADIANTAMENTO", "ADIANTAMENTO")):
         return True
     return p.kind.value == "folha" and any(k in text for k in ("FERIA", "FÉRIA", "1/3", "ABONO"))
 
@@ -122,7 +138,7 @@ def annual(stmt: SalaryStatement) -> tuple[dict[str, Decimal], dict[str, Decimal
             earnings["Sem holerite"] += dep.amount
             continue
         if p.kind.value == "adiantamento" and p.competence not in folhas:
-            earnings[PENDING_ADVANCE] += dep.amount   # a folha que desconta este adiantamento ainda não saiu
+            earnings[PENDING_ADVANCE] += dep.amount  # a folha que desconta este adiantamento ainda não saiu
             continue
         for line in p.lines:
             if _restated(p, line.description):

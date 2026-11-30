@@ -5,6 +5,7 @@
 3. As dependências entre módulos não fazem ciclo (A usa B que usa A).
 4. Leitores de documento ficam em pastas `readers/` e são descobertos sozinhos (nenhum módulo os importa um a um).
 """
+
 from __future__ import annotations
 
 import ast
@@ -23,9 +24,9 @@ def _imports():
     for path in MODULES.rglob("*.py"):
         if "__pycache__" in path.parts:
             continue
-        rel = path.relative_to(ROOT).with_suffix("").parts          # ("modules", "conta", "service")
+        rel = path.relative_to(ROOT).with_suffix("").parts  # ("modules", "conta", "service")
         if len(rel) < 3:
-            continue                                                 # modules/__init__.py, modules/base.py
+            continue  # modules/__init__.py, modules/base.py
         package = list(rel[:-1]) if path.name != "__init__.py" else list(rel[:-1])
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, ast.ImportFrom):
@@ -59,9 +60,9 @@ def test_module_dependencies_have_no_cycles():
 
     def visit(node, trail):
         if node in trail:
-            raise AssertionError("Ciclo entre módulos: " + " -> ".join(trail[trail.index(node):] + [node]))
+            raise AssertionError("Ciclo entre módulos: " + " -> ".join([*trail[trail.index(node) :], node]))
         for nxt in graph[node]:
-            visit(nxt, trail + [node])
+            visit(nxt, [*trail, node])
 
     for module in list(graph):
         visit(module, [])
@@ -74,6 +75,11 @@ def test_readers_are_not_imported_one_by_one():
         if "__pycache__" in path.parts or "readers" in path.parts:
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.ImportFrom) and node.module and ".readers." in f".{node.module}." and not node.module.endswith("readers"):
+            if (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and ".readers." in f".{node.module}."
+                and not node.module.endswith("readers")
+            ):
                 wrong.append(f"{path.relative_to(ROOT)}: from {'.' * node.level}{node.module}")
     assert not wrong, "Use o registro READERS em vez do leitor específico:\n" + "\n".join(wrong)

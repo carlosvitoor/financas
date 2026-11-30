@@ -1,4 +1,5 @@
 """Planilhas de espelho de ponto (.xlsx) com cabeçalho "Entrada": Espelho do portal e relatórios PES."""
+
 from __future__ import annotations
 
 import re
@@ -61,5 +62,9 @@ def _parse_row(row: list) -> DayRecord | None:
     return DayRecord(day, tuple(punches), day_type)
 
 
-READER = Reader(id="planilha_entradas", name="Espelho de ponto (.xlsx com coluna Entrada)",
-                detects=lambda sample: any(_ENTRY_HEADER.match(line) for line in sample.splitlines()), parse=parse_timesheet)
+READER = Reader(
+    id="planilha_entradas",
+    name="Espelho de ponto (.xlsx com coluna Entrada)",
+    detects=lambda sample: any(_ENTRY_HEADER.match(line) for line in sample.splitlines()),
+    parse=parse_timesheet,
+)

@@ -5,10 +5,18 @@ import pytest
 
 from financas.core.datasets import BOOL, DATE, HOURS, MONEY, MONTH, TEXT, Dataset, Field
 from financas.core.flows import ENTRADA, SAIDA, FlowItem, FlowResult, FlowSource
-from financas.modules.explorar.domain import Dimension, Filter, Measure, Query, QueryError, bucket_key, describe_fields, run
+from financas.modules.explorar.domain import (
+    Dimension,
+    Filter,
+    Measure,
+    Query,
+    QueryError,
+    bucket_key,
+    describe_fields,
+    run,
+)
 from financas.modules.fluxo.presenter import present_flow
 from financas.modules.fluxo.service import FluxoService
-
 from test_api import make_client
 
 TODAY = date(2026, 11, 30)
@@ -16,8 +24,12 @@ TODAY = date(2026, 11, 30)
 
 def sample() -> Dataset:
     fields = [
-        Field("data", "Dia", DATE), Field("mes", "Mês", MONTH), Field("tipo", "Tipo", TEXT), Field("pago", "Pago", BOOL),
-        Field("horas", "Horas", HOURS), Field("valor", "Valor", MONEY),
+        Field("data", "Dia", DATE),
+        Field("mes", "Mês", MONTH),
+        Field("tipo", "Tipo", TEXT),
+        Field("pago", "Pago", BOOL),
+        Field("horas", "Horas", HOURS),
+        Field("valor", "Valor", MONEY),
     ]
     rows = [
         {"data": date(2026, 11, 2), "mes": "2026-11", "tipo": "A", "pago": True, "horas": D(8), "valor": D(400)},
@@ -39,7 +51,11 @@ def test_buckets():
 
 
 def test_group_split_and_totals():
-    r = run(sample(), Query((Measure("sum", "horas"), Measure("count")), Dimension("data", "month"), Dimension("tipo")), TODAY)
+    r = run(
+        sample(),
+        Query((Measure("sum", "horas"), Measure("count")), Dimension("data", "month"), Dimension("tipo")),
+        TODAY,
+    )
     assert r.groups == ["2026-10", "2026-11"]
     assert r.splits == ["A", "B"]
     assert r.cells[("2026-11", "A")] == [14.0, 2.0]
@@ -61,15 +77,25 @@ def test_ratio_uses_only_rows_with_both_sides():
 def test_filters_sort_limit_and_share():
     data = sample()
     r = run(data, Query((Measure("sum", "horas"),), Dimension("tipo"), filters=(Filter("pago", "in", ["Sim"]),)), TODAY)
-    assert r.groups == ["A"] and r.total == [18.0]
-    r = run(data, Query((Measure("sum", "horas"),), Dimension("data", "day"), filters=(Filter("data", "last_days", 28),)), TODAY)
+    assert r.groups == ["A"]
+    assert r.total == [18.0]
+    r = run(
+        data,
+        Query((Measure("sum", "horas"),), Dimension("data", "day"), filters=(Filter("data", "last_days", 28),)),
+        TODAY,
+    )
     assert r.groups == ["2026-11-03", "2026-11-09"]
     r = run(data, Query((Measure("sum", "horas"),), Dimension("data", "day"), sort="desc", limit=2), TODAY)
-    assert r.groups == ["2026-11-03", "2026-11-02"] and r.hidden_groups == 2
+    assert r.groups == ["2026-11-03", "2026-11-02"]
+    assert r.hidden_groups == 2
     r = run(data, Query((Measure("share", "valor"),), Dimension("tipo")), TODAY)
     assert r.group_totals["B"] == [round(600 / 1100 * 100, 4)]
-    r = run(data, Query((Measure("avg", "horas"),), filters=(Filter("horas", "gte", "6"), Filter("tipo", "contains", "a"))), TODAY)
-    assert r.total == [7.0]   # só tipo A (sem diferenciar maiúscula) com 6h ou mais: 8h e 6h
+    r = run(
+        data,
+        Query((Measure("avg", "horas"),), filters=(Filter("horas", "gte", "6"), Filter("tipo", "contains", "a"))),
+        TODAY,
+    )
+    assert r.total == [7.0]  # só tipo A (sem diferenciar maiúscula) com 6h ou mais: 8h e 6h
 
 
 def test_bad_questions_are_explained():
@@ -89,17 +115,22 @@ def test_field_description_for_filters():
 
 def test_flow_dataset_matches_flow_screen_totals():
     """O que a exploração soma é o mesmo que a tela Entradas x Saídas mostra, inclusive com extrato cobrindo cartão."""
+
     def collect(year):
         return FlowResult(
-            sources=[FlowSource("conta", "Conta", SAIDA, "#/conta"), FlowSource("cartao", "Cartão", SAIDA, "#/cartoes"),
-                     FlowSource("salario", "Salário", ENTRADA, "#/salario")],
+            sources=[
+                FlowSource("conta", "Conta", SAIDA, "#/conta"),
+                FlowSource("cartao", "Cartão", SAIDA, "#/cartoes"),
+                FlowSource("salario", "Salário", ENTRADA, "#/salario"),
+            ],
             items=[
                 FlowItem("2026-01", "conta", "fatura", "Fatura paga", D("900"), cash=True, covers="cartao"),
-                FlowItem("2026-01", "cartao", "mercado", "Mercado", D("850")),            # conferência: não soma
-                FlowItem("2026-02", "cartao", "mercado", "Mercado", D("300")),            # mês sem extrato: soma
+                FlowItem("2026-01", "cartao", "mercado", "Mercado", D("850")),  # conferência: não soma
+                FlowItem("2026-02", "cartao", "mercado", "Mercado", D("300")),  # mês sem extrato: soma
                 FlowItem("2026-01", "salario", "salario", "Salário", D("5000")),
             ],
-            years={2026}, cash_months={"2026-01"},
+            years={2026},
+            cash_months={"2026-01"},
         )
 
     service = FluxoService(collect, TODAY)
@@ -117,27 +148,45 @@ def test_api_sources_query_and_saved_views(tmp_path):
     assert {"ponto", "ganho-hora", "holerites", "cartoes", "conta", "fluxo"} <= set(ids)
 
     info = client.get("/api/explorar/fontes/ponto").json()
-    assert info["rows"] > 0 and any(f["id"] == "trabalhadas" for f in info["fields"])
+    assert info["rows"] > 0
+    assert any(f["id"] == "trabalhadas" for f in info["fields"])
 
-    body = {"dataset": "ponto", "query": {"measures": [{"agg": "sum", "field": "trabalhadas"}, {"agg": "sum", "field": "banco"}],
-                                          "group": {"field": "data", "bucket": "weekday"}}}
+    body = {
+        "dataset": "ponto",
+        "query": {
+            "measures": [{"agg": "sum", "field": "trabalhadas"}, {"agg": "sum", "field": "banco"}],
+            "group": {"field": "data", "bucket": "weekday"},
+        },
+    }
     out = client.post("/api/explorar/consulta", json=body).json()
-    assert out["groups"] == ["0", "1", "2", "3", "4"]            # 9h por dia útil, nada no fim de semana
-    assert out["total"] == [270.0, 64.8]   # 30 dias × 9h; +1h por dia útil e 9h × 1,4 nos 3 feriados (12/10, 02/11, 20/11)
+    assert out["groups"] == ["0", "1", "2", "3", "4"]  # 9h por dia útil, nada no fim de semana
+    assert out["total"] == [
+        270.0,
+        64.8,
+    ]  # 30 dias × 9h; +1h por dia útil e 9h × 1,4 nos 3 feriados (12/10, 02/11, 20/11)
     assert out["measures"][0]["kind"] == "hours"
 
-    bad = client.post("/api/explorar/consulta", json={"dataset": "ponto", "query": {"measures": [{"agg": "sum", "field": "tipo"}]}})
-    assert bad.status_code == 422 and "não é um número" in bad.json()["error"]["message"]
+    bad = client.post(
+        "/api/explorar/consulta", json={"dataset": "ponto", "query": {"measures": [{"agg": "sum", "field": "tipo"}]}}
+    )
+    assert bad.status_code == 422
+    assert "não é um número" in bad.json()["error"]["message"]
     assert client.get("/api/explorar/fontes/nada").status_code == 404
 
-    lines = client.post("/api/explorar/linhas", json={"dataset": "ponto", "filters": [{"field": "data", "op": "gte", "value": "2026-11-20"}]}).json()
-    assert lines["total"] == len(lines["rows"]) and all(r["data"] >= "2026-11-20" for r in lines["rows"])
+    lines = client.post(
+        "/api/explorar/linhas",
+        json={"dataset": "ponto", "filters": [{"field": "data", "op": "gte", "value": "2026-11-20"}]},
+    ).json()
+    assert lines["total"] == len(lines["rows"])
+    assert all(r["data"] >= "2026-11-20" for r in lines["rows"])
 
     views = client.get("/api/explorar/visoes").json()
-    assert views["saved"] == [] and any(v["id"] == "sug-ganho-hora" for v in views["suggestions"])
+    assert views["saved"] == []
+    assert any(v["id"] == "sug-ganho-hora" for v in views["suggestions"])
     suggestion = next(v for v in views["suggestions"] if v["id"] == "sug-horas-semana")
     saved = client.post("/api/explorar/visoes", json={**suggestion, "name": "Minhas horas"}).json()
-    assert saved["id"] != suggestion["id"] and saved["suggested"] is False   # salvar uma pronta cria uma sua
+    assert saved["id"] != suggestion["id"]
+    assert saved["suggested"] is False
     again = client.post("/api/explorar/visoes", json={**saved, "chart": "lines"}).json()
     assert again["id"] == saved["id"]
     assert [v["chart"] for v in client.get("/api/explorar/visoes").json()["saved"]] == ["lines"]

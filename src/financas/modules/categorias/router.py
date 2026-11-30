@@ -22,7 +22,7 @@ class CategoryOut(BaseModel):
     direction: str
     custom: bool
     words: list[str]
-    automatic: bool              # tem padrões do sistema (reconhece sozinha)
+    automatic: bool  # tem padrões do sistema (reconhece sozinha)
     total: float
     count: int
     examples: list[str]
@@ -69,7 +69,7 @@ class WordsIn(BaseModel):
 
 
 class ClassifyIn(BaseModel):
-    source: str                  # "cartao" | "conta"
+    source: str  # "cartao" | "conta"
     key: str
     direction: str = SAIDA
     category: str | None
@@ -92,15 +92,43 @@ def present(r: Report) -> SummaryOut:
                 c = r.tax.categories[(direction, name)]
                 u = r.usage.get((direction, name))
                 examples = sorted(u.names.items(), key=lambda kv: -kv[1])[:4] if u else []
-                cats.append(CategoryOut(
-                    name=name, group=group, direction=direction, custom=c.custom, words=list(c.words), automatic=bool(c.patterns),
-                    total=_f(u.total) if u else 0.0, count=u.count if u else 0, examples=[n for n, _ in examples],
-                ))
-            groups.append(GroupOut(group=group, direction=direction, total=_f(sum((D(str(c.total)) for c in cats), D(0))), categories=cats))
+                cats.append(
+                    CategoryOut(
+                        name=name,
+                        group=group,
+                        direction=direction,
+                        custom=c.custom,
+                        words=list(c.words),
+                        automatic=bool(c.patterns),
+                        total=_f(u.total) if u else 0.0,
+                        count=u.count if u else 0,
+                        examples=[n for n, _ in examples],
+                    )
+                )
+            groups.append(
+                GroupOut(
+                    group=group,
+                    direction=direction,
+                    total=_f(sum((D(str(c.total)) for c in cats), D(0))),
+                    categories=cats,
+                )
+            )
     return SummaryOut(
-        year=r.year, groups=groups,
-        pending=[PendingOut(source=p.source, key=p.key, direction=p.direction, name=p.name, origin=p.origin, category=p.category,
-                            total=_f(p.total), count=p.count) for p in r.pending],
+        year=r.year,
+        groups=groups,
+        pending=[
+            PendingOut(
+                source=p.source,
+                key=p.key,
+                direction=p.direction,
+                name=p.name,
+                origin=p.origin,
+                category=p.category,
+                total=_f(p.total),
+                count=p.count,
+            )
+            for p in r.pending
+        ],
         classified_share=_f(r.classified_share * 100) if r.classified_share is not None else None,
         saida_groups=[{"group": g, "categories": n} for g, n in r.tax.options(SAIDA)],
         entrada_groups=[{"group": g, "categories": n} for g, n in r.tax.options(ENTRADA)],
@@ -121,13 +149,13 @@ def save_category(body: CategoryIn, ctx: AppContext = Depends(get_context)) -> S
     if body.direction not in (SAIDA, ENTRADA):
         raise InvalidFileError("Direção inválida.")
     ctx.taxonomy().save_category(name, group, body.direction, body.words)
-    return SavedOut(message=f"Categoria \"{name}\" salva em {group}.")
+    return SavedOut(message=f'Categoria "{name}" salva em {group}.')
 
 
 @router.post("/palavras", response_model=SavedOut)
 def save_words(body: WordsIn, ctx: AppContext = Depends(get_context)) -> SavedOut:
     ctx.taxonomy().set_words(body.name, body.words)
-    return SavedOut(message=f"Palavras de \"{body.name}\" salvas. Valem para cartões e conta.")
+    return SavedOut(message=f'Palavras de "{body.name}" salvas. Valem para cartões e conta.')
 
 
 @router.post("/classificar", response_model=SavedOut)
@@ -135,4 +163,6 @@ def classify_one(body: ClassifyIn, ctx: AppContext = Depends(get_context)) -> Sa
     if body.source not in ("cartao", "conta"):
         raise InvalidFileError("Origem inválida.")
     classify(ctx, body.source, body.key, body.direction, body.category or None)
-    return SavedOut(message=f"Agora em \"{body.category}\"." if body.category else "Voltou para a classificação automática.")
+    return SavedOut(
+        message=f'Agora em "{body.category}".' if body.category else "Voltou para a classificação automática."
+    )

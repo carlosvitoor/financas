@@ -10,7 +10,7 @@ class DayRecord:
 
     day: date
     punches: tuple[int, ...]  # minutos desde 00:00, na ordem entrada/saída
-    day_type: str = ""        # rótulo da fonte, ex.: "Feriado"
+    day_type: str = ""  # rótulo da fonte, ex.: "Feriado"
 
     @property
     def has_punches(self) -> bool:

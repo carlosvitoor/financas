@@ -1,17 +1,18 @@
 """Calendário de feriados do Brasil, calculado (sem listas fixas por ano)."""
+
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, timedelta
 from functools import lru_cache
-from typing import Iterable
 
 _FIXED = (
-    (1, 1),    # Confraternização Universal
-    (4, 21),   # Tiradentes
-    (5, 1),    # Dia do Trabalho
-    (9, 7),    # Independência
+    (1, 1),  # Confraternização Universal
+    (4, 21),  # Tiradentes
+    (5, 1),  # Dia do Trabalho
+    (9, 7),  # Independência
     (10, 12),  # Nossa Senhora Aparecida
-    (11, 2),   # Finados
+    (11, 2),  # Finados
     (11, 15),  # Proclamação da República
     (11, 20),  # Consciência Negra (nacional desde 2024)
     (12, 25),  # Natal
@@ -26,7 +27,7 @@ def easter_sunday(year: int) -> date:
     g = (b - f + 1) // 3
     h = (19 * a + b - d - g + 15) % 30
     i, k = c // 4, c % 4
-    l = (32 + 2 * e + 2 * i - h - k) % 7
+    l = (32 + 2 * e + 2 * i - h - k) % 7  # noqa: E741 - letras do algoritmo de Meeus/Jones/Butcher, como na fonte
     m = (a + 11 * h + 22 * l) // 451
     month = (h + l - 7 * m + 114) // 31
     day = ((h + l - 7 * m + 114) % 31) + 1
@@ -48,7 +49,7 @@ class BrazilCalendar:
         easter = easter_sunday(year)
         days = {date(year, m, d) for m, d in _FIXED}
         days.add(easter - timedelta(days=47))  # terça de Carnaval
-        days.add(easter - timedelta(days=2))   # Sexta-feira Santa
+        days.add(easter - timedelta(days=2))  # Sexta-feira Santa
         if self._corpus_christi:
             days.add(easter + timedelta(days=60))
         days.update(d for d in self._extra if d.year == year)

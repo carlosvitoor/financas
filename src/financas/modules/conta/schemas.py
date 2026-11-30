@@ -1,4 +1,5 @@
 """Formato da API da conta. Dinheiro em reais."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -13,18 +14,18 @@ class StatementOut(BaseModel):
     opening: float | None
     closing: float | None
     entries: int
-    checked: bool          # saldos diários conferem
+    checked: bool  # saldos diários conferem
 
 
 class MonthOut(BaseModel):
     month: str
-    entrou: float          # tudo o que entrou na conta (como no extrato)
-    saiu: float            # tudo o que saiu da conta
+    entrou: float  # tudo o que entrou na conta (como no extrato)
+    saiu: float  # tudo o que saiu da conta
     balance_end: float | None  # saldo no fim do mês (ou no último dia lido)
-    saidas: float          # saídas que contam como gasto
-    entradas: float        # entradas que contam (fora salário)
+    saidas: float  # saídas que contam como gasto
+    entradas: float  # entradas que contam (fora salário)
     ignored: float
-    projected: float       # saídas recorrentes previstas (meses sem extrato)
+    projected: float  # saídas recorrentes previstas (meses sem extrato)
     by_category: dict[str, float]
 
 
@@ -55,7 +56,7 @@ class CounterpartOut(BaseModel):
     count: int
     total: float
     category: str
-    source: str            # "você" | "automática" | "—"
+    source: str  # "você" | "automática" | "—"
     last_day: dt.date
 
 
@@ -65,7 +66,7 @@ class MovementOut(BaseModel):
     name: str
     key: str
     direction: str
-    amount: float          # com sinal: + entrou, - saiu
+    amount: float  # com sinal: + entrou, - saiu
     category: str
     source: str
     reason: str
@@ -96,28 +97,28 @@ class GroupRowOut(BaseModel):
     label: str
     value: float
     count: int
-    average: float | None = None   # média por mês (meses anteriores, na visão do mês; meses do ano, na anual)
+    average: float | None = None  # média por mês (meses anteriores, na visão do mês; meses do ano, na anual)
 
 
 class MonthDetailOut(BaseModel):
     month: str
-    partial: bool                  # mês ainda não fechou no extrato
-    last_day: dt.date              # último dia lido deste mês
+    partial: bool  # mês ainda não fechou no extrato
+    last_day: dt.date  # último dia lido deste mês
     entrou: float
     saiu: float
     saidas: float
     entradas: float
     ignored: float
-    salary: float                  # salário que caiu na conta no mês (não conta aqui; vem dos holerites)
-    average_saidas: float | None   # média dos meses anteriores (até 6)
-    previous: int                  # quantos meses entraram na média
+    salary: float  # salário que caiu na conta no mês (não conta aqui; vem dos holerites)
+    average_saidas: float | None  # média dos meses anteriores (até 6)
+    previous: int  # quantos meses entraram na média
     balance_end: float | None
     categories: list[CategoryRowOut]
     top: list[TopOut]
-    pending: list[PendingOut]      # saídas fixas que ainda não apareceram neste mês
+    pending: list[PendingOut]  # saídas fixas que ainda não apareceram neste mês
     insights: list[InsightOut]
-    in_groups: list[GroupRowOut] = []    # de onde veio (soma = entrou)
-    out_groups: list[GroupRowOut] = []   # para onde foi (soma = saiu)
+    in_groups: list[GroupRowOut] = []  # de onde veio (soma = entrou)
+    out_groups: list[GroupRowOut] = []  # para onde foi (soma = saiu)
 
 
 class RecurringOut(BaseModel):
@@ -132,7 +133,7 @@ class SummaryOut(BaseModel):
     year: int
     years: list[int]
     statements: list[StatementOut]
-    balance: float | None          # saldo no fim do último extrato
+    balance: float | None  # saldo no fim do último extrato
     balance_day: dt.date | None
     kpis: dict[str, float]
     months: list[MonthOut]
@@ -140,7 +141,7 @@ class SummaryOut(BaseModel):
     categories: list[CategoryOut]
     ignored: list[IgnoredOut]
     recurring: list[RecurringOut]
-    month: str | None              # mês da visão do mês e dos lançamentos listados
+    month: str | None  # mês da visão do mês e dos lançamentos listados
     detail: MonthDetailOut | None
     year_in_groups: list[GroupRowOut]
     year_out_groups: list[GroupRowOut]
@@ -149,7 +150,7 @@ class SummaryOut(BaseModel):
     counterparts: list[CounterpartOut]
     saida_options: list[str]
     entrada_options: list[str]
-    saida_groups: list[dict] = []     # [{group, categories}]: as mesmas opções, por grupo
+    saida_groups: list[dict] = []  # [{group, categories}]: as mesmas opções, por grupo
     entrada_groups: list[dict] = []
     ignore_label: str
     problems: list[str]
@@ -158,7 +159,7 @@ class SummaryOut(BaseModel):
 class RuleIn(BaseModel):
     key: str
     direction: str
-    category: str | None   # None/"" volta para a classificação automática
+    category: str | None  # None/"" volta para a classificação automática
 
 
 class SavedOut(BaseModel):

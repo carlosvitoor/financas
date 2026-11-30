@@ -2,15 +2,16 @@
 
 Tudo aqui é função pura sobre faturas já lidas.
 """
+
 from __future__ import annotations
 
 import re
 import statistics
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
-from typing import Sequence
 
 from ...core.categorias import SAIDA, Taxonomy
 from .categories import UNCATEGORIZED
@@ -19,9 +20,32 @@ from .models import Statement, Transaction
 D = Decimal
 # Serviços de assinatura conhecidos: basta aparecer em 2 faturas para contar.
 KNOWN_SUBSCRIPTIONS = (
-    "SPOTIFY", "NETFLIX", "CRUNCHY", "GOOGLEONE", "APPLECOM", "AMAZONPRIM", "PRIMEVIDEO",
-    "YOUTUBE", "DISNEY", "HBO", "MAXCOM", "DEEZER", "PARAMOUNT", "GLOBOPLAY", "OPENAI", "CHATGPT", "MICROSOFT",
-    "XBOX", "PLAYSTATIO", "NINTENDO", "GYM", "ACADEMIA", "SMARTFIT", "WELLHUB", "GYMPASS", "ICLOUD",
+    "SPOTIFY",
+    "NETFLIX",
+    "CRUNCHY",
+    "GOOGLEONE",
+    "APPLECOM",
+    "AMAZONPRIM",
+    "PRIMEVIDEO",
+    "YOUTUBE",
+    "DISNEY",
+    "HBO",
+    "MAXCOM",
+    "DEEZER",
+    "PARAMOUNT",
+    "GLOBOPLAY",
+    "OPENAI",
+    "CHATGPT",
+    "MICROSOFT",
+    "XBOX",
+    "PLAYSTATIO",
+    "NINTENDO",
+    "GYM",
+    "ACADEMIA",
+    "SMARTFIT",
+    "WELLHUB",
+    "GYMPASS",
+    "ICLOUD",
 )
 # Gastos de hábito (mesmo lugar todo mês) que não são assinatura, a menos que seja um serviço conhecido.
 HABIT_GROUPS = ("Alimentação", "Locomoção")
@@ -31,10 +55,10 @@ HABIT_GROUPS = ("Alimentação", "Locomoção")
 class Spend:
     txn: Transaction
     card: str
-    competence: str          # mês da fatura (vencimento), "AAAA-MM"
+    competence: str  # mês da fatura (vencimento), "AAAA-MM"
     category: str
-    source: str              # "você" | "banco" | "automática" | "—"
-    group: str = ""          # grupo da categoria (core/categorias.py)
+    source: str  # "você" | "banco" | "automática" | "—"
+    group: str = ""  # grupo da categoria (core/categorias.py)
 
 
 @dataclass(frozen=True)
@@ -42,8 +66,8 @@ class Invoice:
     card: str
     competence: str
     due: date
-    spent: Decimal           # soma dos lançamentos (gasto da fatura)
-    to_pay: Decimal          # total desta fatura (o boleto)
+    spent: Decimal  # soma dos lançamentos (gasto da fatura)
+    to_pay: Decimal  # total desta fatura (o boleto)
     by_category: dict[str, Decimal]
     count: int
 
@@ -52,8 +76,8 @@ class Invoice:
 class Subscription:
     merchant: str
     name: str
-    monthly: Decimal         # valor da última cobrança
-    months: int              # em quantas faturas apareceu
+    monthly: Decimal  # valor da última cobrança
+    months: int  # em quantas faturas apareceu
     last_day: date
     category: str
 
@@ -63,10 +87,10 @@ class Installment:
     card: str
     merchant: str
     name: str
-    day: date                # data da compra
+    day: date  # data da compra
     current: int
     total: int
-    amount: Decimal          # valor da parcela
+    amount: Decimal  # valor da parcela
 
     @property
     def remaining(self) -> int:
@@ -79,7 +103,7 @@ class Installment:
 
 @dataclass(frozen=True)
 class Insight:
-    tone: str                # "warn" | "info" | "ok"
+    tone: str  # "warn" | "info" | "ok"
     title: str
     detail: str
 
@@ -130,7 +154,9 @@ def categorize(statements: Sequence[Statement], rules: dict[str, str], tax: Taxo
     return spends
 
 
-def _split_iof(iofs: list[Transaction], spends: list[Spend], s: Statement, rules: dict[str, str], tax: Taxonomy) -> list[Spend]:
+def _split_iof(
+    iofs: list[Transaction], spends: list[Spend], s: Statement, rules: dict[str, str], tax: Taxonomy
+) -> list[Spend]:
     """Reparte cada IOF entre as categorias das compras internacionais da fatura (sem compra: fica em IOF e taxas)."""
     out: list[Spend] = []
     weights: dict[str, Decimal] = defaultdict(Decimal)
@@ -139,7 +165,7 @@ def _split_iof(iofs: list[Transaction], spends: list[Spend], s: Statement, rules
             weights[sp.category] += sp.txn.amount
     total = sum(weights.values(), D(0))
     for t in iofs:
-        if t.merchant in rules:   # regra sua para o IOF vence
+        if t.merchant in rules:  # regra sua para o IOF vence
             category = tax.resolve(rules[t.merchant], SAIDA)
             out.append(Spend(t, s.card, s.competence, category, "você", tax.group(category, SAIDA)))
             continue
@@ -181,7 +207,9 @@ def invoices(statements: Sequence[Statement], spends: Sequence[Spend]) -> list[I
     for sp in spends:
         by_key[(sp.card, sp.competence)][sp.category] += sp.txn.amount
     result = [
-        Invoice(s.card, s.competence, s.due, s.spent, s.total, dict(by_key[(s.card, s.competence)]), len(s.transactions))
+        Invoice(
+            s.card, s.competence, s.due, s.spent, s.total, dict(by_key[(s.card, s.competence)]), len(s.transactions)
+        )
         for s in statements
     ]
     return sorted(result, key=lambda i: (i.due, i.card))
@@ -216,7 +244,9 @@ def subscriptions(spends: Sequence[Spend], window: Sequence[str]) -> list[Subscr
         habit = items[-1].group in HABIT_GROUPS
         if stable and ((len(months) >= 3 and not habit) or (known and len(months) >= 2)):
             last = max(items, key=lambda sp: sp.txn.day)
-            found.append(Subscription(merchant, names[merchant], last.txn.amount, len(months), last.txn.day, last.category))
+            found.append(
+                Subscription(merchant, names[merchant], last.txn.amount, len(months), last.txn.day, last.category)
+            )
     return sorted(found, key=lambda s: s.monthly, reverse=True)
 
 
@@ -227,7 +257,15 @@ def installments(statement: Statement, names: dict[str, str]) -> list[Installmen
     """Compras parceladas da fatura que ainda têm parcelas pela frente."""
     return sorted(
         (
-            Installment(statement.card, t.merchant, names.get(t.merchant, t.description), t.day, t.installment[0], t.installment[1], t.amount)
+            Installment(
+                statement.card,
+                t.merchant,
+                names.get(t.merchant, t.description),
+                t.day,
+                t.installment[0],
+                t.installment[1],
+                t.amount,
+            )
             for t in statement.transactions
             if t.installment and t.installment[0] < t.installment[1]
         ),
@@ -242,7 +280,9 @@ def add_months(competence: str, n: int) -> str:
     return f"{index // 12}-{index % 12 + 1:02d}"
 
 
-def commitments(last_by_card: dict[str, str], parcels: Sequence[Installment], subs: Sequence[Subscription], months: int = 6) -> list[dict]:
+def commitments(
+    last_by_card: dict[str, str], parcels: Sequence[Installment], subs: Sequence[Subscription], months: int = 6
+) -> list[dict]:
     """Próximas faturas: parcelas já contratadas + assinaturas esperadas, mês a mês."""
     start = max(last_by_card.values()) if last_by_card else None
     if start is None:
@@ -296,9 +336,21 @@ def insights(
         if avg > 0:
             change = (spent - avg) / avg
             if change > D("0.2"):
-                out.append(Insight("warn", f"Fatura {_pct(change)} acima da sua média", f"{_br(spent)} nesta fatura contra {_br(avg)} em média nas {len(previous)} anteriores."))
+                out.append(
+                    Insight(
+                        "warn",
+                        f"Fatura {_pct(change)} acima da sua média",
+                        f"{_br(spent)} nesta fatura contra {_br(avg)} em média nas {len(previous)} anteriores.",
+                    )
+                )
             elif change < D("-0.1"):
-                out.append(Insight("ok", f"Fatura {_pct(-change)} abaixo da sua média", f"{_br(spent)} contra {_br(avg)} em média nas {len(previous)} anteriores."))
+                out.append(
+                    Insight(
+                        "ok",
+                        f"Fatura {_pct(-change)} abaixo da sua média",
+                        f"{_br(spent)} contra {_br(avg)} em média nas {len(previous)} anteriores.",
+                    )
+                )
 
         by_cat: dict[str, Decimal] = defaultdict(lambda: D(0))
         for sp in current:
@@ -322,45 +374,99 @@ def insights(
                 by_cat_now[sp.category] += sp.txn.amount
         if by_cat_now:
             top_cat, top_value = max(by_cat_now.items(), key=lambda kv: kv[1])
-            out.append(Insight("info", f"{top_cat} é onde mais vai dinheiro", f"{_br(top_value)}, {_pct(top_value / spent)} da fatura."))
+            out.append(
+                Insight(
+                    "info",
+                    f"{top_cat} é onde mais vai dinheiro",
+                    f"{_br(top_value)}, {_pct(top_value / spent)} da fatura.",
+                )
+            )
 
     by_merchant: dict[str, list[Decimal]] = defaultdict(list)
     for sp in purchases:
         by_merchant[sp.txn.merchant].append(sp.txn.amount)
     frequent = sorted(((sum(v, D(0)), len(v), k) for k, v in by_merchant.items() if len(v) >= 6), reverse=True)
     for total, count, merchant in frequent[:2]:
-        out.append(Insight("info", f"{count} compras em {names.get(merchant, merchant)}", f"Somam {_br(total)} (média de {_br(total / count)} por compra)."))
+        out.append(
+            Insight(
+                "info",
+                f"{count} compras em {names.get(merchant, merchant)}",
+                f"Somam {_br(total)} (média de {_br(total / count)} por compra).",
+            )
+        )
 
     small = [sp.txn.amount for sp in purchases if sp.txn.amount < 30]
     if len(small) >= 15:
         total_small = sum(small, D(0))
-        out.append(Insight("info", f"{len(small)} gastos pequenos somam {_br(total_small)}", f"Compras abaixo de R$ 30 são {_pct(total_small / spent)} da fatura. Um por um parecem pouco."))
+        out.append(
+            Insight(
+                "info",
+                f"{len(small)} gastos pequenos somam {_br(total_small)}",
+                f"Compras abaixo de R$ 30 são {_pct(total_small / spent)} da fatura. Um por um parecem pouco.",
+            )
+        )
 
     iof = sum((sp.txn.amount for sp in current if sp.txn.kind == "iof"), D(0))
     international = sum((sp.txn.amount for sp in current if sp.txn.international), D(0))
     if iof > 0:
-        out.append(Insight("warn", f"{_br(iof)} só de IOF", f"Em {_br(international)} de compras internacionais. Pagar em reais (ou com cartão sem IOF) evita esse custo."))
+        out.append(
+            Insight(
+                "warn",
+                f"{_br(iof)} só de IOF",
+                f"Em {_br(international)} de compras internacionais. Pagar em reais (ou com cartão sem IOF) evita esse custo.",
+            )
+        )
 
     if purchases:
         biggest = max(purchases, key=lambda sp: sp.txn.amount)
         if biggest.txn.amount >= spent * D("0.1"):
-            out.append(Insight("info", f"Maior compra: {names.get(biggest.txn.merchant, biggest.txn.description)}", f"{_br(biggest.txn.amount)} em {biggest.txn.day:%d/%m}, {_pct(biggest.txn.amount / spent)} da fatura."))
+            out.append(
+                Insight(
+                    "info",
+                    f"Maior compra: {names.get(biggest.txn.merchant, biggest.txn.description)}",
+                    f"{_br(biggest.txn.amount)} em {biggest.txn.day:%d/%m}, {_pct(biggest.txn.amount / spent)} da fatura.",
+                )
+            )
 
     new_parcels = [p for p in parcels if p.current == 1]
     if new_parcels:
         committed = sum((p.remaining_total for p in new_parcels), D(0))
-        out.append(Insight("info", f"{len(new_parcels)} compra(s) parcelada(s) nova(s)", f"Comprometem mais {_br(committed)} nas próximas faturas."))
+        out.append(
+            Insight(
+                "info",
+                f"{len(new_parcels)} compra(s) parcelada(s) nova(s)",
+                f"Comprometem mais {_br(committed)} nas próximas faturas.",
+            )
+        )
 
     if statement.limit_total and statement.limit_available is not None:
         used = (statement.limit_total - statement.limit_available) / statement.limit_total
         if used >= D("0.7"):
-            out.append(Insight("warn", f"{_pct(used)} do limite usado", f"Disponível: {_br(statement.limit_available)} de {_br(statement.limit_total)}."))
+            out.append(
+                Insight(
+                    "warn",
+                    f"{_pct(used)} do limite usado",
+                    f"Disponível: {_br(statement.limit_available)} de {_br(statement.limit_total)}.",
+                )
+            )
 
     if subs:
         monthly = sum((s.monthly for s in subs), D(0))
-        out.append(Insight("info", f"{len(subs)} assinatura(s): {_br(monthly)} por mês", "Cobranças que se repetem todo mês. Veja a lista em Compromissos."))
+        out.append(
+            Insight(
+                "info",
+                f"{len(subs)} assinatura(s): {_br(monthly)} por mês",
+                "Cobranças que se repetem todo mês. Veja a lista em Compromissos.",
+            )
+        )
 
     pending = sum((sp.txn.amount for sp in current if sp.category == UNCATEGORIZED), D(0))
     if spent > 0 and pending / spent >= D("0.05"):
-        out.append(Insight("info", f"{_br(pending)} sem categoria", f"{_pct(pending / spent)} da fatura. Categorize na aba Categorizar para os insights ficarem mais precisos."))
+        out.append(
+            Insight(
+                "info",
+                f"{_br(pending)} sem categoria",
+                f"{_pct(pending / spent)} da fatura. Categorize na aba Categorizar para os insights ficarem mais precisos.",
+            )
+        )
     return out

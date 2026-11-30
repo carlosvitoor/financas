@@ -18,10 +18,10 @@ class BankRules:
 
     daily_minutes: int = 8 * 60
     tolerance_minutes: int = 10
-    off_day_multiplier: Decimal = Decimal("1.4")        # domingo e feriado
+    off_day_multiplier: Decimal = Decimal("1.4")  # domingo e feriado
     monthly_credit_cap: int = 50 * 60
     monthly_debit_cap: int = 40 * 60
-    excess_rate: Decimal = Decimal("1.75")              # excedente mensal
+    excess_rate: Decimal = Decimal("1.75")  # excedente mensal
     payout_tiers: tuple[PayoutTier, ...] = (
         PayoutTier(120 * 60, Decimal("1.75")),
         PayoutTier(None, Decimal("2.00")),
