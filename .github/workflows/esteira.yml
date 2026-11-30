@@ -2,7 +2,8 @@
 #
 #   1. rápidas   fluxo (Git Flow do PR) · qualidade (privacidade, lint, formatação, dependências, tipagem)
 #   2. testes    testes no Windows e no Linux (com cobertura) · front (lint do JS/CSS e fumaça das telas)
-#   3. análise   sonar (lê a cobertura do estágio 2; roda quando o segredo SONAR_TOKEN existir)
+#   3. análise   sonar (lê a cobertura do estágio 2): em cada PR (aponta problemas do código novo no próprio PR)
+#                e em main (painel e nota do que está publicado). O plano gratuito não mostra outros branches.
 #      pacote    gera os artefatos (pacote Python + telas) e testa o próprio artefato num ambiente limpo
 #
 # O CodeQL (segurança) roda em paralelo, no codeql.yml: é longo e não depende destes estágios.
@@ -12,6 +13,7 @@ on:
   pull_request:
   push:
     branches: [develop, main]
+  workflow_dispatch:  # rodar à mão em qualquer branch (aba Actions)
 
 permissions:
   contents: read
@@ -110,6 +112,7 @@ jobs:
   # ---- 3. análise e pacote -----------------------------------------------------------------
   sonar:
     needs: testes
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
