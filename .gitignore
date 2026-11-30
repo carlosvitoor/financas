@@ -25,3 +25,7 @@ htmlcov/
 
 # ferramentas do front
 node_modules/
+
+# artefatos gerados pelo build
+dist/
+build/

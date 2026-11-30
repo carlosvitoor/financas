@@ -108,10 +108,11 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 - **Git Flow**: `feature/<assunto>` → PR para `develop` → `release/x.y.z` → PR para `main`. Correção urgente: `hotfix/x.y.z` → PR para `main`. Ninguém envia direto para `develop` ou `main`.
 - **Versão automática** (`.github/workflows/versao.yml`): quando `release/x.y.z` ou `hotfix/x.y.z` entra em `main`, a esteira cria a tag `vx.y.z`, publica a Release com as mudanças e abre o PR `main → develop`.
-- **Esteira** (`.github/workflows/esteira.yml`), obrigatória em todo PR:
-  - *fluxo*: a origem do PR combina com o destino (regra acima);
-  - *qualidade*: privacidade (`scripts/verificar_privacidade.py`), `ruff check` (code smells, nomes, complexidade, segurança), `ruff format --check`, `pip-audit` e `mypy` (informativo até zerar);
-  - *testes*: todos, no Windows e no Linux, com cobertura mínima (`fail_under` no `pyproject.toml`, que só sobe).
+- **Esteira em estágios** (`.github/workflows/esteira.yml`); cada estágio só começa se o anterior passou:
+  1. *rápidas*: `fluxo` (a origem do PR combina com o destino) e `qualidade` (privacidade, `ruff check`, `ruff format --check`, `pip-audit`, `mypy` informativo);
+  2. *testes*: `testes` no Windows e no Linux, com cobertura mínima (`fail_under`, que só sobe), regras de arquitetura e contrato da API (`contratos/api.json`); `front` (Biome e fumaça: cada tela abre num Chrome sem erro);
+  3. *análise e pacote*: `sonar` (SonarCloud, lê a cobertura do estágio 2; ativa com o segredo `SONAR_TOKEN`) e `pacote` (gera o pacote Python e as telas, instala o pacote num ambiente limpo e roda a fumaça contra o próprio artefato).
+  Em Python se testa o código-fonte e depois se empacota; o `pacote` garante que o que sai é o que foi testado.
 - **CodeQL** (segurança) e **Dependabot** (atualizações semanais para `develop`) rodam sozinhos.
 - **Dívida técnica**: o bloco "dívida técnica registrada" no `pyproject.toml` lista os arquivos que ainda violam alguma regra. Código novo segue todas as regras; ao corrigir um arquivo, tire a linha dele. A lista só diminui.
 - **Privacidade**: o repositório é público. Dados ficam em `data/` e a configuração real em `config/settings.json` (os dois fora do git; o modelo é `config/settings.exemplo.json`). Testes usam só valores fictícios. Na sua máquina, ative o gancho uma vez com `git config core.hooksPath .githooks`: antes de cada commit ele roda a checagem de privacidade, que também procura os termos de `data/termos-privados.txt` (a sua lista pessoal, que nunca vai para o git), e o padrão de código.
