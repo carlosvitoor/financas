@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from financas.api.deps import get_context
 from financas.context import AppContext
-from financas.modules import MODULES
 
 router = APIRouter(prefix="/api", tags=["sistema"])
 
@@ -26,8 +25,9 @@ class SourceOut(BaseModel):
 
 
 @router.get("/modules", response_model=list[ModuleOut])
-def list_modules() -> list[ModuleOut]:
-    return [ModuleOut(id=m.id, title=m.title, group=m.group) for m in MODULES]
+def list_modules(request: Request) -> list[ModuleOut]:
+    """As telas que este app serve (o sistema todo, ou só um assunto rodando sozinho)."""
+    return [ModuleOut(id=m.id, title=m.title, group=m.group) for m in request.app.state.modules]
 
 
 @router.get("/sources", response_model=list[SourceOut])

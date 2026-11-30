@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 
 from financas.modules.conta.api import Tag, load_account
-from financas.payslips import Payslip
+from financas.trabalho.api import Payslip, payslip_repository
 
 D = Decimal
 WINDOW_DAYS = 45  # depósito e holerite de mesmo líquido, a até 45 dias: é o par
@@ -93,7 +93,7 @@ def build(ctx, year: int) -> SalaryStatement:
         deposits = [
             Deposit(m.entry.day, m.value) for m in account.moves if m.entry.day.year == year and m.tag is Tag.SALARY
         ]
-    docs = [p for p in ctx.payslips.documents() if p.net and p.net > 0]
+    docs = [p for p in payslip_repository(ctx).documents() if p.net and p.net > 0]
     used: set[int] = set()
     for dep in sorted(deposits, key=lambda d: d.day):
         best = None

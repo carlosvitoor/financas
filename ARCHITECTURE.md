@@ -14,31 +14,43 @@ financas/
 │   ├── app.py                    # fábrica da aplicação (FastAPI)
 │   ├── context.py                # composition root: cria e guarda os objetos compartilhados
 │   ├── settings.py               # modelo da configuração
-│   ├── core/                     # infraestrutura sem regra de negócio
+│   ├── core/                     # infraestrutura sem regra de negócio (inclui modules.py: o contrato ModuleSpec)
 │   │   ├── calendar.py           # feriados do Brasil (calculados)
 │   │   ├── payroll.py            # regras de calendário de folha (dia de pagamento)
 │   │   ├── sources.py            # FolderSource: lista arquivos de uma pasta
 │   │   ├── filecache.py          # cache por mtime/tamanho
 │   │   ├── errors.py             # erros esperados -> JSON padronizado
 │   │   └── units.py              # arredondamento de dinheiro e tempo
-│   ├── payslips/                 # contexto compartilhado: holerites e perfil de folha
 │   ├── api/                      # rotas do sistema (/api/modules, /api/sources)
-│   └── modules/                  # uma pasta por tela
-│       ├── base.py               # ModuleSpec: o contrato de um módulo
-│       └── banco_horas/
-│           ├── domain/           # regras puras (sem arquivo, HTTP ou framework)
-│           ├── infra/            # parser, ingestão e armazenamento dos arquivos
-│           ├── service.py        # caso de uso: junta dados, perfil e regras
-│           ├── report.py         # resultado do caso de uso
-│           ├── presenter.py      # report -> formato da API
-│           ├── schemas.py        # formato da API (Pydantic)
-│           └── router.py         # rotas HTTP
+│   ├── trabalho/                 # ASSUNTO Trabalho (isolado; roda sozinho: python -m financas.trabalho)
+│   │   ├── api.py                # porta de entrada: o único caminho de fora para dentro
+│   │   ├── holerites/            # leitura dos recibos em PDF e perfil de folha
+│   │   ├── salario/  banco_horas/  fgts/
+│   │   │   ├── domain/ ou domain.py   # regras puras (sem arquivo, HTTP ou framework)
+│   │   │   ├── infra/            # parser, ingestão e armazenamento dos arquivos
+│   │   │   ├── service.py        # caso de uso: junta dados, perfil e regras
+│   │   │   ├── presenter.py, schemas.py, router.py   # formato e rotas HTTP
+│   │   │   └── api.py            # porta da área, usada pelas outras áreas do assunto
+│   └── modules/                  # demais telas (saem para os próprios assuntos nas próximas etapas)
 ├── web/                          # front-end sem build
 │   ├── index.html                # casca com menu
 │   ├── assets/css, assets/js/core/   # utilitários compartilhados
 │   └── modules/<id>/page.js      # uma tela por módulo
 └── tests/
 ```
+
+## Assuntos isolados
+
+O sistema é dividido em **assuntos** (Trabalho; em seguida Gastos, Mercado Livre e a camada de analytics que junta tudo).
+`tests/test_architecture.py` garante a cada execução:
+
+1. a infraestrutura comum (`core`, `api`, `context`, `settings`) não conhece nenhum assunto;
+2. um assunto não usa outro: o que cruza assuntos (ex.: salário do holerite x depósito na conta) mora na camada que junta (hoje, Extrato explicado);
+3. de fora, um assunto só é alcançado pela porta `financas.<assunto>.api`;
+4. dentro do assunto, uma área só usa outra pela porta dela (`<área>/api.py`), sem nomes privados e sem ciclos.
+
+Cada assunto cria os próprios objetos (ex.: `trabalho/holerites/access.py`); o contexto só guarda as instâncias.
+`create_app(modules=...)` monta o sistema com as telas pedidas: o sistema inteiro, ou um assunto sozinho.
 
 ## Fluxo de ingestão (ponto)
 
@@ -65,7 +77,7 @@ router -> service -> domain
 - `service` orquestra e não conhece HTTP.
 - `router` só traduz HTTP; `presenter` e `schemas` definem o contrato com a tela.
 - Um módulo só usa outro pela **porta de entrada dele, `<módulo>/api.py`**. Nada privado (`_nome`) atravessa módulos e as dependências não fazem ciclo. `tests/test_architecture.py` confere as três regras a cada execução dos testes.
-- O que for comum a vários módulos sobe para `core/` ou para um contexto compartilhado (como `payslips/`).
+- O que for comum a vários assuntos sobe para `core/`. O que é de um assunto só fica dentro dele.
 - Todo cálculo fica no backend. O front-end só formata e desenha o que a API entrega.
 
 ## Leitores de documentos (adapters)
@@ -74,14 +86,14 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 | Documento | Pasta | Leitores hoje |
 |---|---|---|
-| Holerite | `payslips/readers/` | `recibo_portal_rh.py` |
+| Holerite | `trabalho/holerites/readers/` | `recibo_portal_rh.py` |
 | Espelho de ponto | `modules/banco_horas/infra/readers/` | `planilha_entradas.py` |
 | Extrato da conta | `modules/conta/readers/` | `itau.py` |
 | Fatura de cartão | `modules/cartoes/readers/` | `itau.py`, `nubank.py` |
 
 - O arquivo declara `READER = Reader(id, name, detects, parse, meta)` e é descoberto sozinho; ninguém importa um leitor específico (o teste de arquitetura barra).
 - Cada PDF é lido pelo leitor que se reconhece nele (`detects`), então arquivos antigos continuam com o leitor antigo.
-- **Mudou de emprego?** Copie `payslips/readers/recibo_portal_rh.py`, ajuste os padrões ao novo holerite, devolva o mesmo `Payslip` e adicione um teste com o texto de um holerite (sem dados pessoais). Nada mais muda.
+- **Mudou de emprego?** Copie `trabalho/holerites/readers/recibo_portal_rh.py`, ajuste os padrões ao novo holerite, devolva o mesmo `Payslip` e adicione um teste com o texto de um holerite (sem dados pessoais). Nada mais muda.
 - **Banco novo?** Um arquivo em `modules/cartoes/readers/` (ou `conta/readers/`). Na fatura, `meta` diz como o pagamento dela aparece no extrato (`payment_in_account`, `name_in_account`); a conta usa isso para não contar a fatura duas vezes.
 
 ## O que o lançamento é: marcadores, não texto

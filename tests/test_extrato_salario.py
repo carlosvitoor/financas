@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal as D
 
 from financas.modules.extrato.salario import PENDING_ADVANCE, Deposit, SalaryStatement, annual, compose
-from financas.payslips import Payslip, PayslipKind, PayslipLine
+from financas.trabalho.holerites.api import Payslip, PayslipKind, PayslipLine
 
 
 def line(desc, earning="0", deduction="0"):

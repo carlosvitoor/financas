@@ -78,7 +78,7 @@ def build(ctx, today: date) -> Report:
     savings = (informed.value + sum((f.amount for f in moves), D(0))) if informed.value is not None else None
 
     try:
-        from financas.modules.fgts.api import fgts_service
+        from financas.trabalho.api import fgts_service
 
         fgts = D(str(fgts_service(ctx).report().estimate_today))
     except AppError:  # sem holerite/FGTS informado

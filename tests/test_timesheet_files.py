@@ -6,10 +6,10 @@ from conftest import touch, write_timesheet
 from financas.core.errors import InvalidFileError
 from financas.core.filecache import FileCache
 from financas.core.sources import FolderSource
-from financas.modules.banco_horas.domain.rules import BankRules
-from financas.modules.banco_horas.infra.timesheet_ingestor import TimesheetIngestor
-from financas.modules.banco_horas.infra.timesheet_repository import TimesheetRepository
-from financas.modules.banco_horas.infra.timesheet_store import TimesheetStore
+from financas.trabalho.banco_horas.domain.rules import BankRules
+from financas.trabalho.banco_horas.infra.timesheet_ingestor import TimesheetIngestor
+from financas.trabalho.banco_horas.infra.timesheet_repository import TimesheetRepository
+from financas.trabalho.banco_horas.infra.timesheet_store import TimesheetStore
 from test_api import make_client
 
 DAY = ["09:00", "18:00"]

@@ -16,7 +16,7 @@ from financas.core.errors import AppError
 from financas.core.payroll import payday
 from financas.modules.patrimonio.cycles import Event, Pay
 from financas.modules.patrimonio.store import Saved
-from financas.modules.salario.api import ADVANCE, PAYROLL
+from financas.trabalho.api import ADVANCE, PAYROLL
 
 D = Decimal
 
@@ -54,8 +54,8 @@ def _pay(entry) -> Pay:
 
 def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list[Event]:
     from financas.modules.extrato.api import salary_statement
-    from financas.modules.salario.api import present_salary
-    from financas.modules.salario.api import salary_service as get_service
+    from financas.trabalho.api import present_salary
+    from financas.trabalho.api import salary_service as get_service
 
     service = get_service(ctx)
     out: list[Event] = []

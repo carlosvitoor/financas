@@ -5,7 +5,9 @@ import pytest
 
 from financas.core.calendar import BrazilCalendar
 from financas.core.irrf import irrf
-from financas.modules.salario.domain import (
+from financas.trabalho.holerites.api import Payslip, PayslipKind, PayslipLine, VacationInfo
+from financas.trabalho.holerites.readers.recibo_portal_rh import parse_payslip_text
+from financas.trabalho.salario.domain import (
     BankPayment,
     Category,
     actual_entries,
@@ -15,8 +17,6 @@ from financas.modules.salario.domain import (
     vacation_info,
     year_taxes,
 )
-from financas.payslips import Payslip, PayslipKind, PayslipLine
-from financas.payslips.readers.recibo_portal_rh import parse_payslip_text
 
 CAL = BrazilCalendar()
 
@@ -238,9 +238,7 @@ def test_vacation_info_and_tax_dedupe():
         date(2026, 7, 29),
         "10000.00",
         [line("INSS NAS FERIAS", deduction="988.07"), line("I.R.R.F.  FERIAS", deduction="1300.00")],
-        vacation=__import__("financas.payslips", fromlist=["VacationInfo"]).VacationInfo(
-            date(2026, 8, 3), date(2026, 8, 22), date(2025, 6, 9), date(2026, 6, 8)
-        ),
+        vacation=VacationInfo(date(2026, 8, 3), date(2026, 8, 22), date(2025, 6, 9), date(2026, 6, 8)),
     )
     folha_ago = payslip(
         PayslipKind.FOLHA,
@@ -253,7 +251,7 @@ def test_vacation_info_and_tax_dedupe():
             line("ADIANTAMENTO CONF. RECIBO FERIAS", deduction="10000.00"),
         ],
     )
-    v = vacation_info([recibo], 2026, CAL)
+    v = vacation_info([recibo])
     assert (v.next_right, v.deadline) == (date(2027, 6, 9), date(2028, 6, 8))
     taxes = year_taxes([recibo, folha_ago], 2026, CAL)
     assert taxes == {"inss": D("988.07"), "irrf": D("1300.00")}  # o recibo não conta em dobro

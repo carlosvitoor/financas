@@ -82,7 +82,7 @@
           },
           "months": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__negocios__router__MonthOut"
+              "$ref": "#/components/schemas/negocios__router__MonthOut"
             },
             "title": "Months",
             "type": "array"
@@ -856,7 +856,7 @@
           },
           "deposits": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__fgts__schemas__DepositOut"
+              "$ref": "#/components/schemas/fgts__schemas__DepositOut"
             },
             "title": "Deposits",
             "type": "array"
@@ -1162,7 +1162,7 @@
           "balance": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/financas__modules__fluxo__schemas__BalanceOut"
+                "$ref": "#/components/schemas/fluxo__schemas__BalanceOut"
               },
               {
                 "type": "null"
@@ -1185,7 +1185,7 @@
           },
           "entrada_categories": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__fluxo__schemas__CategoryOut"
+              "$ref": "#/components/schemas/fluxo__schemas__CategoryOut"
             },
             "title": "Entrada Categories",
             "type": "array"
@@ -1198,11 +1198,11 @@
             "type": "array"
           },
           "kpis": {
-            "$ref": "#/components/schemas/financas__modules__fluxo__schemas__KpisOut"
+            "$ref": "#/components/schemas/fluxo__schemas__KpisOut"
           },
           "months": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__fluxo__schemas__MonthOut"
+              "$ref": "#/components/schemas/fluxo__schemas__MonthOut"
             },
             "title": "Months",
             "type": "array"
@@ -1216,14 +1216,14 @@
           },
           "saida_categories": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__fluxo__schemas__CategoryOut"
+              "$ref": "#/components/schemas/fluxo__schemas__CategoryOut"
             },
             "title": "Saida Categories",
             "type": "array"
           },
           "sources": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__fluxo__schemas__SourceOut"
+              "$ref": "#/components/schemas/fluxo__schemas__SourceOut"
             },
             "title": "Sources",
             "type": "array"
@@ -1476,11 +1476,11 @@
       "IncomeOut": {
         "properties": {
           "kpis": {
-            "$ref": "#/components/schemas/financas__modules__entradas__schemas__KpisOut"
+            "$ref": "#/components/schemas/entradas__schemas__KpisOut"
           },
           "months": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__entradas__schemas__MonthOut"
+              "$ref": "#/components/schemas/entradas__schemas__MonthOut"
             },
             "title": "Months",
             "type": "array"
@@ -1494,7 +1494,7 @@
           },
           "sources": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__entradas__schemas__SourceOut"
+              "$ref": "#/components/schemas/entradas__schemas__SourceOut"
             },
             "title": "Sources",
             "type": "array"
@@ -1646,7 +1646,7 @@
           },
           "cycles": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__banco_horas__schemas__CycleOut"
+              "$ref": "#/components/schemas/banco_horas__schemas__CycleOut"
             },
             "title": "Cycles",
             "type": "array"
@@ -2036,7 +2036,7 @@
           },
           "pending": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__conta__schemas__PendingOut"
+              "$ref": "#/components/schemas/conta__schemas__PendingOut"
             },
             "title": "Pending",
             "type": "array"
@@ -3035,7 +3035,7 @@
           },
           "categories": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__salario__schemas__CategoryOut"
+              "$ref": "#/components/schemas/salario__schemas__CategoryOut"
             },
             "title": "Categories",
             "type": "array"
@@ -3048,11 +3048,11 @@
             "type": "array"
           },
           "kpis": {
-            "$ref": "#/components/schemas/financas__modules__salario__schemas__KpisOut"
+            "$ref": "#/components/schemas/salario__schemas__KpisOut"
           },
           "months": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__salario__schemas__MonthOut"
+              "$ref": "#/components/schemas/salario__schemas__MonthOut"
             },
             "title": "Months",
             "type": "array"
@@ -3773,7 +3773,7 @@
         "title": "WordsIn",
         "type": "object"
       },
-      "financas__api__system__SourceOut": {
+      "api__system__SourceOut": {
         "properties": {
           "available": {
             "title": "Available",
@@ -3801,7 +3801,7 @@
         "title": "SourceOut",
         "type": "object"
       },
-      "financas__modules__banco_horas__schemas__BalanceOut": {
+      "banco_horas__schemas__BalanceOut": {
         "properties": {
           "gross": {
             "title": "Gross",
@@ -3824,7 +3824,7 @@
         "title": "BalanceOut",
         "type": "object"
       },
-      "financas__modules__banco_horas__schemas__CycleOut": {
+      "banco_horas__schemas__CycleOut": {
         "properties": {
           "days": {
             "title": "Days",
@@ -3872,7 +3872,7 @@
         "title": "CycleOut",
         "type": "object"
       },
-      "financas__modules__banco_horas__schemas__SummaryOut": {
+      "banco_horas__schemas__SummaryOut": {
         "properties": {
           "as_of": {
             "format": "date",
@@ -3880,7 +3880,7 @@
             "type": "string"
           },
           "balance_now": {
-            "$ref": "#/components/schemas/financas__modules__banco_horas__schemas__BalanceOut"
+            "$ref": "#/components/schemas/banco_horas__schemas__BalanceOut"
           },
           "closing": {
             "$ref": "#/components/schemas/ClosingOut"
@@ -3956,7 +3956,7 @@
             "type": "boolean"
           },
           "remaining": {
-            "$ref": "#/components/schemas/financas__modules__banco_horas__schemas__BalanceOut"
+            "$ref": "#/components/schemas/banco_horas__schemas__BalanceOut"
           },
           "warnings": {
             "items": {
@@ -3988,7 +3988,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__banco_horas__schemas__UploadOut": {
+      "banco_horas__schemas__UploadOut": {
         "properties": {
           "days": {
             "title": "Days",
@@ -4028,7 +4028,7 @@
         "title": "UploadOut",
         "type": "object"
       },
-      "financas__modules__cartoes__schemas__CategoryIn": {
+      "cartoes__schemas__CategoryIn": {
         "properties": {
           "category": {
             "anyOf": [
@@ -4053,7 +4053,7 @@
         "title": "CategoryIn",
         "type": "object"
       },
-      "financas__modules__cartoes__schemas__SummaryOut": {
+      "cartoes__schemas__SummaryOut": {
         "properties": {
           "card": {
             "anyOf": [
@@ -4214,7 +4214,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__categorias__router__CategoryIn": {
+      "categorias__router__CategoryIn": {
         "properties": {
           "direction": {
             "default": "saida",
@@ -4251,7 +4251,7 @@
         "title": "CategoryIn",
         "type": "object"
       },
-      "financas__modules__categorias__router__CategoryOut": {
+      "categorias__router__CategoryOut": {
         "properties": {
           "automatic": {
             "title": "Automatic",
@@ -4310,11 +4310,11 @@
         "title": "CategoryOut",
         "type": "object"
       },
-      "financas__modules__categorias__router__GroupOut": {
+      "categorias__router__GroupOut": {
         "properties": {
           "categories": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__categorias__router__CategoryOut"
+              "$ref": "#/components/schemas/categorias__router__CategoryOut"
             },
             "title": "Categories",
             "type": "array"
@@ -4341,7 +4341,7 @@
         "title": "GroupOut",
         "type": "object"
       },
-      "financas__modules__categorias__router__PendingOut": {
+      "categorias__router__PendingOut": {
         "properties": {
           "category": {
             "title": "Category",
@@ -4389,7 +4389,7 @@
         "title": "PendingOut",
         "type": "object"
       },
-      "financas__modules__categorias__router__SummaryOut": {
+      "categorias__router__SummaryOut": {
         "properties": {
           "classified_share": {
             "anyOf": [
@@ -4412,14 +4412,14 @@
           },
           "groups": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__categorias__router__GroupOut"
+              "$ref": "#/components/schemas/categorias__router__GroupOut"
             },
             "title": "Groups",
             "type": "array"
           },
           "pending": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__categorias__router__PendingOut"
+              "$ref": "#/components/schemas/categorias__router__PendingOut"
             },
             "title": "Pending",
             "type": "array"
@@ -4456,7 +4456,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__conta__schemas__CategoryOut": {
+      "conta__schemas__CategoryOut": {
         "properties": {
           "category": {
             "title": "Category",
@@ -4484,7 +4484,7 @@
         "title": "CategoryOut",
         "type": "object"
       },
-      "financas__modules__conta__schemas__MonthOut": {
+      "conta__schemas__MonthOut": {
         "properties": {
           "balance_end": {
             "anyOf": [
@@ -4547,7 +4547,7 @@
         "title": "MonthOut",
         "type": "object"
       },
-      "financas__modules__conta__schemas__PendingOut": {
+      "conta__schemas__PendingOut": {
         "properties": {
           "category": {
             "title": "Category",
@@ -4570,7 +4570,7 @@
         "title": "PendingOut",
         "type": "object"
       },
-      "financas__modules__conta__schemas__StatementOut": {
+      "conta__schemas__StatementOut": {
         "properties": {
           "checked": {
             "title": "Checked",
@@ -4629,7 +4629,7 @@
         "title": "StatementOut",
         "type": "object"
       },
-      "financas__modules__conta__schemas__SummaryOut": {
+      "conta__schemas__SummaryOut": {
         "properties": {
           "balance": {
             "anyOf": [
@@ -4656,7 +4656,7 @@
           },
           "categories": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__conta__schemas__CategoryOut"
+              "$ref": "#/components/schemas/conta__schemas__CategoryOut"
             },
             "title": "Categories",
             "type": "array"
@@ -4739,7 +4739,7 @@
           },
           "months": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__conta__schemas__MonthOut"
+              "$ref": "#/components/schemas/conta__schemas__MonthOut"
             },
             "title": "Months",
             "type": "array"
@@ -4783,7 +4783,7 @@
           },
           "statements": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__conta__schemas__StatementOut"
+              "$ref": "#/components/schemas/conta__schemas__StatementOut"
             },
             "title": "Statements",
             "type": "array"
@@ -4847,7 +4847,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__economia__router__CategoryOut": {
+      "economia__router__CategoryOut": {
         "properties": {
           "category": {
             "title": "Category",
@@ -4900,7 +4900,7 @@
         "title": "CategoryOut",
         "type": "object"
       },
-      "financas__modules__economia__router__SummaryOut": {
+      "economia__router__SummaryOut": {
         "properties": {
           "business": {
             "anyOf": [
@@ -4923,7 +4923,7 @@
           },
           "categories": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__economia__router__CategoryOut"
+              "$ref": "#/components/schemas/economia__router__CategoryOut"
             },
             "title": "Categories",
             "type": "array"
@@ -5078,7 +5078,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__entradas__schemas__KpisOut": {
+      "entradas__schemas__KpisOut": {
         "properties": {
           "best_month": {
             "anyOf": [
@@ -5129,7 +5129,7 @@
         "title": "KpisOut",
         "type": "object"
       },
-      "financas__modules__entradas__schemas__MonthOut": {
+      "entradas__schemas__MonthOut": {
         "properties": {
           "actual": {
             "title": "Actual",
@@ -5168,7 +5168,7 @@
         "title": "MonthOut",
         "type": "object"
       },
-      "financas__modules__entradas__schemas__SourceOut": {
+      "entradas__schemas__SourceOut": {
         "properties": {
           "actual": {
             "title": "Actual",
@@ -5201,7 +5201,7 @@
         "title": "SourceOut",
         "type": "object"
       },
-      "financas__modules__extrato__router__DepositOut": {
+      "extrato__router__DepositOut": {
         "properties": {
           "amount": {
             "title": "Amount",
@@ -5277,7 +5277,7 @@
         "title": "DepositOut",
         "type": "object"
       },
-      "financas__modules__extrato__router__MonthOut": {
+      "extrato__router__MonthOut": {
         "properties": {
           "entrou": {
             "title": "Entrou",
@@ -5317,7 +5317,7 @@
         "title": "MonthOut",
         "type": "object"
       },
-      "financas__modules__extrato__router__PendingOut": {
+      "extrato__router__PendingOut": {
         "properties": {
           "category": {
             "title": "Category",
@@ -5366,7 +5366,7 @@
         "title": "PendingOut",
         "type": "object"
       },
-      "financas__modules__extrato__router__StatementOut": {
+      "extrato__router__StatementOut": {
         "properties": {
           "deductions": {
             "items": {
@@ -5377,7 +5377,7 @@
           },
           "deposits": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__extrato__router__DepositOut"
+              "$ref": "#/components/schemas/extrato__router__DepositOut"
             },
             "title": "Deposits",
             "type": "array"
@@ -5434,7 +5434,7 @@
         "title": "StatementOut",
         "type": "object"
       },
-      "financas__modules__extrato__router__SummaryOut": {
+      "extrato__router__SummaryOut": {
         "properties": {
           "balance_ok": {
             "anyOf": [
@@ -5513,7 +5513,7 @@
           },
           "months": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__extrato__router__MonthOut"
+              "$ref": "#/components/schemas/extrato__router__MonthOut"
             },
             "title": "Months",
             "type": "array"
@@ -5550,7 +5550,7 @@
           },
           "pending": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__extrato__router__PendingOut"
+              "$ref": "#/components/schemas/extrato__router__PendingOut"
             },
             "title": "Pending",
             "type": "array"
@@ -5614,7 +5614,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__fgts__schemas__DepositOut": {
+      "fgts__schemas__DepositOut": {
         "properties": {
           "amount": {
             "title": "Amount",
@@ -5651,7 +5651,7 @@
         "title": "DepositOut",
         "type": "object"
       },
-      "financas__modules__fixas__router__GroupOut": {
+      "fixas__router__GroupOut": {
         "properties": {
           "count": {
             "title": "Count",
@@ -5674,18 +5674,18 @@
         "title": "GroupOut",
         "type": "object"
       },
-      "financas__modules__fixas__router__SummaryOut": {
+      "fixas__router__SummaryOut": {
         "properties": {
           "by_category": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__fixas__router__GroupOut"
+              "$ref": "#/components/schemas/fixas__router__GroupOut"
             },
             "title": "By Category",
             "type": "array"
           },
           "by_origin": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__fixas__router__GroupOut"
+              "$ref": "#/components/schemas/fixas__router__GroupOut"
             },
             "title": "By Origin",
             "type": "array"
@@ -5794,7 +5794,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__fluxo__schemas__BalanceOut": {
+      "fluxo__schemas__BalanceOut": {
         "properties": {
           "closing": {
             "title": "Closing",
@@ -5857,7 +5857,7 @@
         "title": "BalanceOut",
         "type": "object"
       },
-      "financas__modules__fluxo__schemas__CategoryOut": {
+      "fluxo__schemas__CategoryOut": {
         "properties": {
           "group": {
             "default": "",
@@ -5885,7 +5885,7 @@
         "title": "CategoryOut",
         "type": "object"
       },
-      "financas__modules__fluxo__schemas__KpisOut": {
+      "fluxo__schemas__KpisOut": {
         "properties": {
           "best": {
             "anyOf": [
@@ -5947,7 +5947,7 @@
         "title": "KpisOut",
         "type": "object"
       },
-      "financas__modules__fluxo__schemas__MonthOut": {
+      "fluxo__schemas__MonthOut": {
         "properties": {
           "acumulado": {
             "title": "Acumulado",
@@ -6006,7 +6006,7 @@
         "title": "MonthOut",
         "type": "object"
       },
-      "financas__modules__fluxo__schemas__SourceOut": {
+      "fluxo__schemas__SourceOut": {
         "properties": {
           "actual": {
             "title": "Actual",
@@ -6044,7 +6044,7 @@
         "title": "SourceOut",
         "type": "object"
       },
-      "financas__modules__mercado_livre__schemas__MonthOut": {
+      "mercado_livre__schemas__MonthOut": {
         "properties": {
           "cost": {
             "title": "Cost",
@@ -6077,12 +6077,12 @@
         "title": "MonthOut",
         "type": "object"
       },
-      "financas__modules__mercado_livre__schemas__SummaryOut": {
+      "mercado_livre__schemas__SummaryOut": {
         "properties": {
           "best_month": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/financas__modules__mercado_livre__schemas__MonthOut"
+                "$ref": "#/components/schemas/mercado_livre__schemas__MonthOut"
               },
               {
                 "type": "null"
@@ -6102,7 +6102,7 @@
           },
           "months": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__mercado_livre__schemas__MonthOut"
+              "$ref": "#/components/schemas/mercado_livre__schemas__MonthOut"
             },
             "title": "Months",
             "type": "array"
@@ -6183,7 +6183,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__mercado_livre__schemas__UploadOut": {
+      "mercado_livre__schemas__UploadOut": {
         "properties": {
           "kind": {
             "title": "Kind",
@@ -6209,7 +6209,7 @@
         "title": "UploadOut",
         "type": "object"
       },
-      "financas__modules__negocios__router__MonthOut": {
+      "negocios__router__MonthOut": {
         "properties": {
           "cost": {
             "title": "Cost",
@@ -6237,7 +6237,7 @@
         "title": "MonthOut",
         "type": "object"
       },
-      "financas__modules__negocios__router__SummaryOut": {
+      "negocios__router__SummaryOut": {
         "properties": {
           "businesses": {
             "items": {
@@ -6266,7 +6266,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__patrimonio__router__CycleOut": {
+      "patrimonio__router__CycleOut": {
         "properties": {
           "bill_list": {
             "items": {
@@ -6388,7 +6388,7 @@
         "title": "CycleOut",
         "type": "object"
       },
-      "financas__modules__patrimonio__router__SummaryOut": {
+      "patrimonio__router__SummaryOut": {
         "properties": {
           "account": {
             "anyOf": [
@@ -6415,7 +6415,7 @@
           },
           "cycles": {
             "items": {
-              "$ref": "#/components/schemas/financas__modules__patrimonio__router__CycleOut"
+              "$ref": "#/components/schemas/patrimonio__router__CycleOut"
             },
             "title": "Cycles",
             "type": "array"
@@ -6555,7 +6555,7 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__salario__schemas__CategoryOut": {
+      "salario__schemas__CategoryOut": {
         "properties": {
           "actual": {
             "title": "Actual",
@@ -6583,7 +6583,7 @@
         "title": "CategoryOut",
         "type": "object"
       },
-      "financas__modules__salario__schemas__KpisOut": {
+      "salario__schemas__KpisOut": {
         "properties": {
           "fixed_month": {
             "anyOf": [
@@ -6641,7 +6641,7 @@
         "title": "KpisOut",
         "type": "object"
       },
-      "financas__modules__salario__schemas__MonthOut": {
+      "salario__schemas__MonthOut": {
         "properties": {
           "actual": {
             "title": "Actual",
@@ -6742,7 +6742,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__banco_horas__schemas__UploadOut"
+                  "$ref": "#/components/schemas/banco_horas__schemas__UploadOut"
                 }
               }
             },
@@ -6763,7 +6763,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__banco_horas__schemas__SummaryOut"
+                  "$ref": "#/components/schemas/banco_horas__schemas__SummaryOut"
                 }
               }
             },
@@ -6783,7 +6783,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/financas__modules__cartoes__schemas__CategoryIn"
+                "$ref": "#/components/schemas/cartoes__schemas__CategoryIn"
               }
             }
           },
@@ -6864,7 +6864,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__cartoes__schemas__SummaryOut"
+                  "$ref": "#/components/schemas/cartoes__schemas__SummaryOut"
                 }
               }
             },
@@ -6894,7 +6894,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/financas__modules__categorias__router__CategoryIn"
+                "$ref": "#/components/schemas/categorias__router__CategoryIn"
               }
             }
           },
@@ -7036,7 +7036,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__categorias__router__SummaryOut"
+                  "$ref": "#/components/schemas/categorias__router__SummaryOut"
                 }
               }
             },
@@ -7163,7 +7163,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__conta__schemas__SummaryOut"
+                  "$ref": "#/components/schemas/conta__schemas__SummaryOut"
                 }
               }
             },
@@ -7235,7 +7235,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__economia__router__SummaryOut"
+                  "$ref": "#/components/schemas/economia__router__SummaryOut"
                 }
               }
             },
@@ -7603,7 +7603,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__extrato__router__SummaryOut"
+                  "$ref": "#/components/schemas/extrato__router__SummaryOut"
                 }
               }
             },
@@ -7652,7 +7652,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__extrato__router__StatementOut"
+                  "$ref": "#/components/schemas/extrato__router__StatementOut"
                 }
               }
             },
@@ -7868,7 +7868,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__fixas__router__SummaryOut"
+                  "$ref": "#/components/schemas/fixas__router__SummaryOut"
                 }
               }
             },
@@ -8078,7 +8078,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__mercado_livre__schemas__UploadOut"
+                  "$ref": "#/components/schemas/mercado_livre__schemas__UploadOut"
                 }
               }
             },
@@ -8127,7 +8127,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__mercado_livre__schemas__SummaryOut"
+                  "$ref": "#/components/schemas/mercado_livre__schemas__SummaryOut"
                 }
               }
             },
@@ -8193,6 +8193,7 @@
     },
     "/api/modules": {
       "get": {
+        "description": "As telas que este app serve (o sistema todo, ou só um assunto rodando sozinho).",
         "operationId": "list_modules_api_modules_get",
         "responses": {
           "200": {
@@ -8242,7 +8243,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__negocios__router__SummaryOut"
+                  "$ref": "#/components/schemas/negocios__router__SummaryOut"
                 }
               }
             },
@@ -8355,7 +8356,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/financas__modules__patrimonio__router__SummaryOut"
+                  "$ref": "#/components/schemas/patrimonio__router__SummaryOut"
                 }
               }
             },
@@ -8426,7 +8427,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/financas__api__system__SourceOut"
+                    "$ref": "#/components/schemas/api__system__SourceOut"
                   },
                   "title": "Response List Sources Api Sources Get",
                   "type": "array"
