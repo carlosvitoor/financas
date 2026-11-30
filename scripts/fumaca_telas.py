@@ -3,11 +3,13 @@
 Reprova se alguma tela lançar erro de JavaScript ou não terminar de desenhar. Telas sem dados podem
 mostrar um aviso ("coloque o espelho de ponto..."): isso é comportamento esperado, não falha.
 
-Uso: python scripts/fumaca_telas.py   (procura o Chrome sozinho; ou defina CHROME=<caminho>)
+Uso: python scripts/fumaca_telas.py [--telas <pasta web>]   (procura o Chrome sozinho; ou defina CHROME=<caminho>)
+--telas: abre as telas de outra pasta, por exemplo o artefato empacotado pela esteira.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -99,8 +101,9 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
-def start_server(settings: Settings, port: int) -> uvicorn.Server:
-    server = uvicorn.Server(uvicorn.Config(create_app(settings), host="127.0.0.1", port=port, log_level="warning"))
+def start_server(settings: Settings, port: int, web_dir: Path | None) -> uvicorn.Server:
+    app = create_app(settings, web_dir=web_dir) if web_dir else create_app(settings)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     threading.Thread(target=server.run, daemon=True).start()
     for _ in range(100):
         if server.started:
@@ -110,11 +113,14 @@ def start_server(settings: Settings, port: int) -> uvicorn.Server:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Abre cada tela num Chrome sem janela.")
+    parser.add_argument("--telas", type=Path, help="pasta com as telas (padrão: web/ do projeto)")
+    web_dir = parser.parse_args().telas
     chrome = find_chrome()
     with tempfile.TemporaryDirectory(prefix="fumaca-dados-") as workdir:
         settings = sample_settings(Path(workdir))
         port = free_port()
-        server = start_server(settings, port)
+        server = start_server(settings, port, web_dir)
         base = f"http://127.0.0.1:{port}"
         with urllib.request.urlopen(f"{base}/api/modules", timeout=30) as response:  # noqa: S310 - servidor local
             screens = [module["id"] for module in json.load(response)]
