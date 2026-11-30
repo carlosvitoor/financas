@@ -10,3 +10,8 @@ __pycache__/
 
 # gerado pelo pip install -e
 *.egg-info/
+.coverage
+coverage.xml
+htmlcov/
+.ruff_cache/
+.mypy_cache/
