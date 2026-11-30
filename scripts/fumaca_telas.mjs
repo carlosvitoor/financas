@@ -14,7 +14,14 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const profile = mkdtempSync(join(tmpdir(), "fumaca-"));
 const browser = spawn(
   chrome,
-  ["--headless=new", "--disable-gpu", "--no-sandbox", `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, "about:blank"],
+  [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    `--user-data-dir=${profile}`,
+    `--remote-debugging-port=${PORT}`,
+    "about:blank",
+  ],
   { stdio: "ignore" },
 );
 
@@ -88,7 +95,9 @@ async function main() {
     const state = await renderedState(cdp);
     if (!state) failures.push(`${id}: a tela não terminou de desenhar em ${RENDER_TIMEOUT_MS / 1000}s`);
     for (const error of cdp.errors) failures.push(`${id}: ${error}`);
-    process.stdout.write(`${state && !cdp.errors.length ? "ok   " : "FALHA"} ${id} -> ${state?.title ?? state?.alert ?? "(vazia)"}\n`);
+    process.stdout.write(
+      `${state && !cdp.errors.length ? "ok   " : "FALHA"} ${id} -> ${state?.title ?? state?.alert ?? "(vazia)"}\n`,
+    );
   }
   cdp.socket.close();
   return failures;

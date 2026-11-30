@@ -96,6 +96,6 @@ jobs:
           npm ci
           python -m pip install -e ".[dev]"
       - name: Lint e formatação do front (Biome)
-        run: npx biome ci web
+        run: npx biome ci web scripts
       - name: Fumaça das telas (cada tela abre sem erro de JavaScript)
         run: python scripts/fumaca_telas.py

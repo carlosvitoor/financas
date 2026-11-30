@@ -4,8 +4,8 @@
   "description": "Ferramentas de qualidade do front-end (o front em si não tem build: módulos ES servidos direto).",
   "type": "module",
   "scripts": {
-    "lint": "biome check web",
-    "lint:corrigir": "biome check --write web"
+    "lint": "biome check web scripts",
+    "lint:corrigir": "biome check --write web scripts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.2.4"
