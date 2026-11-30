@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal as D
 
-from financas.modules.salario.extrato import PENDING_ADVANCE, Deposit, SalaryStatement, annual, compose
+from financas.modules.extrato.salario import PENDING_ADVANCE, Deposit, SalaryStatement, annual, compose
 from financas.payslips import Payslip, PayslipKind, PayslipLine
 
 

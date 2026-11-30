@@ -142,7 +142,6 @@ warn_unused_ignores = true
 "src/financas/modules/patrimonio/service.py" = ["PERF401", "PLC0415", "RUF009"]
 "src/financas/modules/salario/datasets.py" = ["ARG001", "PERF401"]
 "src/financas/modules/salario/domain.py" = ["ARG001", "B008", "PLC0415", "PLR0913", "PLR2004", "RUF009"]
-"src/financas/modules/salario/extrato.py" = ["PLR2004"]
 "src/financas/modules/salario/flows.py" = ["ARG001", "PLC0415"]
 "src/financas/payslips/readers/__init__.py" = ["PLC0415"]
 "src/financas/payslips/readers/recibo_portal_rh.py" = ["PLC0415", "PLR2004"]

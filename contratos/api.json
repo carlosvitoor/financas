@@ -5201,6 +5201,82 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "financas__modules__extrato__router__DepositOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "competence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competence"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "deductions": {
+            "items": {
+              "$ref": "#/components/schemas/PartOut"
+            },
+            "title": "Deductions",
+            "type": "array"
+          },
+          "earnings": {
+            "items": {
+              "$ref": "#/components/schemas/PartOut"
+            },
+            "title": "Earnings",
+            "type": "array"
+          },
+          "gross": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "amount",
+          "matched",
+          "kind",
+          "competence",
+          "gross",
+          "earnings",
+          "deductions"
+        ],
+        "title": "DepositOut",
+        "type": "object"
+      },
       "financas__modules__extrato__router__MonthOut": {
         "properties": {
           "entrou": {
@@ -5288,6 +5364,74 @@
           "last_day"
         ],
         "title": "PendingOut",
+        "type": "object"
+      },
+      "financas__modules__extrato__router__StatementOut": {
+        "properties": {
+          "deductions": {
+            "items": {
+              "$ref": "#/components/schemas/PartOut"
+            },
+            "title": "Deductions",
+            "type": "array"
+          },
+          "deposits": {
+            "items": {
+              "$ref": "#/components/schemas/financas__modules__extrato__router__DepositOut"
+            },
+            "title": "Deposits",
+            "type": "array"
+          },
+          "earnings": {
+            "items": {
+              "$ref": "#/components/schemas/PartOut"
+            },
+            "title": "Earnings",
+            "type": "array"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "statement_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Until"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "total",
+          "matched",
+          "deposits",
+          "earnings",
+          "deductions",
+          "missing",
+          "statement_until"
+        ],
+        "title": "StatementOut",
         "type": "object"
       },
       "financas__modules__extrato__router__SummaryOut": {
@@ -6411,150 +6555,6 @@
         "title": "SummaryOut",
         "type": "object"
       },
-      "financas__modules__salario__router__DepositOut": {
-        "properties": {
-          "amount": {
-            "title": "Amount",
-            "type": "number"
-          },
-          "competence": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Competence"
-          },
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "deductions": {
-            "items": {
-              "$ref": "#/components/schemas/PartOut"
-            },
-            "title": "Deductions",
-            "type": "array"
-          },
-          "earnings": {
-            "items": {
-              "$ref": "#/components/schemas/PartOut"
-            },
-            "title": "Earnings",
-            "type": "array"
-          },
-          "gross": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gross"
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
-          },
-          "matched": {
-            "title": "Matched",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "day",
-          "amount",
-          "matched",
-          "kind",
-          "competence",
-          "gross",
-          "earnings",
-          "deductions"
-        ],
-        "title": "DepositOut",
-        "type": "object"
-      },
-      "financas__modules__salario__router__StatementOut": {
-        "properties": {
-          "deductions": {
-            "items": {
-              "$ref": "#/components/schemas/PartOut"
-            },
-            "title": "Deductions",
-            "type": "array"
-          },
-          "deposits": {
-            "items": {
-              "$ref": "#/components/schemas/financas__modules__salario__router__DepositOut"
-            },
-            "title": "Deposits",
-            "type": "array"
-          },
-          "earnings": {
-            "items": {
-              "$ref": "#/components/schemas/PartOut"
-            },
-            "title": "Earnings",
-            "type": "array"
-          },
-          "matched": {
-            "title": "Matched",
-            "type": "integer"
-          },
-          "missing": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing",
-            "type": "array"
-          },
-          "statement_until": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Statement Until"
-          },
-          "total": {
-            "title": "Total",
-            "type": "number"
-          },
-          "year": {
-            "title": "Year",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "year",
-          "total",
-          "matched",
-          "deposits",
-          "earnings",
-          "deductions",
-          "missing",
-          "statement_until"
-        ],
-        "title": "StatementOut",
-        "type": "object"
-      },
       "financas__modules__salario__schemas__CategoryOut": {
         "properties": {
           "actual": {
@@ -7626,6 +7626,55 @@
         ]
       }
     },
+    "/api/extrato/salario": {
+      "get": {
+        "operationId": "salary_statement_api_extrato_salario_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ano",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ano"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/financas__modules__extrato__router__StatementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Salary Statement",
+        "tags": [
+          "extrato"
+        ]
+      }
+    },
     "/api/fgts/resumo": {
       "get": {
         "operationId": "summary_api_fgts_resumo_get",
@@ -8316,55 +8365,6 @@
         "summary": "Summary",
         "tags": [
           "patrimonio"
-        ]
-      }
-    },
-    "/api/salario/extrato": {
-      "get": {
-        "operationId": "statement_api_salario_extrato_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "ano",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Ano"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/financas__modules__salario__router__StatementOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Statement",
-        "tags": [
-          "salario"
         ]
       }
     },

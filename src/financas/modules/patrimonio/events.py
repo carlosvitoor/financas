@@ -53,7 +53,8 @@ def _pay(entry) -> Pay:
 
 
 def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list[Event]:
-    from ..salario.api import present_salary, salary_statement
+    from ..extrato.api import salary_statement
+    from ..salario.api import present_salary
     from ..salario.api import salary_service as get_service
 
     service = get_service(ctx)

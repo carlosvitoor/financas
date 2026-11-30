@@ -124,7 +124,7 @@ class Report:
 
 def normal_salary(ctx, year: int) -> tuple[Decimal, str] | None:
     """Salário de um mês normal: o mês mais recente com adiantamento + folha e sem hora extra, 13º, férias ou PLR."""
-    from ..salario.api import salary_statement
+    from ..extrato.api import salary_statement
 
     by: dict[str, list] = defaultdict(list)
     for d in salary_statement(ctx, year).deposits:

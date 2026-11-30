@@ -1,4 +1,4 @@
-"""Salário pelo extrato: cada depósito de salário na conta, ligado ao holerite que o explica.
+"""Salário pelo extrato (conciliação entre a conta e os holerites): cada depósito de salário na conta, ligado ao holerite que o explica.
 
 O extrato é a fonte principal. Cada "SALÁRIO" que caiu na conta é casado com o holerite de mesmo
 líquido (pagamento perto da data). O holerite abre o depósito em partes: salário, hora extra/banco
@@ -16,7 +16,9 @@ from ...payslips import Payslip
 from ..conta.api import Tag, load_account
 
 D = Decimal
-WINDOW_DAYS = 45
+WINDOW_DAYS = 45  # depósito e holerite de mesmo líquido, a até 45 dias: é o par
+LONG_WINDOW_DAYS = 120  # recibo de férias/folha adiantada sai com data distante: aceita até 4 meses se nada casar antes
+NO_DATE_GAP = 999  # holerite sem data impressa: fica atrás de qualquer um com data
 PENDING_ADVANCE = "Adiantamento (a folha do mês ainda não saiu)"
 KIND_LABEL = {
     "folha": "Folha",
@@ -98,15 +100,18 @@ def build(ctx, year: int) -> SalaryStatement:
         for i, p in enumerate(docs):
             if i in used or p.net != dep.amount:
                 continue
-            gap = abs((dep.day - p.paid_on).days) if p.paid_on else 999
+            gap = abs((dep.day - p.paid_on).days) if p.paid_on else NO_DATE_GAP
             if gap <= WINDOW_DAYS and (best is None or gap < best[0]):
                 best = (gap, i)
         if best is None:  # mesmo líquido, data impressa fora da janela (acontece em recibo de férias/folha adiantada)
             best = next(
                 (
-                    (999, i)
+                    (NO_DATE_GAP, i)
                     for i, p in enumerate(docs)
-                    if i not in used and p.net == dep.amount and p.paid_on and abs((dep.day - p.paid_on).days) <= 120
+                    if i not in used
+                    and p.net == dep.amount
+                    and p.paid_on
+                    and abs((dep.day - p.paid_on).days) <= LONG_WINDOW_DAYS
                 ),
                 None,
             )
