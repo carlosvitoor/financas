@@ -1,0 +1,8 @@
+"""Módulo Onde economizar: padrões de gasto (cartões + conta) com estimativa de economia e o que fazer.
+
+Não declara `flows`: só analisa o que as outras fontes já trazem.
+"""
+from ..base import ModuleSpec
+from .router import router
+
+SPEC = ModuleSpec(id="economia", title="Onde economizar", router=router, group="Visão geral")

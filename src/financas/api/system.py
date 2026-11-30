@@ -1,0 +1,42 @@
+"""Rotas do sistema: menu de módulos e estado das fontes de dados."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+
+from ..context import AppContext
+from ..modules import MODULES
+from .deps import get_context
+
+router = APIRouter(prefix="/api", tags=["sistema"])
+
+
+class ModuleOut(BaseModel):
+    id: str
+    title: str
+    group: str
+
+
+class SourceOut(BaseModel):
+    name: str
+    path: str
+    available: bool
+    files: int
+
+
+@router.get("/modules", response_model=list[ModuleOut])
+def list_modules() -> list[ModuleOut]:
+    return [ModuleOut(id=m.id, title=m.title, group=m.group) for m in MODULES]
+
+
+@router.get("/sources", response_model=list[SourceOut])
+def list_sources(ctx: AppContext = Depends(get_context)) -> list[SourceOut]:
+    return [
+        SourceOut(
+            name=name,
+            path=str(source.root),
+            available=source.exists(),
+            files=len(source.files()) if source.exists() else 0,
+        )
+        for name, source in ctx.sources.items()
+    ]

@@ -1,0 +1,12 @@
+# dados financeiros pessoais: nunca versionar
+data/
+# ambiente e caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+*.tmp
+
+# gerado pelo pip install -e
+*.egg-info/

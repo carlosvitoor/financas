@@ -1,0 +1,26 @@
+# Esteira: a cada push e pull request, instala o sistema do zero e roda todos os testes
+# no Windows (onde o sistema roda) e no Linux (para não depender de nada da máquina).
+name: testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar
+        run: python -m pip install -e ".[dev]"
+      - name: Testes (inclui as regras de arquitetura)
+        run: python -m pytest -q

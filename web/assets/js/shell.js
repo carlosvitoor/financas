@@ -1,0 +1,117 @@
+/**
+ * Casca da aplicação: monta o menu lateral (agrupado) a partir de /api/modules e carrega a tela.
+ * Convenção: cada módulo tem web/modules/<id>/page.js exportando mount(root, ctx) -> { dispose? }.
+ */
+import { get, post, send } from "./core/api.js";
+import { clear, h } from "./core/dom.js";
+import { alert, page } from "./core/ui.js";
+
+const notice = (message) => page(alert(message, "error"));
+
+const nav = document.getElementById("nav");
+const view = document.getElementById("view");
+let modules = [];
+let current = null;
+
+function menu() {
+  const groups = [];
+  for (const m of modules) {
+    const group = groups.at(-1)?.name === m.group ? groups.at(-1) : groups[groups.push({ name: m.group, items: [] }) - 1];
+    group.items.push(m);
+  }
+  return groups.map((g) =>
+    h(
+      "div",
+      { class: "nav-group" },
+      h("div", { class: "nav-label" }, g.name),
+      ...g.items.map((m) => h("a", { href: `#/${m.id}`, "data-id": m.id }, m.title)),
+    ),
+  );
+}
+
+async function route() {
+  // #/<módulo>/<seção>/<ação>: o resto do caminho vai para a tela (links diretos).
+  const [first, ...path] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const id = first || modules[0]?.id;
+  for (const link of nav.querySelectorAll("a")) {
+    const active = link.dataset.id === id;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  current?.dispose?.();
+  current = null;
+  clear(view);
+  window.scrollTo(0, 0);
+  const module = modules.find((m) => m.id === id);
+  if (!module) {
+    view.append(notice("Tela não encontrada."));
+    return;
+  }
+  document.title = `${module.title} · Finanças`;
+  try {
+    const screen = await import(`/modules/${id}/page.js`);
+    current = await screen.mount(view, { get, post, send, module, path });
+  } catch (error) {
+    view.append(notice(error.message));
+  }
+}
+
+// ---- arrastar e soltar arquivo ---------------------------------------------------------
+// Um só tratamento para o sistema todo. A tela que aceita arquivo devolve, no mount,
+// { drop: { label, files(list) } }. Regras:
+// - o navegador nunca abre/baixa um arquivo solto (em qualquer ponto da janela, em qualquer tela);
+// - "dentro/fora" é um contador de dragenter/dragleave na janela, não o relatedTarget (que o Chrome
+//   manda vazio): o aviso aparece uma vez ao entrar e some uma vez ao sair, sem piscar;
+// - o aviso é uma camada fixa por cima, sem eventos de mouse: nada da tela é recalculado enquanto arrasta.
+const overlay = h("div", { class: "drop-overlay", hidden: true, "aria-live": "polite" });
+document.body.append(overlay);
+let dragDepth = 0;
+const hasFiles = (event) => [...(event.dataTransfer?.types ?? [])].includes("Files");
+
+function showOverlay(show) {
+  if (overlay.hidden === !show) return;
+  const target = current?.drop;
+  overlay.textContent = target ? `Solte para enviar: ${target.label}` : "Esta tela não recebe arquivos";
+  overlay.classList.toggle("drop-overlay--no", !target);
+  overlay.hidden = !show;
+}
+
+window.addEventListener("dragenter", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth += 1;
+  showOverlay(true);
+});
+window.addEventListener("dragleave", (event) => {
+  if (!hasFiles(event)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) showOverlay(false);
+});
+window.addEventListener("dragover", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();                                   // sem isto, soltar abre o arquivo no navegador
+  event.dataTransfer.dropEffect = current?.drop ? "copy" : "none";
+});
+window.addEventListener("drop", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth = 0;
+  showOverlay(false);
+  const files = [...(event.dataTransfer?.files ?? [])];
+  if (files.length && current?.drop) current.drop.files(files);
+});
+
+async function boot() {
+  try {
+    modules = await get("/api/modules");
+  } catch (error) {
+    view.append(notice(error.message));
+    return;
+  }
+  nav.append(...menu());
+  window.addEventListener("hashchange", route);
+  route();
+}
+
+boot();
