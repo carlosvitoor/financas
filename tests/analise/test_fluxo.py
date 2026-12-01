@@ -56,7 +56,9 @@ def test_new_expense_module_appears_automatically(tmp_path, monkeypatch):
             years={year},
         )
 
-    fake = ModuleSpec(id="contas", title="Contas de casa", router=APIRouter(), group="Saídas", flows=bills)
+    fake = ModuleSpec(
+        id="contas", title="Contas de casa", router=APIRouter(), subject="gastos", group="Saídas", flows=bills
+    )
     monkeypatch.setattr(registry, "MODULES", (*registry.MODULES, fake))
     from conftest import make_client
 

@@ -13,6 +13,7 @@ import {
   disclosure,
   empty,
   fine,
+  groupedSelect,
   page,
   pageHead,
   panel,
@@ -52,31 +53,6 @@ export async function mount(root, { get, post, path = [] }) {
   };
   await view.refresh();
   return view;
-}
-
-/** Lista de categorias agrupada (optgroup), com "+ Nova categoria..." no fim. */
-export function groupedSelect(
-  groups,
-  current,
-  onChange,
-  { placeholder = "Escolher...", allowNew = true, extra = [] } = {},
-) {
-  const select = h(
-    "select",
-    {},
-    h("option", { value: "" }, placeholder),
-    ...extra.map(([value, label]) => h("option", { value, selected: value === current }, label)),
-    ...groups.map((g) =>
-      h(
-        "optgroup",
-        { label: g.group },
-        ...g.categories.map((c) => h("option", { value: c, selected: c === current }, c)),
-      ),
-    ),
-    allowNew ? h("option", { value: "__nova__" }, "+ Nova categoria...") : null,
-  );
-  select.addEventListener("change", () => onChange(select.value));
-  return select;
 }
 
 function newCategoryForm(data, act, direction, preset = {}) {

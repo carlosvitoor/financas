@@ -1,6 +1,6 @@
 /**
  * Casca da aplicação: monta o menu lateral (agrupado) a partir de /api/modules e carrega a tela.
- * Convenção: cada módulo tem web/modules/<id>/page.js exportando mount(root, ctx) -> { dispose? }.
+ * Convenção: cada tela tem web/telas/<assunto>/<id>/page.js (o endereço vem em /api/modules, campo page) exportando mount(root, ctx) -> { dispose? }.
  */
 import { get, post, send } from "./core/api.js";
 import { clear, h } from "./core/dom.js";
@@ -51,7 +51,7 @@ async function route() {
   }
   document.title = `${module.title} · Finanças`;
   try {
-    const screen = await import(`/modules/${id}/page.js`);
+    const screen = await import(module.page);
     current = await screen.mount(view, { get, post, send, module, path });
   } catch (error) {
     view.append(notice(error.message));

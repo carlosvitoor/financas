@@ -6,4 +6,4 @@ Não declara `flows`: os mesmos Pix já entram em Entradas x Saídas pela conta 
 from financas.analise.negocios.router import router
 from financas.core.modules import ModuleSpec
 
-SPEC = ModuleSpec(id="negocios", title="Negócios", router=router, group="Entradas")
+SPEC = ModuleSpec(id="negocios", title="Negócios", router=router, subject="analise", group="Entradas")

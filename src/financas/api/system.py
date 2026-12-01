@@ -15,6 +15,7 @@ class ModuleOut(BaseModel):
     id: str
     title: str
     group: str
+    page: str  # script da tela: /telas/<assunto>/<id>/page.js
 
 
 class SourceOut(BaseModel):
@@ -27,7 +28,7 @@ class SourceOut(BaseModel):
 @router.get("/modules", response_model=list[ModuleOut])
 def list_modules(request: Request) -> list[ModuleOut]:
     """As telas que este app serve (o sistema todo, ou só um assunto rodando sozinho)."""
-    return [ModuleOut(id=m.id, title=m.title, group=m.group) for m in request.app.state.modules]
+    return [ModuleOut(id=m.id, title=m.title, group=m.group, page=m.page) for m in request.app.state.modules]
 
 
 @router.get("/sources", response_model=list[SourceOut])

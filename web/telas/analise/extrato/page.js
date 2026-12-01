@@ -13,6 +13,7 @@ import {
   disclosure,
   empty,
   fine,
+  groupedSelect,
   page,
   pageHead,
   panel,
@@ -24,7 +25,6 @@ import {
   tile,
   tiles,
 } from "/assets/js/core/ui.js";
-import { groupedSelect } from "/modules/categorias/page.js";
 
 const API = "/api/extrato";
 

@@ -3,4 +3,4 @@
 from financas.core.modules import ModuleSpec
 from financas.mercado_livre.vendas.router import router
 
-SPEC = ModuleSpec(id="mercado-livre", title="Mercado Livre", router=router)
+SPEC = ModuleSpec(id="mercado-livre", title="Mercado Livre", router=router, subject="mercado_livre")

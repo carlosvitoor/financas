@@ -1942,6 +1942,10 @@
             "title": "Id",
             "type": "string"
           },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -1950,7 +1954,8 @@
         "required": [
           "id",
           "title",
-          "group"
+          "group",
+          "page"
         ],
         "title": "ModuleOut",
         "type": "object"

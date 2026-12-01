@@ -53,8 +53,8 @@
     {
       "includes": [
         "web/assets/js/core/charts.js",
-        "web/modules/cartoes/page.js",
-        "web/modules/entradas/page.js"
+        "web/telas/gastos/cartoes/page.js",
+        "web/telas/analise/entradas/page.js"
       ],
       "linter": {
         "rules": {

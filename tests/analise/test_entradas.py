@@ -63,7 +63,7 @@ def test_new_income_source_shows_up_without_code_changes():
 
 def test_menu_groups_are_validated():
     with pytest.raises(ValueError):
-        ModuleSpec(id="x", title="X", router=APIRouter(), group="Qualquer")
+        ModuleSpec(id="x", title="X", router=APIRouter(), subject="analise", group="Qualquer")
 
 
 def test_income_endpoint(tmp_path):
