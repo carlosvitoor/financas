@@ -4,11 +4,11 @@ from decimal import Decimal as D
 import pytest
 
 from financas.core.filecache import FileCache
-from financas.modules.conta import repository
-from financas.modules.conta.analysis import analyze
-from financas.modules.conta.classify import IGNORE, OTHER_CARD, PEOPLE, UNCATEGORIZED, Tag, classify, norm, recurring
-from financas.modules.conta.models import AccountStatement, Entry
-from financas.modules.conta.readers.itau import _clean
+from financas.gastos.conta import repository
+from financas.gastos.conta.analysis import analyze
+from financas.gastos.conta.classify import IGNORE, OTHER_CARD, PEOPLE, UNCATEGORIZED, Tag, classify, norm, recurring
+from financas.gastos.conta.models import AccountStatement, Entry
+from financas.gastos.conta.readers.itau import _clean
 
 HOLDER = "JOAO EXEMPLO DA SILVA"
 
@@ -273,8 +273,8 @@ def test_card_bill_with_its_own_tab_does_not_count():
 
 def issuers(*ids):
     """Os cartões (com aba) como os leitores de fatura os descrevem (o mesmo que a tela usa)."""
-    from financas.modules.cartoes.readers import READERS
-    from financas.modules.conta.classify import CardIssuer
+    from financas.gastos.cartoes.readers import READERS
+    from financas.gastos.conta.classify import CardIssuer
 
     return tuple(
         CardIssuer(r.id, r.meta["bank"], r.meta["payment_in_account"], r.meta["name_in_account"])

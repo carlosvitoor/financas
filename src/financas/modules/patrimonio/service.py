@@ -21,7 +21,7 @@ from datetime import date
 from decimal import Decimal
 
 from financas.core.errors import AppError
-from financas.modules.conta.api import Tag, load_account
+from financas.gastos.api import Tag, load_account
 from financas.modules.patrimonio.cycles import Cycle, Event, Pay, cycles
 from financas.modules.patrimonio.events import OpenBill, add_months, card_events, fixed_bill_events, salary_events
 from financas.modules.patrimonio.store import Saved, Store

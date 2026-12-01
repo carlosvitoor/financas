@@ -31,7 +31,10 @@ financas/
 │   │   │   ├── service.py        # caso de uso: junta dados, perfil e regras
 │   │   │   ├── presenter.py, schemas.py, router.py   # formato e rotas HTTP
 │   │   │   └── api.py            # porta da área, usada pelas outras áreas do assunto
-│   └── modules/                  # demais telas (saem para os próprios assuntos nas próximas etapas)
+│   ├── gastos/                   # ASSUNTO Gastos (isolado; roda sozinho: python -m financas.gastos)
+│   │   ├── api.py                # porta de entrada
+│   │   └── conta/  cartoes/  categorias/  fixas/
+│   └── modules/                  # demais telas: Mercado Livre (sai na próxima etapa) e a camada que junta os assuntos
 ├── web/                          # front-end sem build
 │   ├── index.html                # casca com menu
 │   ├── assets/css, assets/js/core/   # utilitários compartilhados
@@ -41,7 +44,8 @@ financas/
 
 ## Assuntos isolados
 
-O sistema é dividido em **assuntos** (Trabalho; em seguida Gastos, Mercado Livre e a camada de analytics que junta tudo).
+O sistema é dividido em **assuntos** (Trabalho e Gastos; em seguida Mercado Livre e a camada de analytics que junta tudo).
+A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Onde economizar, Patrimônio, Monte sua visão) fica em `modules/` e usa os assuntos só pelas portas deles.
 `tests/test_architecture.py` garante a cada execução:
 
 1. a infraestrutura comum (`core`, `api`, `context`, `settings`) não conhece nenhum assunto;
@@ -50,7 +54,7 @@ O sistema é dividido em **assuntos** (Trabalho; em seguida Gastos, Mercado Livr
 4. dentro do assunto, uma área só usa outra pela porta dela (`<área>/api.py`), sem nomes privados e sem ciclos.
 
 Cada assunto cria os próprios objetos (ex.: `trabalho/holerites/access.py`); o contexto só guarda as instâncias.
-`create_app(modules=...)` monta o sistema com as telas pedidas: o sistema inteiro, ou um assunto sozinho.
+`create_app(modules=...)` monta o sistema com as telas pedidas: o sistema inteiro, ou um assunto sozinho (`python -m financas.trabalho`, porta 8766; `python -m financas.gastos`, porta 8767).
 
 ## Fluxo de ingestão (ponto)
 
@@ -88,13 +92,13 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 |---|---|---|
 | Holerite | `trabalho/holerites/readers/` | `recibo_portal_rh.py` |
 | Espelho de ponto | `modules/banco_horas/infra/readers/` | `planilha_entradas.py` |
-| Extrato da conta | `modules/conta/readers/` | `itau.py` |
-| Fatura de cartão | `modules/cartoes/readers/` | `itau.py`, `nubank.py` |
+| Extrato da conta | `gastos/conta/readers/` | `itau.py` |
+| Fatura de cartão | `gastos/cartoes/readers/` | `itau.py`, `nubank.py` |
 
 - O arquivo declara `READER = Reader(id, name, detects, parse, meta)` e é descoberto sozinho; ninguém importa um leitor específico (o teste de arquitetura barra).
 - Cada PDF é lido pelo leitor que se reconhece nele (`detects`), então arquivos antigos continuam com o leitor antigo.
 - **Mudou de emprego?** Copie `trabalho/holerites/readers/recibo_portal_rh.py`, ajuste os padrões ao novo holerite, devolva o mesmo `Payslip` e adicione um teste com o texto de um holerite (sem dados pessoais). Nada mais muda.
-- **Banco novo?** Um arquivo em `modules/cartoes/readers/` (ou `conta/readers/`). Na fatura, `meta` diz como o pagamento dela aparece no extrato (`payment_in_account`, `name_in_account`); a conta usa isso para não contar a fatura duas vezes.
+- **Banco novo?** Um arquivo em `gastos/cartoes/readers/` (ou `conta/readers/`). Na fatura, `meta` diz como o pagamento dela aparece no extrato (`payment_in_account`, `name_in_account`); a conta usa isso para não contar a fatura duas vezes.
 
 ## O que o lançamento é: marcadores, não texto
 

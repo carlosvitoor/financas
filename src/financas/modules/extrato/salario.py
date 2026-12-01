@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from financas.modules.conta.api import Tag, load_account
+from financas.gastos.api import Tag, load_account
 from financas.trabalho.api import Payslip, payslip_repository
 
 D = Decimal

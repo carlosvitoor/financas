@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from financas.modules.conta.api import (
+from financas.gastos.api import (
     CARDS,
     ENTRADA,
     IGNORE,

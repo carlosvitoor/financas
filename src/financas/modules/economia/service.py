@@ -22,8 +22,18 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from financas.modules.cartoes.api import card_rules, categorize, display_names, load_cards
-from financas.modules.conta.api import OTHER_CARD, PEOPLE, SAIDA, UNCATEGORIZED, Tag, load_account
+from financas.gastos.api import (
+    OTHER_CARD,
+    PEOPLE,
+    SAIDA,
+    UNCATEGORIZED,
+    Tag,
+    card_rules,
+    categorize,
+    display_names,
+    load_account,
+    load_cards,
+)
 from financas.modules.economia.budget import CategoryUse, Cut, budget, kind_of, stopped
 from financas.modules.economia.store import Settings, SettingsStore
 
@@ -197,7 +207,7 @@ def _brl(v: Decimal) -> str:
 
 def _fixed_monthly(ctx, today: date) -> dict[str, Decimal]:
     """Valor por mês das despesas fixas cujo nome é a própria categoria (Aluguel, Condomínio, Luz, Terapia...)."""
-    from financas.modules.fixas.api import fixed_expenses as fixed_build
+    from financas.gastos.api import fixed_expenses as fixed_build
 
     tax = ctx.taxonomy()
     out = {}

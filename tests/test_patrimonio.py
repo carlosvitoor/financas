@@ -15,7 +15,7 @@ def test_savings_is_saved_and_shared_with_the_reserve(tmp_path):
 
 
 def test_future_salary_is_read_from_the_statement():
-    from financas.modules.conta.readers.itau import FUTURE
+    from financas.gastos.conta.readers.itau import FUTURE
 
     m = FUTURE.match("30/11/2026 SALÁRIO REMUNERACAO/SALARIO 2.604,24")
     assert m

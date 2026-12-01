@@ -1,8 +1,8 @@
 from datetime import date
 from decimal import Decimal as D
 
-from financas.modules.cartoes.analysis import categorize
-from financas.modules.cartoes.readers.nubank import parse_text
+from financas.gastos.cartoes.analysis import categorize
+from financas.gastos.cartoes.readers.nubank import parse_text
 
 TEXT = """Olá, João.
 Data de vencimento: 26 JAN 2026

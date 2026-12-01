@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal as D
 
-from financas.modules.cartoes.analysis import (
+from financas.gastos.cartoes.analysis import (
     categorize,
     commitments,
     display_names,
@@ -10,9 +10,9 @@ from financas.modules.cartoes.analysis import (
     invoices,
     subscriptions,
 )
-from financas.modules.cartoes.categories import UNCATEGORIZED, CategoryStore
-from financas.modules.cartoes.models import Statement, Transaction
-from financas.modules.cartoes.readers.itau import merchant_key, parse_columns
+from financas.gastos.cartoes.categories import UNCATEGORIZED, CategoryStore
+from financas.gastos.cartoes.models import Statement, Transaction
+from financas.gastos.cartoes.readers.itau import merchant_key, parse_columns
 
 HEADER = (
     "Postagem: 24/11/2026 Vencimento: 01/12/2026 Emissão: 24/11/2026 Cartão 5555.XXXX.XXXX.9999 "
