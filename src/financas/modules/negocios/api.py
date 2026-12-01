@@ -1,5 +1,5 @@
 """Porta de entrada do módulo Negócios."""
 
-from .service import load_businesses
+from financas.modules.negocios.service import load_businesses
 
 __all__ = ["load_businesses"]

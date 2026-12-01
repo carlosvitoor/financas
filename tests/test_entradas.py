@@ -5,7 +5,7 @@ import pytest
 from fastapi import APIRouter
 
 from financas.core.flows import ENTRADA, FlowItem, FlowResult, FlowSource
-from financas.modules.base import ModuleSpec
+from financas.core.modules import ModuleSpec
 from financas.modules.entradas.presenter import present_income
 from financas.modules.entradas.service import EntradasService
 

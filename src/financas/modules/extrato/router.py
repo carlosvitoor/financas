@@ -6,10 +6,12 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.categorias import ENTRADA, SAIDA
-from .service import CHECKED, LINKS, UNEXPLAINED, Report, build
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.categorias import ENTRADA, SAIDA
+from financas.modules.extrato.salario import KIND_LABEL, annual
+from financas.modules.extrato.salario import build as build_statement
+from financas.modules.extrato.service import CHECKED, LINKS, UNEXPLAINED, Report, build
 
 router = APIRouter(prefix="/api/extrato", tags=["extrato"])
 D = Decimal
@@ -78,7 +80,7 @@ def _brl(v: Decimal) -> str:
 
 def _checks(ctx, year: int) -> dict[str, tuple[str, str]]:
     """Conferências de Entradas x Saídas (extrato x holerites/faturas) no ano, por assunto."""
-    from ..fluxo.api import FluxoService, collect
+    from financas.modules.fluxo.api import FluxoService, collect
 
     today = dt.date.today()
     report = FluxoService(lambda y: collect(ctx, y, today), today).report(year)
@@ -175,3 +177,69 @@ def present(r: Report, checks: dict[str, tuple[str, str]], tax) -> SummaryOut:
 def summary(ano: int | None = None, mes: str | None = None, ctx: AppContext = Depends(get_context)) -> SummaryOut:
     year = ano or dt.date.today().year
     return present(build(ctx, year, mes), _checks(ctx, year), ctx.taxonomy())
+
+
+# ---- salário pelo extrato: cada depósito de salário ligado ao holerite que o explica -------------------------------------------------------------------
+
+
+class PartOut(BaseModel):
+    label: str
+    value: float
+
+
+class DepositOut(BaseModel):
+    day: dt.date
+    amount: float
+    matched: bool
+    kind: str | None
+    competence: str | None
+    gross: float | None
+    earnings: list[PartOut]
+    deductions: list[PartOut]
+
+
+class StatementOut(BaseModel):
+    year: int
+    total: float  # o que caiu na conta como salário
+    matched: int
+    deposits: list[DepositOut]
+    earnings: list[PartOut]  # o ano em partes, sem contar duas vezes
+    deductions: list[PartOut]
+    missing: list[str]  # holerites sem depósito na conta
+    statement_until: dt.date | None
+
+
+def _parts(values: dict) -> list[PartOut]:
+    return [PartOut(label=k, value=float(round(v, 2))) for k, v in sorted(values.items(), key=lambda kv: -kv[1]) if v]
+
+
+@router.get("/salario", response_model=StatementOut)
+def salary_statement(ano: int | None = None, ctx: AppContext = Depends(get_context)) -> StatementOut:
+    year = ano or dt.date.today().year
+    s = build_statement(ctx, year)
+    earnings, deductions = annual(s)
+    return StatementOut(
+        year=year,
+        total=float(round(sum((d.amount for d in s.deposits), Decimal(0)), 2)),
+        matched=sum(1 for d in s.deposits if d.matched),
+        deposits=[
+            DepositOut(
+                day=d.day,
+                amount=float(d.amount),
+                matched=d.matched,
+                kind=KIND_LABEL.get(d.payslip.kind.value) if d.payslip else None,
+                competence=d.payslip.competence if d.payslip else None,
+                gross=float(sum(d.earnings.values(), Decimal(0))) if d.payslip else None,
+                earnings=_parts(d.earnings),
+                deductions=_parts(d.deductions),
+            )
+            for d in reversed(s.deposits)
+        ],
+        earnings=_parts(earnings),
+        deductions=_parts(deductions),
+        missing=[
+            f"{KIND_LABEL.get(p.kind.value, p.kind.value)} {p.competence} (pago em {p.paid_on:%d/%m}, R$ {p.net})"
+            for p in s.missing
+        ],
+        statement_until=s.statement_until,
+    )

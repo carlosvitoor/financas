@@ -5,13 +5,13 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.errors import InvalidFileError
-from .categories import CategoryStore
-from .repository import StatementRepository
-from .schemas import CategoryIn, SavedOut, SummaryOut
-from .service import CartoesService
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.errors import InvalidFileError
+from financas.modules.cartoes.categories import CategoryStore
+from financas.modules.cartoes.repository import StatementRepository
+from financas.modules.cartoes.schemas import CategoryIn, SavedOut, SummaryOut
+from financas.modules.cartoes.service import CartoesService
 
 router = APIRouter(prefix="/api/cartoes", tags=["cartoes"])
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024

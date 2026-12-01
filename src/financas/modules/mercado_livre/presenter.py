@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from .domain import StockItem, Totals, by_month, by_product, in_period, stock, totals
-from .schemas import (
+from financas.modules.mercado_livre.domain import StockItem, Totals, by_month, by_product, in_period, stock, totals
+from financas.modules.mercado_livre.schemas import (
     FileOut,
     MonthOut,
     ProductOut,
@@ -13,7 +13,7 @@ from .schemas import (
     SummaryOut,
     TotalsOut,
 )
-from .service import State
+from financas.modules.mercado_livre.service import State
 
 
 def _f(value: Decimal | None) -> float | None:

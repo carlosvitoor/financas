@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ...core.flows import ENTRADA, SAIDA, FlowItem, FlowResult, FlowSource
+from financas.core.flows import ENTRADA, SAIDA, FlowItem, FlowResult, FlowSource
 
 D = Decimal
 COUNT, REFERENCE, SKIP = "count", "reference", "skip"

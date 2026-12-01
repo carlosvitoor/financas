@@ -24,7 +24,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from ..cartoes.api import (
+from financas.modules.cartoes.api import (
     CategoryStore,
     StatementRepository,
     add_months,
@@ -33,7 +33,7 @@ from ..cartoes.api import (
     installments,
     subscriptions,
 )
-from ..conta.api import SAIDA, Tag, load_account
+from financas.modules.conta.api import SAIDA, Tag, load_account
 
 D = Decimal
 CARD_WINDOW = 7  # faturas olhadas para achar assinaturas

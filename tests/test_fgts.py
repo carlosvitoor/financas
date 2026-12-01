@@ -4,7 +4,7 @@ from decimal import Decimal as D
 import pytest
 
 from financas.core.calendar import BrazilCalendar
-from financas.modules.fgts.domain import (
+from financas.trabalho.fgts.domain import (
     InformedBalance,
     actual_deposits,
     build_report,
@@ -12,11 +12,11 @@ from financas.modules.fgts.domain import (
     effective_rate,
     grow,
 )
-from financas.modules.fgts.service import InvalidInputError, parse_money
-from financas.modules.fgts.store import FgtsStore
-from financas.modules.salario.domain import BankPayment, build_basis
-from financas.payslips import Payslip, PayslipKind, PayslipLine
-from financas.payslips.readers.recibo_portal_rh import parse_payslip_text
+from financas.trabalho.fgts.service import InvalidInputError, parse_money
+from financas.trabalho.fgts.store import FgtsStore
+from financas.trabalho.holerites.api import Payslip, PayslipKind, PayslipLine
+from financas.trabalho.holerites.readers.recibo_portal_rh import parse_payslip_text
+from financas.trabalho.salario.domain import BankPayment, build_basis
 
 CAL = BrazilCalendar()
 

@@ -1,7 +1,7 @@
 from datetime import date
 
 from conftest import write_timesheet
-from financas.modules.banco_horas.infra.readers.planilha_entradas import parse_timesheet
+from financas.trabalho.banco_horas.infra.readers.planilha_entradas import parse_timesheet
 
 
 def test_parser_reads_punches_and_skips_weekday_labels(tmp_path):

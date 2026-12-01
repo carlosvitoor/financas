@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ...core.preferences import DEFAULTS, Preferences
+from financas.core.preferences import DEFAULTS, Preferences
 
 D = Decimal
 

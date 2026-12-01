@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -11,13 +12,14 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__
-from .api import system
-from .context import AppContext
-from .core.errors import AppError
-from .core.snapshot import VersionedCache, data_version, watched_paths
-from .modules import MODULES
-from .settings import PROJECT_ROOT, Settings
+from financas import __version__
+from financas.api import system
+from financas.context import AppContext
+from financas.core.errors import AppError
+from financas.core.modules import ModuleSpec
+from financas.core.snapshot import VersionedCache, data_version, watched_paths
+from financas.modules import MODULES
+from financas.settings import PROJECT_ROOT, Settings
 
 WEB_DIR = PROJECT_ROOT / "web"
 
@@ -53,10 +55,14 @@ def versioned_index(web_dir: Path) -> str:
     return html
 
 
-def create_app(settings: Settings | None = None, web_dir: Path = WEB_DIR) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, web_dir: Path = WEB_DIR, modules: Sequence[ModuleSpec] = MODULES
+) -> FastAPI:
+    """Monta o sistema com as telas pedidas (por padrão, todas; um assunto pode subir só as dele)."""
     settings = settings or Settings.load()
     app = FastAPI(title="Finanças", version=__version__)
     app.state.ctx = AppContext.build(settings)
+    app.state.modules = tuple(modules)
 
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
@@ -90,7 +96,7 @@ def create_app(settings: Settings | None = None, web_dir: Path = WEB_DIR) -> Fas
         return Response(body, status_code=200, headers=headers)
 
     app.include_router(system.router)
-    for module in MODULES:
+    for module in app.state.modules:
         app.include_router(module.router)
 
     if web_dir.is_dir():

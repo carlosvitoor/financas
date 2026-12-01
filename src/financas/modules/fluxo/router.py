@@ -4,12 +4,12 @@ from datetime import date
 
 from fastapi import APIRouter, Depends
 
-from ...api.deps import get_context
-from ...context import AppContext
-from .collect import collect
-from .presenter import present_flow
-from .schemas import FluxoOut
-from .service import FluxoService
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.modules.fluxo.collect import collect
+from financas.modules.fluxo.presenter import present_flow
+from financas.modules.fluxo.schemas import FluxoOut
+from financas.modules.fluxo.service import FluxoService
 
 router = APIRouter(prefix="/api/fluxo", tags=["fluxo"])
 

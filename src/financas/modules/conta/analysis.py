@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from ...core.categorias import Taxonomy
-from .classify import Bill, CardIssuer, Movement, Recurring, classify, recurring
-from .repository import Loaded
+from financas.core.categorias import Taxonomy
+from financas.modules.conta.classify import Bill, CardIssuer, Movement, Recurring, classify, recurring
+from financas.modules.conta.repository import Loaded
 
 PROJECT_IF_WITHIN = 62  # dias: só prevê o resto do ano se o último extrato for recente
 
@@ -50,7 +50,7 @@ def card_folders(cartoes_root) -> tuple[CardIssuer, ...]:
     """Cartões que têm faturas em data/cartoes, descritos pelo leitor de fatura do banco (pasta = leitor)."""
     import re
 
-    from ..cartoes.api import READERS
+    from financas.modules.cartoes.api import READERS
 
     if not cartoes_root.is_dir():
         return ()
@@ -66,15 +66,15 @@ def card_folders(cartoes_root) -> tuple[CardIssuer, ...]:
 
 def card_bills(cartoes_root, cache) -> tuple[Bill, ...]:
     """Faturas lidas na aba Cartões: (cartão, vencimento, total)."""
-    from ..cartoes.api import StatementRepository
+    from financas.modules.cartoes.api import StatementRepository
 
     return tuple((s.card, s.due, s.total) for s in StatementRepository(cartoes_root, cache).load().statements)
 
 
 def load_account(ctx) -> tuple[Loaded, Account | None]:
     """Extratos + suas regras + cartões + categorias: a conta classificada, como todas as telas usam."""
-    from .repository import AccountRepository
-    from .store import RuleStore
+    from financas.modules.conta.repository import AccountRepository
+    from financas.modules.conta.store import RuleStore
 
     root = ctx.settings.sources.conta
     loaded = AccountRepository(root, ctx.file_cache("conta")).load()

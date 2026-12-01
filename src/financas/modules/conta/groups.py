@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import defaultdict
 from decimal import Decimal
 
-from .classify import IGNORE, OTHER_CARD, Movement, Tag
+from financas.modules.conta.classify import IGNORE, OTHER_CARD, Movement, Tag
 
 D = Decimal
 CARDS = "Cartões (faturas pagas)"

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from .schemas import BestMonthOut, IncomeOut, KpisOut, MonthOut, SourceOut
-from .service import IncomeReport
+from financas.modules.entradas.schemas import BestMonthOut, IncomeOut, KpisOut, MonthOut, SourceOut
+from financas.modules.entradas.service import IncomeReport
 
 D = Decimal
 

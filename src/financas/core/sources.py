@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from .errors import SourceUnavailableError
+from financas.core.errors import SourceUnavailableError
 
 
 @dataclass(frozen=True)

@@ -6,9 +6,9 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from ...api.deps import get_context
-from ...context import AppContext
-from .service import BusinessReport, Party, build
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.modules.negocios.service import BusinessReport, Party, build
 
 router = APIRouter(prefix="/api/negocios", tags=["negocios"])
 D = Decimal

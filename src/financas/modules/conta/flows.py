@@ -16,11 +16,11 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
-from ...core.flows import ENTRADA as FLOW_IN
-from ...core.flows import SAIDA as FLOW_OUT
-from ...core.flows import CashBalance, FlowItem, FlowResult, FlowSource, slug
-from .analysis import load_account
-from .classify import ENTRADA, Movement, Tag
+from financas.core.flows import ENTRADA as FLOW_IN
+from financas.core.flows import SAIDA as FLOW_OUT
+from financas.core.flows import CashBalance, FlowItem, FlowResult, FlowSource, slug
+from financas.modules.conta.analysis import load_account
+from financas.modules.conta.classify import ENTRADA, Movement, Tag
 
 OUT_ID, IN_ID = "conta-itau", "conta-itau-entradas"  # ids estáveis (usados nas preferências da tela)
 

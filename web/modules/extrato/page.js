@@ -7,8 +7,10 @@ import { compact, competence, dateBr, money, percent } from "/assets/js/core/for
 import {
   alert,
   alerts,
+  breakdown,
   button,
   dataTable,
+  disclosure,
   empty,
   fine,
   page,
@@ -16,6 +18,7 @@ import {
   panel,
   pill,
   progress,
+  rows,
   screen,
   stamp,
   tile,
@@ -28,11 +31,16 @@ const API = "/api/extrato";
 export async function mount(root, { get, post }) {
   const ui = { year: null, month: null, messages: [] };
   const view = screen(root, {
-    load: () => {
+    load: async () => {
       const q = new URLSearchParams();
       if (ui.year) q.set("ano", ui.year);
       if (ui.month) q.set("mes", ui.month);
-      return get(`${API}/resumo${q.size ? `?${q}` : ""}`);
+      const salaryQuery = ui.year ? `?ano=${ui.year}` : "";
+      const [data, salary] = await Promise.all([
+        get(`${API}/resumo${q.size ? `?${q}` : ""}`),
+        get(`${API}/salario${salaryQuery}`),
+      ]);
+      return { ...data, salary };
     },
     draw: (data) => {
       ui.year = data.year;
@@ -213,6 +221,7 @@ function draw(data, ui, act) {
             [...data.months].reverse(),
           ),
         ),
+    data.salary?.deposits.length ? salaryStatementPanel(data.salary) : null,
     fine(
       'Cada assunto abre a tela que o detalha. "bate" = conferido com a fonte (holerites); "perto" = há diferença de mês (fatura paga antes ou depois). O saldo fecha quando saldo inicial + entrou − saiu = saldo do banco.',
     ),
@@ -261,5 +270,108 @@ function pendingPanel(data, act) {
         )
       : empty("Tudo explicado neste período."),
     data.pending.length > 50 ? fine(`Mostrando 50 de ${data.pending.length}, do maior para o menor.`) : null,
+  );
+}
+
+// ---- salário pelo extrato (conciliação entre a conta e os holerites) ------------------------------------------------------------------------
+
+/** O que caiu na conta como salário, cada depósito com o holerite que o explica. */
+function salaryStatementPanel(st) {
+  const gross = st.earnings.reduce((s, p) => s + p.value, 0);
+  const deducted = st.deductions.reduce((s, p) => s + p.value, 0);
+  const parts = (list, _cls) =>
+    h("div", { class: "fine" }, list.map((p) => `${p.label} ${money(p.value)}`).join(" · "));
+  return panel(
+    {
+      title: "Pelo extrato: o que caiu na conta",
+      aside:
+        st.matched === st.deposits.length
+          ? pill(`${st.matched} depósitos · todos batem com um holerite`, "ok")
+          : pill(`${st.deposits.length - st.matched} sem holerite`, "warn"),
+    },
+    h(
+      "div",
+      { class: "cols" },
+      h(
+        "div",
+        {},
+        h("b", {}, "Ganhou (bruto)"),
+        breakdown(
+          st.earnings.map((p) => ({
+            label: p.label,
+            value: p.value,
+            color: p.label.startsWith("Hora")
+              ? "var(--cat-banco_horas)"
+              : p.label.startsWith("13")
+                ? "var(--cat-13)"
+                : p.label.startsWith("Férias")
+                  ? "var(--cat-ferias)"
+                  : p.label === "PLR"
+                    ? "var(--cat-plr)"
+                    : "var(--cat-salario)",
+          })),
+          money,
+        ),
+      ),
+      h(
+        "div",
+        {},
+        h("b", {}, "Descontado"),
+        breakdown(
+          st.deductions.map((p) => ({
+            label: p.label,
+            value: p.value,
+            color: p.label.startsWith("Empréstimo")
+              ? "var(--danger)"
+              : p.label.startsWith("Impostos")
+                ? "var(--warn)"
+                : "var(--cat-outros)",
+          })),
+          money,
+        ),
+      ),
+    ),
+    rows([
+      ["Bruto (sem contar adiantamento e férias duas vezes)", money(gross)],
+      ["− Descontos", money(deducted)],
+      ["= Caiu na conta", money(st.total)],
+    ]),
+    disclosure(
+      { title: `Cada depósito (${st.deposits.length})`, aside: "data do extrato → holerite" },
+      dataTable(
+        [
+          { title: "Dia", render: (d) => dateBr(d.day) },
+          {
+            title: "Holerite",
+            render: (d) =>
+              d.matched
+                ? [d.kind, " ", h("span", { class: "fine" }, competence(d.competence))]
+                : pill("sem holerite", "warn"),
+          },
+          {
+            title: "Composição",
+            render: (d) =>
+              d.matched
+                ? [
+                    parts(d.earnings),
+                    d.deductions.length
+                      ? h(
+                          "div",
+                          { class: "fine loss" },
+                          `− ${d.deductions.map((p) => `${p.label} ${money(p.value)}`).join(" · ")}`,
+                        )
+                      : null,
+                  ]
+                : "-",
+          },
+          { title: "Na conta", num: true, strong: true, render: (d) => money(d.amount) },
+        ],
+        st.deposits,
+      ),
+    ),
+    st.missing.length ? fine(`Holerites sem depósito na conta: ${st.missing.join("; ")}.`) : null,
+    fine(
+      'Cada "SALÁRIO" do extrato é ligado ao holerite de mesmo líquido. A folha repete o adiantamento e as férias já pagos e os desconta; aqui eles contam uma vez só.',
+    ),
   );
 }

@@ -42,10 +42,10 @@ def test_december_payday_is_capped(calendar):
 
 def test_readers_are_discovered_by_folder():
     """Cada tipo de documento acha seus leitores sozinho; um banco/empresa novo é só um arquivo a mais."""
-    from financas.modules.banco_horas.infra.readers import READERS as PONTO
     from financas.modules.cartoes.readers import READERS as CARTOES
     from financas.modules.conta.readers import READERS as CONTA
-    from financas.payslips.readers import READERS as HOLERITES
+    from financas.trabalho.banco_horas.infra.readers import READERS as PONTO
+    from financas.trabalho.holerites.readers import READERS as HOLERITES
 
     assert [r.id for r in CARTOES.all()] == ["itau", "nubank"]
     assert [r.id for r in CONTA.all()] == ["itau"]

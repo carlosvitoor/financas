@@ -1,85 +1,138 @@
 """Regras de arquitetura, conferidas a cada execução dos testes.
 
-1. Um módulo (pasta em financas/modules) só usa outro pela porta de entrada dele: `<módulo>/api.py`.
-2. Nada privado (nome começando com "_") atravessa de um módulo para outro.
-3. As dependências entre módulos não fazem ciclo (A usa B que usa A).
-4. Leitores de documento ficam em pastas `readers/` e são descobertos sozinhos (nenhum módulo os importa um a um).
+O sistema é dividido em ASSUNTOS (hoje: `financas/trabalho`; os demais ainda moram em `financas/modules`)
+apoiados numa infraestrutura comum (`financas/core`, configuração, contexto e API do sistema).
+
+1. A infraestrutura comum não conhece nenhum assunto (nem telas, nem regras).
+2. Um assunto não usa outro assunto: Trabalho não importa nada de `financas.modules`.
+3. Fora de um assunto, ele só é alcançado pela porta de entrada: `financas.trabalho.api`.
+4. Dentro de um assunto, e entre os módulos de `financas/modules`, uma área só usa outra pela porta dela
+   (`<área>/api.py`), e nada privado (nome começando com "_") atravessa de uma área para outra.
+5. As dependências entre áreas não fazem ciclo (A usa B que usa A).
+6. Leitores de documento ficam em pastas `readers/` e são descobertos sozinhos (ninguém os importa um a um).
 """
 
 from __future__ import annotations
 
 import ast
 from collections import defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 
 import financas
 
 ROOT = Path(financas.__file__).parent
-MODULES = ROOT / "modules"
-NAMES = {p.name for p in MODULES.iterdir() if p.is_dir() and (p / "__init__.py").exists()}
+SUBJECTS = ("trabalho",)  # pacotes de assunto já separados
+SUBJECT_CONTAINERS = ("modules", *SUBJECTS)  # pastas cujas subpastas são áreas (módulos)
+INFRASTRUCTURE = ("core", "api", "context", "settings")  # app.py/__main__ montam o sistema: juntam os assuntos
 
 
-def _imports():
-    """(módulo de origem, arquivo, módulo alvo, submódulo alvo, nomes importados)."""
-    for path in MODULES.rglob("*.py"):
+@dataclass(frozen=True)
+class Import:
+    source: tuple[str, ...]  # ("trabalho", "salario", "router") — caminho do arquivo dentro de financas
+    target: tuple[str, ...]  # ("modules", "conta", "api") — módulo importado dentro de financas
+    names: tuple[str, ...]
+    path: Path
+
+    def __str__(self) -> str:
+        return f"{self.path.relative_to(ROOT)} -> financas.{'.'.join(self.target)}"
+
+
+def _resolve(node: ast.ImportFrom, package: list[str]) -> list[str] | None:
+    if node.level:
+        base = package[: len(package) - (node.level - 1)]
+        return base + (node.module.split(".") if node.module else [])
+    parts = (node.module or "").split(".")
+    return parts[1:] if parts[0] == "financas" else None
+
+
+def _imports() -> list[Import]:
+    found = []
+    for path in ROOT.rglob("*.py"):
         if "__pycache__" in path.parts:
             continue
-        rel = path.relative_to(ROOT).with_suffix("").parts  # ("modules", "conta", "service")
-        if len(rel) < 3:
-            continue  # modules/__init__.py, modules/base.py
-        package = list(rel[:-1]) if path.name != "__init__.py" else list(rel[:-1])
+        rel = path.relative_to(ROOT).with_suffix("").parts
+        package = list(rel[:-1])
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, ast.ImportFrom):
-                continue
-            if node.level:
-                base = package[: len(package) - (node.level - 1)]
-                target = base + (node.module.split(".") if node.module else [])
-            else:
-                target = node.module.split(".")
-                if target[:1] != ["financas"]:
-                    continue
-                target = target[1:]
-            if len(target) >= 2 and target[0] == "modules" and target[1] in NAMES and target[1] != rel[1]:
-                yield rel[1], path, target[1], target[2] if len(target) > 2 else "", [a.name for a in node.names]
+            if isinstance(node, ast.ImportFrom) and (target := _resolve(node, package)):
+                found.append(Import(rel, tuple(target), tuple(a.name for a in node.names), path))
+    return found
 
 
-def test_modules_talk_only_through_their_api():
-    wrong = [f"{p.relative_to(ROOT)} -> {t}.{sub or '__init__'}" for _, p, t, sub, _ in _imports() if sub != "api"]
-    assert not wrong, "Use o api.py do outro módulo:\n" + "\n".join(wrong)
+def _area(parts: tuple[str, ...]) -> tuple[str, str] | None:
+    """("trabalho", "salario", ...) -> ("trabalho", "salario"); fora de assunto -> None."""
+    if len(parts) >= 2 and parts[0] in SUBJECT_CONTAINERS and (ROOT / parts[0] / parts[1]).is_dir():  # noqa: PLR2004
+        return parts[0], parts[1]
+    return None
 
 
-def test_nothing_private_crosses_modules():
-    wrong = [f"{p.relative_to(ROOT)}: {n}" for _, p, _, _, names in _imports() for n in names if n.startswith("_")]
-    assert not wrong, "Nome privado usado por outro módulo:\n" + "\n".join(wrong)
+def test_infrastructure_does_not_know_any_subject():
+    wrong = [str(i) for i in _imports() if i.source[0] in INFRASTRUCTURE and i.target[0] in SUBJECT_CONTAINERS]
+    allowed = {"core/modules.py"}  # o contrato ModuleSpec só referencia tipos em TYPE_CHECKING
+    wrong = [w for w in wrong if not any(w.startswith(a.replace("/", "\\")) or w.startswith(a) for a in allowed)]
+    assert not wrong, "A infraestrutura comum não pode depender de um assunto:\n" + "\n".join(wrong)
 
 
-def test_module_dependencies_have_no_cycles():
+def test_subjects_do_not_use_other_subjects():
+    wrong = [
+        str(i)
+        for i in _imports()
+        if i.source[0] in SUBJECTS and i.target[0] in SUBJECT_CONTAINERS and i.target[0] != i.source[0]
+    ]
+    assert not wrong, "Um assunto não pode usar outro (publique dados ou use a camada que junta):\n" + "\n".join(wrong)
+
+
+def test_subjects_are_reached_only_through_their_api():
+    wrong = [
+        str(i)
+        for i in _imports()
+        if i.target[0] in SUBJECTS and i.source[0] != i.target[0] and i.target[1:] != ("api",)
+    ]
+    assert not wrong, "Fora do assunto, use só financas.<assunto>.api:\n" + "\n".join(wrong)
+
+
+def test_areas_talk_only_through_their_api():
+    wrong = []
+    for i in _imports():
+        source, target = _area(i.source), _area(i.target)
+        same_container = source and target and source[0] == target[0]
+        if same_container and source != target and i.target[2:] != ("api",):
+            wrong.append(str(i))
+    assert not wrong, "Use o api.py da outra área:\n" + "\n".join(wrong)
+
+
+def test_nothing_private_crosses_areas():
+    wrong = [
+        f"{i}: {name}"
+        for i in _imports()
+        if _area(i.source) and _area(i.target) and _area(i.source) != _area(i.target)
+        for name in i.names
+        if name.startswith("_")
+    ]
+    assert not wrong, "Nome privado usado por outra área:\n" + "\n".join(wrong)
+
+
+def test_area_dependencies_have_no_cycles():
     graph = defaultdict(set)
-    for source, _, target, _, _ in _imports():
-        graph[source].add(target)
+    for i in _imports():
+        source, target = _area(i.source), _area(i.target)
+        if source and target and source != target:
+            graph[source].add(target)
 
     def visit(node, trail):
         if node in trail:
-            raise AssertionError("Ciclo entre módulos: " + " -> ".join([*trail[trail.index(node) :], node]))
+            cycle = [*trail[trail.index(node) :], node]
+            raise AssertionError("Ciclo entre áreas: " + " -> ".join("/".join(n) for n in cycle))
         for nxt in graph[node]:
             visit(nxt, [*trail, node])
 
-    for module in list(graph):
-        visit(module, [])
+    for area in list(graph):
+        visit(area, [])
 
 
 def test_readers_are_not_imported_one_by_one():
     """O sistema usa o registro (READERS); importar um leitor específico prenderia o código àquele banco/empresa."""
-    wrong = []
-    for path in ROOT.rglob("*.py"):
-        if "__pycache__" in path.parts or "readers" in path.parts:
-            continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if (
-                isinstance(node, ast.ImportFrom)
-                and node.module
-                and ".readers." in f".{node.module}."
-                and not node.module.endswith("readers")
-            ):
-                wrong.append(f"{path.relative_to(ROOT)}: from {'.' * node.level}{node.module}")
+    wrong = [
+        str(i) for i in _imports() if "readers" not in i.source and "readers" in i.target and i.target[-1] != "readers"
+    ]
     assert not wrong, "Use o registro READERS em vez do leitor específico:\n" + "\n".join(wrong)

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...core.datasets import Dataset, DatasetSpec
-from ...core.errors import AppError
-from ...core.snapshot import VersionedCache, data_version, watched_paths
-from .domain import FieldInfo, Filter, Query, Result, describe_fields, detail_rows, run
+from financas.core.datasets import Dataset, DatasetSpec
+from financas.core.errors import AppError
+from financas.core.snapshot import VersionedCache, data_version, watched_paths
+from financas.modules.explorar.domain import FieldInfo, Filter, Query, Result, describe_fields, detail_rows, run
 
 
 class UnknownDatasetError(AppError):
@@ -24,7 +24,7 @@ class ExplorarService:
 
     def specs(self) -> list[tuple[DatasetSpec, str]]:
         """(fonte, título do módulo) de todos os módulos que declaram `datasets`."""
-        from .. import MODULES  # importado aqui: este módulo também faz parte de MODULES
+        from financas.modules import MODULES  # importado aqui: este módulo também faz parte de MODULES
 
         return [(spec, m.title) for m in MODULES for spec in m.datasets]
 

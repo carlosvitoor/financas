@@ -5,7 +5,7 @@ from fastapi import APIRouter
 
 import financas.modules as registry
 from financas.core.flows import ENTRADA, SAIDA, FlowItem, FlowResult, FlowSource
-from financas.modules.base import ModuleSpec
+from financas.core.modules import ModuleSpec
 from financas.modules.fluxo.presenter import present_flow
 from financas.modules.fluxo.service import FluxoService
 

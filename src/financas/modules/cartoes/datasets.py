@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...core.datasets import BOOL, DATE, MONEY, MONTH, NUMBER, TEXT, Dataset, DatasetSpec, Field
-from .analysis import categorize, display_names
-from .api import card_rules, load_cards
+from financas.core.datasets import BOOL, DATE, MONEY, MONTH, NUMBER, TEXT, Dataset, DatasetSpec, Field
+from financas.modules.cartoes.analysis import categorize, display_names
+from financas.modules.cartoes.api import card_rules, load_cards
 
 
 def _load(ctx, today: date) -> Dataset:

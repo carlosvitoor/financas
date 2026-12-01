@@ -6,11 +6,11 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.categorias import ENTRADA, SAIDA
-from ...core.errors import InvalidFileError
-from .service import Report, build, classify
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.categorias import ENTRADA, SAIDA
+from financas.core.errors import InvalidFileError
+from financas.modules.categorias.service import Report, build, classify
 
 router = APIRouter(prefix="/api/categorias", tags=["categorias"])
 D = Decimal

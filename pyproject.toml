@@ -34,7 +34,7 @@ source = ["financas"]
 
 [tool.coverage.report]
 # catraca: a cobertura nunca pode cair abaixo do que já existe (sobe junto quando melhorar)
-fail_under = 83.5
+fail_under = 83.6
 skip_covered = true
 
 # ---- qualidade (o "Sonar" local: roda igual na sua máquina e na esteira) ---------------
@@ -57,6 +57,7 @@ select = [
   "PERF", "TRY", "ERA", # desempenho, exceções, código comentado
   "PT",                 # boas práticas de pytest
   "I",                  # ordem dos imports
+  "TID",                # imports absolutos (financas.x): mover uma pasta não quebra nada
 ]
 ignore = [
   "E501",    # tamanho de linha fica com o formatador (ruff format)
@@ -64,6 +65,9 @@ ignore = [
   "RUF001", "RUF002", "RUF003",  # texto em português usa "×", "–" e afins de propósito
   "N817",    # `Decimal as D`: convenção do projeto para valores em dinheiro
 ]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
@@ -98,12 +102,6 @@ warn_unused_ignores = true
 "src/financas/core/payroll.py" = ["PLR2004"]
 "src/financas/core/readers.py" = ["PLC0415"]
 "src/financas/core/warmup.py" = ["PERF203", "SIM105"]
-"src/financas/modules/banco_horas/datasets.py" = ["ARG001", "PLC0415"]
-"src/financas/modules/banco_horas/domain/day_credit.py" = ["B905", "PLR2004"]
-"src/financas/modules/banco_horas/infra/readers/__init__.py" = ["PLC0415"]
-"src/financas/modules/banco_horas/infra/readers/planilha_entradas.py" = ["PLC0415"]
-"src/financas/modules/banco_horas/infra/timesheet_ingestor.py" = ["C901"]
-"src/financas/modules/banco_horas/service.py" = ["PLR0913", "PLR2004"]
 "src/financas/modules/cartoes/analysis.py" = ["C901", "PLR0912", "PLR0913", "PLR0915", "PLR2004", "PLW2901"]
 "src/financas/modules/cartoes/categories.py" = ["PLC0415"]
 "src/financas/modules/cartoes/datasets.py" = ["ARG001"]
@@ -128,7 +126,6 @@ warn_unused_ignores = true
 "src/financas/modules/explorar/suggestions.py" = ["PLR0913"]
 "src/financas/modules/extrato/router.py" = ["PLC0415"]
 "src/financas/modules/extrato/service.py" = ["RUF009"]
-"src/financas/modules/fgts/domain.py" = ["PLR0913", "PLR2004"]
 "src/financas/modules/fixas/router.py" = ["PLR2004"]
 "src/financas/modules/fixas/service.py" = ["C901", "PERF401", "PLR0912"]
 "src/financas/modules/fluxo/collect.py" = ["PLC0415"]
@@ -140,14 +137,12 @@ warn_unused_ignores = true
 "src/financas/modules/patrimonio/events.py" = ["C901", "PLC0415"]
 "src/financas/modules/patrimonio/router.py" = ["PLC0415"]
 "src/financas/modules/patrimonio/service.py" = ["PERF401", "PLC0415", "RUF009"]
-"src/financas/modules/salario/datasets.py" = ["ARG001", "PERF401"]
-"src/financas/modules/salario/domain.py" = ["ARG001", "B008", "PLC0415", "PLR0913", "PLR2004", "RUF009"]
-"src/financas/modules/salario/extrato.py" = ["PLR2004"]
-"src/financas/modules/salario/flows.py" = ["ARG001", "PLC0415"]
-"src/financas/payslips/readers/__init__.py" = ["PLC0415"]
-"src/financas/payslips/readers/recibo_portal_rh.py" = ["PLC0415", "PLR2004"]
+"src/financas/trabalho/banco_horas/infra/timesheet_ingestor.py" = ["C901"]
+"src/financas/trabalho/banco_horas/service.py" = ["PLR0913"]
+"src/financas/trabalho/fgts/domain.py" = ["PLR0913"]
+"src/financas/trabalho/salario/domain.py" = ["PLR0913"]
 "tests/test_api.py" = ["PLC0415"]
-"tests/test_architecture.py" = ["PERF401", "RUF034"]
+"tests/test_architecture.py" = ["PERF401", "PIE810", "RUF100"]
 "tests/test_cache.py" = ["PLC0415"]
 "tests/test_cartoes.py" = ["PLC0415", "PLR0913"]
 "tests/test_categorias.py" = ["PLC0415"]

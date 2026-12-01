@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...core.datasets import BOOL, MONEY, MONTH, TEXT, Dataset, DatasetSpec, Field
-from ...core.flows import ENTRADA
-from .collect import collect
-from .service import FluxoService
+from financas.core.datasets import BOOL, MONEY, MONTH, TEXT, Dataset, DatasetSpec, Field
+from financas.core.flows import ENTRADA
+from financas.modules.fluxo.collect import collect
+from financas.modules.fluxo.service import FluxoService
 
 
 def _load(ctx, today: date) -> Dataset:

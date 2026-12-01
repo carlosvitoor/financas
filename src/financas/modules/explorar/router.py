@@ -7,13 +7,13 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from pydantic import Field as PydField
 
-from ...api.deps import get_context
-from ...context import AppContext
-from ...core.errors import AppError
-from .domain import EMPTY, Dimension, Filter, Measure, Query, QueryError
-from .service import ExplorarService
-from .store import ViewStore
-from .suggestions import SUGGESTIONS
+from financas.api.deps import get_context
+from financas.context import AppContext
+from financas.core.errors import AppError
+from financas.modules.explorar.domain import EMPTY, Dimension, Filter, Measure, Query, QueryError
+from financas.modules.explorar.service import ExplorarService
+from financas.modules.explorar.store import ViewStore
+from financas.modules.explorar.suggestions import SUGGESTIONS
 
 router = APIRouter(prefix="/api/explorar", tags=["explorar"])
 

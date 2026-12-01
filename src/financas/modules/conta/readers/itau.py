@@ -16,8 +16,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from ....core.readers import Reader
-from ..models import AccountStatement, Entry
+from financas.core.readers import Reader
+from financas.modules.conta.models import AccountStatement, Entry
 
 DATE = re.compile(r"^\d{2}/\d{2}/\d{4}$")
 MONEY = re.compile(r"^-?\d{1,3}(?:\.\d{3})*,\d{2}$")

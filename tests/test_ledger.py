@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
-from financas.modules.banco_horas.domain.ledger import MergeKind, StoredDay, merge_day
-from financas.modules.banco_horas.domain.models import DayRecord
+from financas.trabalho.banco_horas.domain.ledger import MergeKind, StoredDay, merge_day
+from financas.trabalho.banco_horas.domain.models import DayRecord
 
 DAY = date(2026, 11, 11)
 OLD, NEW = datetime(2026, 11, 18), datetime(2026, 11, 26)

@@ -1,12 +1,12 @@
 from datetime import date
 from decimal import Decimal
 
-from financas.modules.banco_horas.domain.caps import apply_monthly_caps
-from financas.modules.banco_horas.domain.day_credit import daily_credit, punched_minutes, worked_minutes
-from financas.modules.banco_horas.domain.models import DayRecord
-from financas.modules.banco_horas.domain.payout import hour_values, payout_gross
-from financas.modules.banco_horas.domain.periods import cycle_of
-from financas.modules.banco_horas.domain.rules import BankRules
+from financas.trabalho.banco_horas.domain.caps import apply_monthly_caps
+from financas.trabalho.banco_horas.domain.day_credit import daily_credit, punched_minutes, worked_minutes
+from financas.trabalho.banco_horas.domain.models import DayRecord
+from financas.trabalho.banco_horas.domain.payout import hour_values, payout_gross
+from financas.trabalho.banco_horas.domain.periods import cycle_of
+from financas.trabalho.banco_horas.domain.rules import BankRules
 
 RULES = BankRules()
 

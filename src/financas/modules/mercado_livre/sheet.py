@@ -18,7 +18,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from ...core.money import parse_money
+from financas.core.money import parse_money
 
 TEMPLATE_ROWS = 1000
 MONEY = '"R$" #,##0.00'

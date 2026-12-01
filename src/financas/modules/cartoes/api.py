@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
-from .analysis import Spend, add_months, categorize, commitments, display_names, installments, subscriptions
-from .categories import CategoryStore
-from .models import Statement, Transaction
-from .readers import READERS
-from .repository import Loaded, StatementRepository
+from financas.modules.cartoes.analysis import (
+    Spend,
+    add_months,
+    categorize,
+    commitments,
+    display_names,
+    installments,
+    subscriptions,
+)
+from financas.modules.cartoes.categories import CategoryStore
+from financas.modules.cartoes.models import Statement, Transaction
+from financas.modules.cartoes.readers import READERS
+from financas.modules.cartoes.repository import Loaded, StatementRepository
 
 
 def load_cards(ctx) -> Loaded:

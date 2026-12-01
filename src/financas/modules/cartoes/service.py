@@ -6,8 +6,8 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
-from ...core.categorias import SAIDA, Taxonomy
-from .analysis import (
+from financas.core.categorias import SAIDA, Taxonomy
+from financas.modules.cartoes.analysis import (
     Spend,
     add_months,
     categorize,
@@ -18,10 +18,10 @@ from .analysis import (
     invoices,
     subscriptions,
 )
-from .categories import UNCATEGORIZED, CategoryStore
-from .models import Statement
-from .repository import StatementRepository
-from .schemas import (
+from financas.modules.cartoes.categories import UNCATEGORIZED, CategoryStore
+from financas.modules.cartoes.models import Statement
+from financas.modules.cartoes.repository import StatementRepository
+from financas.modules.cartoes.schemas import (
     CardOut,
     CategoryGroupOut,
     CategoryRowOut,

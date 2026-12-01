@@ -6,13 +6,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
-from .core.calendar import BrazilCalendar
-from .core.categorias import Taxonomy
-from .core.filecache import FileCache
-from .core.preferences import Preferences
-from .core.sources import FolderSource
-from .payslips import PayrollProfileProvider, PayslipRepository
-from .settings import Settings
+from financas.core.calendar import BrazilCalendar
+from financas.core.categorias import Taxonomy
+from financas.core.filecache import FileCache
+from financas.core.preferences import Preferences
+from financas.core.sources import FolderSource
+from financas.settings import Settings
 
 T = TypeVar("T")
 
@@ -22,8 +21,6 @@ class AppContext:
     settings: Settings
     calendar: BrazilCalendar
     sources: dict[str, FolderSource]
-    payslips: PayslipRepository
-    profiles: PayrollProfileProvider
     _singletons: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -33,9 +30,7 @@ class AppContext:
             "timesheets": FolderSource(settings.sources.timesheets, [".xlsx"]),
             "payslips": FolderSource(settings.sources.payslips, [".pdf"]),
         }
-        payslips = PayslipRepository(sources["payslips"], FileCache(settings.sources.processed / "cache" / "holerites"))
-        profiles = PayrollProfileProvider(settings.payroll, payslips)
-        return cls(settings, calendar, sources, payslips, profiles)
+        return cls(settings, calendar, sources)
 
     def taxonomy(self) -> Taxonomy:
         """Categorias (grupo -> categoria) padrão + as suas, de data/categorias.json. Lido a cada uso: muda pela tela."""
