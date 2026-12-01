@@ -5,9 +5,9 @@ from decimal import Decimal as D
 import pytest
 from openpyxl import Workbook, load_workbook
 
-from financas.modules.mercado_livre.domain import StockError, check_sale, stock
-from financas.modules.mercado_livre.service import MercadoLivreService
-from financas.modules.mercado_livre.sheet import (
+from financas.mercado_livre.vendas.domain import StockError, check_sale, stock
+from financas.mercado_livre.vendas.service import MercadoLivreService
+from financas.mercado_livre.vendas.sheet import (
     SALES,
     STOCK,
     Purchase,

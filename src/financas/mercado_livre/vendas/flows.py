@@ -6,7 +6,7 @@ from datetime import date
 
 from financas.core.errors import AppError
 from financas.core.flows import ENTRADA, FlowItem, FlowResult, FlowSource
-from financas.modules.mercado_livre.service import MercadoLivreService
+from financas.mercado_livre.vendas.service import MercadoLivreService
 
 
 def sales_flows(ctx, year: int, today: date) -> FlowResult:

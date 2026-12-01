@@ -6044,171 +6044,6 @@
         "title": "SourceOut",
         "type": "object"
       },
-      "mercado_livre__schemas__MonthOut": {
-        "properties": {
-          "cost": {
-            "title": "Cost",
-            "type": "number"
-          },
-          "month": {
-            "title": "Month",
-            "type": "string"
-          },
-          "profit": {
-            "title": "Profit",
-            "type": "number"
-          },
-          "received": {
-            "title": "Received",
-            "type": "number"
-          },
-          "sales": {
-            "title": "Sales",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "month",
-          "sales",
-          "cost",
-          "received",
-          "profit"
-        ],
-        "title": "MonthOut",
-        "type": "object"
-      },
-      "mercado_livre__schemas__SummaryOut": {
-        "properties": {
-          "best_month": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/mercado_livre__schemas__MonthOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "files": {
-            "items": {
-              "$ref": "#/components/schemas/FileOut"
-            },
-            "title": "Files",
-            "type": "array"
-          },
-          "losses": {
-            "title": "Losses",
-            "type": "integer"
-          },
-          "months": {
-            "items": {
-              "$ref": "#/components/schemas/mercado_livre__schemas__MonthOut"
-            },
-            "title": "Months",
-            "type": "array"
-          },
-          "problems": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Problems",
-            "type": "array"
-          },
-          "products": {
-            "items": {
-              "$ref": "#/components/schemas/ProductOut"
-            },
-            "title": "Products",
-            "type": "array"
-          },
-          "recent": {
-            "items": {
-              "$ref": "#/components/schemas/SaleOut"
-            },
-            "title": "Recent",
-            "type": "array"
-          },
-          "stock": {
-            "items": {
-              "$ref": "#/components/schemas/StockItemOut"
-            },
-            "title": "Stock",
-            "type": "array"
-          },
-          "stock_totals": {
-            "$ref": "#/components/schemas/StockTotalsOut"
-          },
-          "today": {
-            "format": "date",
-            "title": "Today",
-            "type": "string"
-          },
-          "totals": {
-            "$ref": "#/components/schemas/TotalsOut"
-          },
-          "year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Year"
-          },
-          "years": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Years",
-            "type": "array"
-          }
-        },
-        "required": [
-          "today",
-          "year",
-          "years",
-          "files",
-          "problems",
-          "totals",
-          "months",
-          "products",
-          "recent",
-          "losses",
-          "best_month",
-          "stock",
-          "stock_totals"
-        ],
-        "title": "SummaryOut",
-        "type": "object"
-      },
-      "mercado_livre__schemas__UploadOut": {
-        "properties": {
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "problems": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Problems",
-            "type": "array"
-          },
-          "records": {
-            "title": "Records",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "kind",
-          "records",
-          "problems"
-        ],
-        "title": "UploadOut",
-        "type": "object"
-      },
       "negocios__router__MonthOut": {
         "properties": {
           "cost": {
@@ -6678,6 +6513,171 @@
           "projected_by_category"
         ],
         "title": "MonthOut",
+        "type": "object"
+      },
+      "vendas__schemas__MonthOut": {
+        "properties": {
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "profit": {
+            "title": "Profit",
+            "type": "number"
+          },
+          "received": {
+            "title": "Received",
+            "type": "number"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "sales",
+          "cost",
+          "received",
+          "profit"
+        ],
+        "title": "MonthOut",
+        "type": "object"
+      },
+      "vendas__schemas__SummaryOut": {
+        "properties": {
+          "best_month": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/vendas__schemas__MonthOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/vendas__schemas__MonthOut"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductOut"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/SaleOut"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "stock": {
+            "items": {
+              "$ref": "#/components/schemas/StockItemOut"
+            },
+            "title": "Stock",
+            "type": "array"
+          },
+          "stock_totals": {
+            "$ref": "#/components/schemas/StockTotalsOut"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "today",
+          "year",
+          "years",
+          "files",
+          "problems",
+          "totals",
+          "months",
+          "products",
+          "recent",
+          "losses",
+          "best_month",
+          "stock",
+          "stock_totals"
+        ],
+        "title": "SummaryOut",
+        "type": "object"
+      },
+      "vendas__schemas__UploadOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "records",
+          "problems"
+        ],
+        "title": "UploadOut",
         "type": "object"
       }
     }
@@ -8078,7 +8078,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/mercado_livre__schemas__UploadOut"
+                  "$ref": "#/components/schemas/vendas__schemas__UploadOut"
                 }
               }
             },
@@ -8127,7 +8127,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/mercado_livre__schemas__SummaryOut"
+                  "$ref": "#/components/schemas/vendas__schemas__SummaryOut"
                 }
               }
             },

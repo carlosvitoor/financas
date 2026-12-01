@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from financas.modules.mercado_livre.sheet import Purchase, Sale
+from financas.mercado_livre.vendas.sheet import Purchase, Sale
 
 D = Decimal
 

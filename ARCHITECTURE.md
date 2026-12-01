@@ -34,7 +34,10 @@ financas/
 │   ├── gastos/                   # ASSUNTO Gastos (isolado; roda sozinho: python -m financas.gastos)
 │   │   ├── api.py                # porta de entrada
 │   │   └── conta/  cartoes/  categorias/  fixas/
-│   └── modules/                  # demais telas: Mercado Livre (sai na próxima etapa) e a camada que junta os assuntos
+│   ├── mercado_livre/            # ASSUNTO Mercado Livre (isolado; roda sozinho: python -m financas.mercado_livre)
+│   │   ├── api.py                # porta de entrada
+│   │   └── vendas/               # planilha de vendas e estoque
+│   └── modules/                  # camada que junta os assuntos (analytics)
 ├── web/                          # front-end sem build
 │   ├── index.html                # casca com menu
 │   ├── assets/css, assets/js/core/   # utilitários compartilhados
@@ -44,8 +47,9 @@ financas/
 
 ## Assuntos isolados
 
-O sistema é dividido em **assuntos** (Trabalho e Gastos; em seguida Mercado Livre e a camada de analytics que junta tudo).
-A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Onde economizar, Patrimônio, Monte sua visão) fica em `modules/` e usa os assuntos só pelas portas deles.
+O sistema é dividido em **assuntos**: Trabalho, Gastos e Mercado Livre. Cada um guarda só os próprios dados.
+A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Negócios, Onde economizar, Patrimônio, Monte sua visão) fica em `modules/` e usa os assuntos só pelas portas deles.
+Conferências entre assuntos moram nela: salário do holerite x depósito na conta (Extrato explicado); Pix de compradores e fornecedores da atividade de vendas (Negócios, que lê só a conta).
 `tests/test_architecture.py` garante a cada execução:
 
 1. a infraestrutura comum (`core`, `api`, `context`, `settings`) não conhece nenhum assunto;
@@ -54,7 +58,7 @@ A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Onde e
 4. dentro do assunto, uma área só usa outra pela porta dela (`<área>/api.py`), sem nomes privados e sem ciclos.
 
 Cada assunto cria os próprios objetos (ex.: `trabalho/holerites/access.py`); o contexto só guarda as instâncias.
-`create_app(modules=...)` monta o sistema com as telas pedidas: o sistema inteiro, ou um assunto sozinho (`python -m financas.trabalho`, porta 8766; `python -m financas.gastos`, porta 8767).
+`create_app(modules=...)` monta o sistema com as telas pedidas: o sistema inteiro, ou um assunto sozinho (`python -m financas.trabalho`, porta 8766; `python -m financas.gastos`, porta 8767; `python -m financas.mercado_livre`, porta 8768).
 
 ## Fluxo de ingestão (ponto)
 
@@ -73,7 +77,7 @@ data/ponto/*.xlsx ──parser──> dias ──merge_day (domain/ledger.py)─
 ```
 router -> service -> domain
               ↓
-            infra -> core, payslips
+            infra -> core
 ```
 
 - `domain` não importa nada de fora do próprio módulo (nem FastAPI, nem openpyxl, nem arquivos). É onde ficam as regras e é o que mais se testa.
@@ -91,7 +95,7 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 | Documento | Pasta | Leitores hoje |
 |---|---|---|
 | Holerite | `trabalho/holerites/readers/` | `recibo_portal_rh.py` |
-| Espelho de ponto | `modules/banco_horas/infra/readers/` | `planilha_entradas.py` |
+| Espelho de ponto | `trabalho/banco_horas/infra/readers/` | `planilha_entradas.py` |
 | Extrato da conta | `gastos/conta/readers/` | `itau.py` |
 | Fatura de cartão | `gastos/cartoes/readers/` | `itau.py`, `nubank.py` |
 
@@ -149,8 +153,8 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 ## Como adicionar uma tela
 
-1. Backend: copie a forma de `modules/banco_horas/` para `modules/<novo>/` (`domain/`, `infra/`, `service.py`, `report.py`, `presenter.py`, `schemas.py`, `router.py` e um `api.py` com o que outros módulos podem usar) e declare `SPEC = ModuleSpec(id="...", title="...", router=router)` no `__init__.py`.
-2. Registre o `SPEC` em `modules/__init__.py` (lista `MODULES`). O menu aparece sozinho.
+1. Backend: copie a forma de `trabalho/banco_horas/` para `<assunto>/<novo>/` (ou `modules/<novo>/`, se a tela junta assuntos) (`domain/`, `infra/`, `service.py`, `report.py`, `presenter.py`, `schemas.py`, `router.py` e um `api.py` com o que outros módulos podem usar) e declare `SPEC = ModuleSpec(id="...", title="...", router=router)` no `__init__.py`.
+2. Publique o `SPEC` na porta do assunto (`<assunto>/api.py`, em `SPECS`) e registre-o em `modules/__init__.py` (lista `MODULES`). O menu aparece sozinho.
 3. Fontes novas: adicione a pasta em `settings.py` e crie o `FolderSource` em `context.py`.
 4. Front-end: crie `web/modules/<id>/page.js` exportando `mount(root, { get })`, usando `core/ui.js`, `core/format.js` e `core/charts.js`.
 5. Testes em `tests/`: domínio (puro), parser (planilha sintética) e API (`TestClient`).
@@ -161,7 +165,7 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 - **Pastas como fonte de dados**: hoje tudo vem de arquivos que você já tem, então não há banco de dados. Quando uma tela precisar guardar dados digitados (por exemplo, gastos lançados à mão), entra um SQLite em `core/` com um repositório por módulo; o `domain` não muda.
 - **Cálculo no backend**: um único lugar testado, reaproveitável por outras telas (o módulo de salário usa o mesmo perfil de folha).
 - **Front-end sem framework e sem build**: módulos ES nativos, componentes pequenos em `assets/js/core`. Se uma tela ficar complexa demais, dá para adotar um framework sem mexer na API.
-- **`payslips/` compartilhado**: o holerite alimenta banco de horas e será a base do módulo de salário.
+- **Holerites dentro de Trabalho** (`trabalho/holerites/`): alimentam banco de horas, salário e FGTS; o resto do sistema os vê só por `financas.trabalho.api`.
 
 - **Visual sem camadas extras da placa de vídeo**: sem `box-shadow`, gradientes e menu `position: sticky` com rolagem própria. Depois da atualização do Windows de 30/11/2026 (KB5137003), com placa AMD, o cursor congelava e sumia em cima dessas camadas, em qualquer navegador Chromium. Evite reintroduzir esses efeitos sem testar o movimento do mouse.
 
