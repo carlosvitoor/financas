@@ -1,6 +1,6 @@
 """Regrava contratos/api.json a partir da API atual (rode quando mudar a API de propósito).
 
-O arquivo é o contrato entre o back e as telas: o teste tests/test_contrato_api.py compara a API
+O arquivo é o contrato entre o back e as telas: o teste tests/sistema/test_contrato_api.py compara a API
 com ele, então toda mudança de formato aparece no PR, explícita, para revisão.
 """
 

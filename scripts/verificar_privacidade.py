@@ -26,7 +26,7 @@ DATA_EXTENSIONS = {".pdf", ".xlsx", ".xls", ".csv", ".ofx", ".pkl", ".db", ".sql
 PRIVATE_PATHS = ("data/", "config/settings.json")
 ALLOWED_EMAIL_DOMAINS = ("anthropic.com", "users.noreply.github.com", "example.com")
 # a própria checagem e o teste dela têm exemplos com formato de documento: são os padrões, não dados
-CHECKER_FILES = {"scripts/verificar_privacidade.py", "tests/test_privacidade.py"}
+CHECKER_FILES = {"scripts/verificar_privacidade.py", "tests/sistema/test_privacidade.py"}
 
 PERSONAL_PATTERNS = {
     "CPF": re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b"),
