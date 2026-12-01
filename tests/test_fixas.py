@@ -1,8 +1,8 @@
 from datetime import date
 from decimal import Decimal as D
 
-from financas.modules.fixas.router import present
-from financas.modules.fixas.service import Fixed, FixedReport, FixedStore, Parcel, catalog
+from financas.gastos.fixas.router import present
+from financas.gastos.fixas.service import Fixed, FixedReport, FixedStore, Parcel, catalog
 
 
 def test_catalog_knows_common_fixed_expenses():

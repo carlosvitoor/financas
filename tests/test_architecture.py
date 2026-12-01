@@ -1,11 +1,11 @@
 """Regras de arquitetura, conferidas a cada execução dos testes.
 
-O sistema é dividido em ASSUNTOS (hoje: `financas/trabalho`; os demais ainda moram em `financas/modules`)
-apoiados numa infraestrutura comum (`financas/core`, configuração, contexto e API do sistema).
+O sistema é dividido em ASSUNTOS (hoje: `financas/trabalho` e `financas/gastos`; os demais ainda moram em
+`financas/modules`) apoiados numa infraestrutura comum (`financas/core`, configuração, contexto e API do sistema).
 
 1. A infraestrutura comum não conhece nenhum assunto (nem telas, nem regras).
-2. Um assunto não usa outro assunto: Trabalho não importa nada de `financas.modules`.
-3. Fora de um assunto, ele só é alcançado pela porta de entrada: `financas.trabalho.api`.
+2. Um assunto não usa outro assunto (nem `financas.modules`): o que cruza assuntos mora na camada que junta.
+3. Fora de um assunto, ele só é alcançado pela porta de entrada: `financas.<assunto>.api`.
 4. Dentro de um assunto, e entre os módulos de `financas/modules`, uma área só usa outra pela porta dela
    (`<área>/api.py`), e nada privado (nome começando com "_") atravessa de uma área para outra.
 5. As dependências entre áreas não fazem ciclo (A usa B que usa A).
@@ -22,7 +22,7 @@ from pathlib import Path
 import financas
 
 ROOT = Path(financas.__file__).parent
-SUBJECTS = ("trabalho",)  # pacotes de assunto já separados
+SUBJECTS = ("trabalho", "gastos")  # pacotes de assunto já separados
 SUBJECT_CONTAINERS = ("modules", *SUBJECTS)  # pastas cujas subpastas são áreas (módulos)
 INFRASTRUCTURE = ("core", "api", "context", "settings")  # app.py/__main__ montam o sistema: juntam os assuntos
 

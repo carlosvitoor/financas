@@ -42,8 +42,8 @@ def test_december_payday_is_capped(calendar):
 
 def test_readers_are_discovered_by_folder():
     """Cada tipo de documento acha seus leitores sozinho; um banco/empresa novo é só um arquivo a mais."""
-    from financas.modules.cartoes.readers import READERS as CARTOES
-    from financas.modules.conta.readers import READERS as CONTA
+    from financas.gastos.cartoes.readers import READERS as CARTOES
+    from financas.gastos.conta.readers import READERS as CONTA
     from financas.trabalho.banco_horas.infra.readers import READERS as PONTO
     from financas.trabalho.holerites.readers import READERS as HOLERITES
 
@@ -61,7 +61,7 @@ def test_unknown_document_explains_what_is_supported(tmp_path):
     from financas.core.errors import InvalidFileError
     from financas.core.readers import Reader, Readers
 
-    readers = Readers("fatura de cartão", "financas.modules.cartoes.readers", sample=lambda p: "qualquer coisa")
+    readers = Readers("fatura de cartão", "financas.gastos.cartoes.readers", sample=lambda p: "qualquer coisa")
     assert readers.read_if_known(tmp_path / "x.pdf") is None
     with pytest.raises(InvalidFileError, match="Itaú, Nubank"):
         readers.read(tmp_path / "x.pdf")

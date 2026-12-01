@@ -1,8 +1,8 @@
 from datetime import date
 from decimal import Decimal as D
 
-from financas.modules.conta.classify import classify
-from financas.modules.conta.models import Entry
+from financas.gastos.conta.classify import classify
+from financas.gastos.conta.models import Entry
 from financas.modules.extrato.service import UNEXPLAINED, subject
 
 HOLDER = "JOAO EXEMPLO DA SILVA"

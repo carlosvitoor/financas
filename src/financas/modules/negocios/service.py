@@ -15,7 +15,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from financas.modules.conta.api import ENTRADA, PEOPLE, SAIDA, Movement, load_account
+from financas.gastos.api import ENTRADA, PEOPLE, SAIDA, Movement, load_account
 
 D = Decimal
 DEFAULT: list[dict] = []  # nenhum negócio vem pronto: os seus ficam em data/conta/negocios.json

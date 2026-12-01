@@ -101,7 +101,7 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
 
 
 def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tuple[list[Event], list[OpenBill]]:
-    from financas.modules.cartoes.api import (
+    from financas.gastos.api import (
         card_rules,
         categorize,
         commitments,
@@ -116,7 +116,7 @@ def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tu
     for s in cards.statements:
         by_card[s.card].append(s)
     # cobranças fixas no cartão (Despesas fixas, respeitando o "não é fixa"), no cartão do último pagamento
-    from financas.modules.fixas.api import fixed_expenses as fixed_build
+    from financas.gastos.api import fixed_expenses as fixed_build
 
     fixed_by_card: dict[str, Decimal] = defaultdict(Decimal)
     fixed_names: dict[str, list[str]] = defaultdict(list)
@@ -179,7 +179,7 @@ def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tu
 
 def fixed_bill_events(ctx, account, after: date, until: date, today: date) -> list[Event]:
     """Contas fixas pagas pela conta, no dia em que você costuma pagar (mediana dos últimos pagamentos)."""
-    from financas.modules.fixas.api import fixed_expenses as fixed_build
+    from financas.gastos.api import fixed_expenses as fixed_build
 
     days_by_key: dict[str, list[date]] = defaultdict(list)
     for m in account.moves:
