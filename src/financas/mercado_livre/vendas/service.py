@@ -11,8 +11,8 @@ from pathlib import Path
 
 from financas.core.errors import InvalidFileError
 from financas.core.money import parse_money
-from financas.modules.mercado_livre.domain import StockError, check_sale, product_key, stock
-from financas.modules.mercado_livre.sheet import (
+from financas.mercado_livre.vendas.domain import StockError, check_sale, product_key, stock
+from financas.mercado_livre.vendas.sheet import (
     SALES,
     SPECS,
     STOCK,

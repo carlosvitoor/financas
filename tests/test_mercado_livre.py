@@ -5,8 +5,8 @@ from decimal import Decimal as D
 import pytest
 from openpyxl import Workbook, load_workbook
 
-from financas.modules.mercado_livre.domain import by_month, by_product, totals
-from financas.modules.mercado_livre.sheet import SheetError, build_template, read_sheet
+from financas.mercado_livre.vendas.domain import by_month, by_product, totals
+from financas.mercado_livre.vendas.sheet import SheetError, build_template, read_sheet
 
 
 def filled(rows, headers=("Data", "Produto", "Quantidade", "Custo (R$)", "Recebido (R$)", "Lucro (R$)", "Observação")):

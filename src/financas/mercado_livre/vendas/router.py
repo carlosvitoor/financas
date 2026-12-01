@@ -10,10 +10,10 @@ from starlette.concurrency import run_in_threadpool
 from financas.api.deps import get_context
 from financas.context import AppContext
 from financas.core.errors import InvalidFileError
-from financas.modules.mercado_livre.presenter import present_summary
-from financas.modules.mercado_livre.schemas import PurchaseIn, SaleIn, SavedOut, SummaryOut, UploadOut
-from financas.modules.mercado_livre.service import MercadoLivreService, spec_for
-from financas.modules.mercado_livre.sheet import build_template
+from financas.mercado_livre.vendas.presenter import present_summary
+from financas.mercado_livre.vendas.schemas import PurchaseIn, SaleIn, SavedOut, SummaryOut, UploadOut
+from financas.mercado_livre.vendas.service import MercadoLivreService, spec_for
+from financas.mercado_livre.vendas.sheet import build_template
 
 router = APIRouter(prefix="/api/mercado-livre", tags=["mercado-livre"])
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
