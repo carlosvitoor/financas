@@ -14,9 +14,9 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 
-from financas.core.irrf import irrf
 from financas.core.payroll import BusinessCalendar, payday
 from financas.trabalho.holerites.api import Payslip, PayslipKind
+from financas.trabalho.salario.irrf import irrf
 
 D = Decimal
 ZERO = Decimal(0)

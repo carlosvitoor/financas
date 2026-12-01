@@ -12,6 +12,7 @@ financas/
 │   └── processado/               # saída: dados já consolidados, empilhados por ciclo
 ├── src/financas/
 │   ├── app.py                    # fábrica da aplicação (FastAPI)
+│   ├── telas.py                  # registro das telas do sistema completo: junta as portas e define o menu
 │   ├── context.py                # composition root: cria e guarda os objetos compartilhados
 │   ├── settings.py               # modelo da configuração
 │   ├── core/                     # infraestrutura sem regra de negócio (inclui modules.py: o contrato ModuleSpec)
@@ -37,25 +38,28 @@ financas/
 │   ├── mercado_livre/            # ASSUNTO Mercado Livre (isolado; roda sozinho: python -m financas.mercado_livre)
 │   │   ├── api.py                # porta de entrada
 │   │   └── vendas/               # planilha de vendas e estoque
-│   └── modules/                  # camada que junta os assuntos (analytics)
+│   └── analise/                  # ANÁLISE: telas que juntam os assuntos (porta: analise/api.py)
+│       └── fluxo/ entradas/ extrato/ negocios/ economia/ patrimonio/ explorar/
 ├── web/                          # front-end sem build
 │   ├── index.html                # casca com menu
 │   ├── assets/css, assets/js/core/   # utilitários compartilhados
 │   └── modules/<id>/page.js      # uma tela por módulo
-└── tests/
+└── tests/                        # um pacote por assunto: trabalho/ gastos/ mercado_livre/ analise/ sistema/
+    └── conftest.py               # ajudantes comuns (planilha de ponto sintética, make_client)
 ```
 
 ## Assuntos isolados
 
 O sistema é dividido em **assuntos**: Trabalho, Gastos e Mercado Livre. Cada um guarda só os próprios dados.
-A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Negócios, Onde economizar, Patrimônio, Monte sua visão) fica em `modules/` e usa os assuntos só pelas portas deles.
+A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Negócios, Onde economizar, Patrimônio, Monte sua visão) fica em `analise/` e usa os assuntos só pelas portas deles. `telas.py` junta as portas de todos e monta o menu.
 Conferências entre assuntos moram nela: salário do holerite x depósito na conta (Extrato explicado); Pix de compradores e fornecedores da atividade de vendas (Negócios, que lê só a conta).
-`tests/test_architecture.py` garante a cada execução:
+`tests/sistema/test_architecture.py` garante a cada execução:
 
-1. a infraestrutura comum (`core`, `api`, `context`, `settings`) não conhece nenhum assunto;
-2. um assunto não usa outro: o que cruza assuntos (ex.: salário do holerite x depósito na conta) mora na camada que junta (hoje, Extrato explicado);
-3. de fora, um assunto só é alcançado pela porta `financas.<assunto>.api`;
-4. dentro do assunto, uma área só usa outra pela porta dela (`<área>/api.py`), sem nomes privados e sem ciclos.
+1. a infraestrutura comum (`core`, `api`, `context`, `settings`) não conhece nenhum assunto nem a análise;
+2. um assunto não usa outro nem a análise: o que cruza assuntos mora na análise;
+3. de fora, um assunto (ou a análise) só é alcançado pela porta `financas.<pacote>.api`;
+4. dentro do assunto (e da análise), uma área só usa outra pela porta dela (`<área>/api.py`), sem nomes privados e sem ciclos;
+5. só a montagem (`app`, `telas`, `__main__`) e a análise usam `financas.telas`.
 
 Cada assunto cria os próprios objetos (ex.: `trabalho/holerites/access.py`); o contexto só guarda as instâncias.
 `create_app(modules=...)` monta o sistema com as telas pedidas: o sistema inteiro, ou um assunto sozinho (`python -m financas.trabalho`, porta 8766; `python -m financas.gastos`, porta 8767; `python -m financas.mercado_livre`, porta 8768).
@@ -84,7 +88,7 @@ router -> service -> domain
 - `infra` transforma arquivos em modelos do domínio. Trocar o formato de uma fonte (ou passar para um banco de dados) mexe só aqui.
 - `service` orquestra e não conhece HTTP.
 - `router` só traduz HTTP; `presenter` e `schemas` definem o contrato com a tela.
-- Um módulo só usa outro pela **porta de entrada dele, `<módulo>/api.py`**. Nada privado (`_nome`) atravessa módulos e as dependências não fazem ciclo. `tests/test_architecture.py` confere as três regras a cada execução dos testes.
+- Um módulo só usa outro pela **porta de entrada dele, `<módulo>/api.py`**. Nada privado (`_nome`) atravessa módulos e as dependências não fazem ciclo. `tests/sistema/test_architecture.py` confere as três regras a cada execução dos testes.
 - O que for comum a vários assuntos sobe para `core/`. O que é de um assunto só fica dentro dele.
 - Todo cálculo fica no backend. O front-end só formata e desenha o que a API entrega.
 
@@ -112,7 +116,7 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 - `core/datasets.py` define o contrato: um módulo declara `datasets` no `ModuleSpec` (tupla de `DatasetSpec`), cada um devolvendo uma tabela plana com campos tipados (data, mês, texto, sim/não, dinheiro, horas, número).
 - O módulo `explorar` não conhece nenhum módulo: o motor (`explorar/domain.py`, puro) filtra, agrupa (com faixas de data) e mede qualquer fonte. As visões salvas ficam em `data/processado/visoes.json`.
-- Fonte nova: crie `<módulo>/datasets.py` com `DATASETS = (DatasetSpec(...),)` e registre em `modules/__init__.py`, como em `flows`. A tela passa a oferecer a fonte sozinha.
+- Fonte nova: crie `<módulo>/datasets.py` com `DATASETS = (DatasetSpec(...),)` e ligue-a ao `SPEC` na porta do assunto (`<assunto>/api.py`), como em `flows`. A tela passa a oferecer a fonte sozinha.
 - A fonte "Entradas e saídas" usa `FluxoService.counted`, a mesma regra (`_role`) dos totais da tela Entradas x Saídas, e um teste confere que os números batem.
 
 ## Desempenho: cache por versão dos dados
@@ -153,8 +157,8 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 ## Como adicionar uma tela
 
-1. Backend: copie a forma de `trabalho/banco_horas/` para `<assunto>/<novo>/` (ou `modules/<novo>/`, se a tela junta assuntos) (`domain/`, `infra/`, `service.py`, `report.py`, `presenter.py`, `schemas.py`, `router.py` e um `api.py` com o que outros módulos podem usar) e declare `SPEC = ModuleSpec(id="...", title="...", router=router)` no `__init__.py`.
-2. Publique o `SPEC` na porta do assunto (`<assunto>/api.py`, em `SPECS`) e registre-o em `modules/__init__.py` (lista `MODULES`). O menu aparece sozinho.
+1. Backend: copie a forma de `trabalho/banco_horas/` para `<assunto>/<novo>/` (ou `analise/<novo>/`, se a tela junta assuntos) (`domain/`, `infra/`, `service.py`, `report.py`, `presenter.py`, `schemas.py`, `router.py` e um `api.py` com o que outros módulos podem usar) e declare `SPEC = ModuleSpec(id="...", title="...", router=router)` no `__init__.py`.
+2. Publique o `SPEC` na porta do assunto (`<assunto>/api.py`, em `SPECS`) e inclua-o em `telas.py` (lista `_ORDER`). O menu aparece sozinho.
 3. Fontes novas: adicione a pasta em `settings.py` e crie o `FolderSource` em `context.py`.
 4. Front-end: crie `web/modules/<id>/page.js` exportando `mount(root, { get })`, usando `core/ui.js`, `core/format.js` e `core/charts.js`.
 5. Testes em `tests/`: domínio (puro), parser (planilha sintética) e API (`TestClient`).

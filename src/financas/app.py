@@ -18,8 +18,8 @@ from financas.context import AppContext
 from financas.core.errors import AppError
 from financas.core.modules import ModuleSpec
 from financas.core.snapshot import VersionedCache, data_version, watched_paths
-from financas.modules import MODULES
 from financas.settings import PROJECT_ROOT, Settings
+from financas.telas import MODULES
 
 WEB_DIR = PROJECT_ROOT / "web"
 
