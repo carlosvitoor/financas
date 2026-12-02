@@ -84,6 +84,7 @@ class BancoHorasService:
             profile=profile,
             file_names=[f.name for f in data.report.files],
             ingestion_warnings=data.report.warnings,
+            open_days=sorted(d for d, r in data.days.items() if r.is_open and subperiods[0].start <= d <= as_of),
         )
 
     def add_timesheet(self, content: bytes) -> AddedTimesheet:
@@ -135,6 +136,7 @@ class BancoHorasService:
             for r in sorted(days.values(), key=lambda r: r.day)
             if r.day >= cycle_start
             and r.has_punches
+            and not r.is_open  # dia sem saída não entra no ritmo
             and r.day <= as_of
             and r.day.weekday() < SATURDAY
             and not is_off_day(r, self._calendar)

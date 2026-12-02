@@ -75,3 +75,4 @@ class BankReport:
     profile: PayrollProfile
     file_names: list[str] = field(default_factory=list)
     ingestion_warnings: list[str] = field(default_factory=list)
+    open_days: list[date] = field(default_factory=list)  # dias do ciclo sem a batida de saída (fora do banco)

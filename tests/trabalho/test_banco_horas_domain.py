@@ -50,6 +50,15 @@ def test_workday_without_punches_is_neutral(calendar):
     assert daily_credit(DayRecord(date(2026, 11, 25), ()), calendar, RULES) == 0
 
 
+def test_day_without_exit_punch_stays_out_of_the_bank(calendar):
+    """Entrou 10:13, almoço 15:05-16:34 e ainda não saiu: não vira débito de 2h08."""
+    day = record(date(2026, 12, 2), "10:13", "15:05", "16:34")
+    assert day.is_open
+    assert worked_minutes(day, calendar, RULES) == 292  # o que já tem par entrada/saída
+    assert daily_credit(day, calendar, RULES) == 0
+    assert not record(date(2026, 12, 2), "10:13", "15:05").is_open
+
+
 def test_source_label_marks_holiday(calendar):
     day = record(date(2026, 6, 4), "09:00", "10:00", day_type="Feriado")
     assert daily_credit(day, calendar, RULES) == Decimal(60) * Decimal("1.4")

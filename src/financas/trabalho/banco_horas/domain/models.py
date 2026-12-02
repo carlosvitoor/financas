@@ -16,6 +16,11 @@ class DayRecord:
     def has_punches(self) -> bool:
         return bool(self.punches)
 
+    @property
+    def is_open(self) -> bool:
+        """Batida ímpar: a última entrada ainda não tem saída (dia em andamento ou saída esquecida)."""
+        return len(self.punches) % 2 == 1
+
 
 @dataclass(frozen=True)
 class SubPeriod:
