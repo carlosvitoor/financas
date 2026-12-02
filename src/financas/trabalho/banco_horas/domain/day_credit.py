@@ -39,7 +39,13 @@ def worked_minutes(record: DayRecord, calendar: HolidayCalendar, rules: BankRule
 
 
 def daily_credit(record: DayRecord, calendar: HolidayCalendar, rules: BankRules) -> Decimal:
-    """Minutos creditados (ou debitados) no banco por este dia."""
+    """Minutos creditados (ou debitados) no banco por este dia.
+
+    Dia sem a batida de saída fica fora (0): contar só até a última saída debitaria horas
+    que ainda vão ser trabalhadas. Entra no banco quando o espelho trouxer a saída.
+    """
+    if record.is_open:
+        return Decimal(0)
     worked = worked_minutes(record, calendar, rules)
     if is_off_day(record, calendar):
         return Decimal(worked) * rules.off_day_multiplier

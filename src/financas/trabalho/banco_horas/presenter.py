@@ -143,6 +143,13 @@ def _payment(payment: PaymentReport, net: Decimal) -> PaymentOut:
 
 def _warnings(report: BankReport) -> list[str]:
     messages = list(report.ingestion_warnings)
+    for day in report.open_days:
+        if day == report.as_of:
+            messages.append(
+                f"{_br(day)} ainda está sem a batida de saída: o dia entra no banco quando o espelho trouxer a saída."
+            )
+        else:
+            messages.append(f"{_br(day)} tem entrada sem saída e ficou fora do banco. Confira o ponto no portal.")
     for p in report.periods:
         span = f"{_br(p.period.start)} a {_br(p.period.end)}"
         if p.missing_days:
