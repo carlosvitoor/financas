@@ -61,13 +61,20 @@ class ResaleMonthOut(BaseModel):
     units: int
 
 
+class ResaleOrderItemOut(BaseModel):
+    product: str
+    quantity: int
+    unit_cost: float
+    freight_share: float  # parte do frete do pedido, pela quantidade de unidades
+    total: float  # itens + parte do frete
+
+
 class ResaleOrderOut(BaseModel):
     id: int
     day: dt.date
     supplier: str
-    product: str
-    quantity: int
-    unit_cost: float
+    items: list[ResaleOrderItemOut]
+    units: int
     freight: float
     total: float
     note: str
@@ -101,12 +108,16 @@ class ResaleSummaryOut(BaseModel):
     sales: list[ResaleSaleOut]
 
 
-class ResaleOrderIn(BaseModel):
-    fornecedor: str
+class ResaleOrderItemIn(BaseModel):
     produto: str
     quantidade: int = 1
     custo_unitario: str
-    frete: str = "0"
+
+
+class ResaleOrderIn(BaseModel):
+    fornecedor: str
+    itens: list[ResaleOrderItemIn]
+    frete: str = "0"  # do pedido inteiro
     data: dt.date | None = None
     observacao: str = ""
 

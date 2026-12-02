@@ -1,7 +1,9 @@
 """Revenda: pedidos aos fornecedores, vendas aos clientes e o lucro que sai disso.
 
 Regras:
-- custo por unidade de um produto = tudo o que foi pago nos pedidos dele (itens + frete) / unidades pedidas;
+- um pedido tem um ou mais itens (produto, quantidade, custo por unidade) e um frete só;
+- o frete do pedido é repartido entre os itens pela quantidade de unidades;
+- custo por unidade de um produto = tudo o que foi pago nos pedidos dele (itens + parte do frete) / unidades pedidas;
 - recebido de uma venda = preço por unidade x quantidade + frete cobrado do cliente;
 - lucro de uma venda = recebido - quantidade x custo por unidade do produto;
 - em mãos = unidades pedidas - unidades vendidas.
@@ -18,27 +20,46 @@ ZERO = Decimal("0")
 CENT = Decimal("0.01")
 
 
-def _key(name: str) -> str:
+def name_key(name: str) -> str:
     """Mesmo produto/pessoa escrito com maiúsculas ou espaços diferentes."""
     return " ".join(name.split()).casefold()
 
 
 @dataclass(frozen=True)
+class OrderItem:
+    """Um modelo dentro do pedido."""
+
+    product: str
+    quantity: int
+    unit_cost: Decimal
+
+    @property
+    def value(self) -> Decimal:
+        return self.unit_cost * self.quantity
+
+
+@dataclass(frozen=True)
 class Order:
-    """Pedido a um fornecedor."""
+    """Pedido a um fornecedor: um ou mais itens e um frete só."""
 
     id: int
     day: date
     supplier: str
-    product: str
-    quantity: int
-    unit_cost: Decimal
-    freight: Decimal  # frete pago ao fornecedor
+    items: tuple[OrderItem, ...]
+    freight: Decimal  # frete pago ao fornecedor pelo pedido inteiro
     note: str = ""
 
     @property
+    def units(self) -> int:
+        return sum(i.quantity for i in self.items)
+
+    @property
     def total(self) -> Decimal:
-        return self.unit_cost * self.quantity + self.freight
+        return sum((i.value for i in self.items), ZERO) + self.freight
+
+    def freight_share(self, item: OrderItem) -> Decimal:
+        """Parte do frete deste item, pela quantidade de unidades (sem arredondar)."""
+        return self.freight * item.quantity / self.units if self.units else ZERO
 
 
 @dataclass(frozen=True)
@@ -160,16 +181,17 @@ def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
     months: dict[str, MonthLine] = defaultdict(lambda: MonthLine(""))
 
     def product(name: str) -> ProductLine:
-        return products.setdefault(_key(name), ProductLine(" ".join(name.split())))
+        return products.setdefault(name_key(name), ProductLine(" ".join(name.split())))
 
     for o in sorted(orders, key=lambda x: (x.day, x.id)):
-        p = product(o.product)
-        p.ordered += o.quantity
-        p.spent += o.total
-        p.last_order = o.day
-        s = suppliers.setdefault(_key(o.supplier), SupplierLine(" ".join(o.supplier.split())))
+        for item in o.items:
+            p = product(item.product)
+            p.ordered += item.quantity
+            p.spent += item.value + o.freight_share(item)
+            p.last_order = o.day
+        s = suppliers.setdefault(name_key(o.supplier), SupplierLine(" ".join(o.supplier.split())))
         s.orders += 1
-        s.units += o.quantity
+        s.units += o.units
         s.spent += o.total
         s.freight += o.freight
         s.last_order = o.day
@@ -185,7 +207,7 @@ def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
         cost = p.cost_of(sale.quantity)
         result = SaleResult(sale, cost, sale.received - cost, not p.ordered)
         results.append(result)
-        c = customers.setdefault(_key(sale.customer), CustomerLine(" ".join(sale.customer.split())))
+        c = customers.setdefault(name_key(sale.customer), CustomerLine(" ".join(sale.customer.split())))
         c.sales += 1
         c.units += sale.quantity
         c.received += sale.received

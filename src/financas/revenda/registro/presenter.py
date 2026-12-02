@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from datetime import date
 
-from financas.revenda.registro.domain import ZERO, ResaleReport
+from financas.revenda.registro.domain import CENT, ZERO, ResaleReport
 from financas.revenda.registro.schemas import (
     ResaleCustomerOut,
     ResaleMonthOut,
+    ResaleOrderItemOut,
     ResaleOrderOut,
     ResaleProductOut,
     ResaleSaleOut,
@@ -29,7 +30,7 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
         sales=len(report.sales),
         units_sold=sum(r.sale.quantity for r in report.sales),
         orders=len(report.orders),
-        units_ordered=sum(o.quantity for o in report.orders),
+        units_ordered=sum(o.units for o in report.orders),
         spent=float(report.spent),
         freight_paid=float(sum((o.freight for o in report.orders), ZERO)),
         on_hand=sum(max(p.on_hand, 0) for p in report.products),
@@ -92,9 +93,17 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
                 id=o.id,
                 day=o.day,
                 supplier=o.supplier,
-                product=o.product,
-                quantity=o.quantity,
-                unit_cost=float(o.unit_cost),
+                items=[
+                    ResaleOrderItemOut(
+                        product=i.product,
+                        quantity=i.quantity,
+                        unit_cost=float(i.unit_cost),
+                        freight_share=float(o.freight_share(i).quantize(CENT)),
+                        total=float((i.value + o.freight_share(i)).quantize(CENT)),
+                    )
+                    for i in o.items
+                ],
+                units=o.units,
                 freight=float(o.freight),
                 total=float(o.total),
                 note=o.note,

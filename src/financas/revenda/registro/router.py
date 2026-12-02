@@ -29,12 +29,10 @@ def summary(service: ResaleService = Depends(get_service)) -> ResaleSummaryOut:
 
 @router.post("/pedidos", response_model=ResaleSavedOut)
 def add_order(body: ResaleOrderIn, service: ResaleService = Depends(get_service)) -> ResaleSavedOut:
-    o = service.add_order(
-        body.fornecedor, body.produto, body.quantidade, body.custo_unitario, body.frete, body.data, body.observacao
-    )
-    return ResaleSavedOut(
-        message=f"Pedido registrado: {o.quantity}x {o.product} de {o.supplier}, total R$ {_br(o.total)}."
-    )
+    items = [(i.produto, i.quantidade, i.custo_unitario) for i in body.itens]
+    o = service.add_order(body.fornecedor, items, body.frete, body.data, body.observacao)
+    what = " + ".join(f"{i.quantity}x {i.product}" for i in o.items)
+    return ResaleSavedOut(message=f"Pedido registrado: {what} de {o.supplier}, total R$ {_br(o.total)}.")
 
 
 @router.post("/vendas", response_model=ResaleSavedOut)
