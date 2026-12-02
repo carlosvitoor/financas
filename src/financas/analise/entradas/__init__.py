@@ -3,4 +3,4 @@
 from financas.analise.entradas.router import router
 from financas.core.modules import ModuleSpec
 
-SPEC = ModuleSpec(id="entradas", title="Resumo mensal", router=router, group="Entradas")
+SPEC = ModuleSpec(id="entradas", title="Resumo mensal", router=router, subject="analise", group="Entradas")

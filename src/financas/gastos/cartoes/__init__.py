@@ -3,4 +3,4 @@
 from financas.core.modules import ModuleSpec
 from financas.gastos.cartoes.router import router
 
-SPEC = ModuleSpec(id="cartoes", title="Cartões", router=router, group="Saídas")
+SPEC = ModuleSpec(id="cartoes", title="Cartões", router=router, subject="gastos", group="Saídas")

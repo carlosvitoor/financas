@@ -334,3 +334,30 @@ export function breakdown(items, format) {
 /** Lista "rótulo ...... valor". items: [[label, value]] */
 export const rows = (items) =>
   h("ul", { class: "rows" }, ...items.map(([label, value]) => h("li", {}, h("span", {}, label), h("b", {}, value))));
+
+// ---- seleção ---------------------------------------------------------------------------
+
+/** Lista de categorias agrupada (optgroup), com "+ Nova categoria..." no fim. */
+export function groupedSelect(
+  groups,
+  current,
+  onChange,
+  { placeholder = "Escolher...", allowNew = true, extra = [] } = {},
+) {
+  const select = h(
+    "select",
+    {},
+    h("option", { value: "" }, placeholder),
+    ...extra.map(([value, label]) => h("option", { value, selected: value === current }, label)),
+    ...groups.map((g) =>
+      h(
+        "optgroup",
+        { label: g.group },
+        ...g.categories.map((c) => h("option", { value: c, selected: c === current }, c)),
+      ),
+    ),
+    allowNew ? h("option", { value: "__nova__" }, "+ Nova categoria...") : null,
+  );
+  select.addEventListener("change", () => onChange(select.value));
+  return select;
+}

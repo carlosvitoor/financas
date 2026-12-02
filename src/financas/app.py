@@ -41,7 +41,7 @@ def versioned_index(web_dir: Path) -> str:
     for path in sorted(web_dir.rglob("*.js")):
         rel = path.relative_to(web_dir).as_posix()
         public = f"/{rel}"
-        if not rel.startswith(("assets/", "modules/")):
+        if not rel.startswith(("assets/", "telas/")):
             continue
         scripts[public] = url(path)
     html = (web_dir / "index.html").read_text(encoding="utf-8")
@@ -78,7 +78,7 @@ def create_app(
         path = request.url.path
         if request.method != "GET" or not path.startswith("/api/"):
             response = await call_next(request)
-            if path.startswith(("/assets/", "/modules/")):
+            if path.startswith(("/assets/", "/telas/")):
                 response.headers["Cache-Control"] = "no-cache"
             return response
         version = await run_in_threadpool(data_version, watched_paths(settings))
@@ -101,7 +101,7 @@ def create_app(
 
     if web_dir.is_dir():
         app.mount("/assets", StaticFiles(directory=web_dir / "assets"), name="assets")
-        app.mount("/modules", StaticFiles(directory=web_dir / "modules"), name="modules")
+        app.mount("/telas", StaticFiles(directory=web_dir / "telas"), name="telas")
 
         @app.get("/", include_in_schema=False)
         def index() -> HTMLResponse:

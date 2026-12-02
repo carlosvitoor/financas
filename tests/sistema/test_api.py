@@ -11,21 +11,51 @@ from financas.settings import Settings
 def test_modules_and_sources(tmp_path):
     client = make_client(tmp_path)
     assert client.get("/api/modules").json() == [
-        {"id": "fluxo", "title": "Entradas x Saídas", "group": "Visão geral"},
-        {"id": "explorar", "title": "Monte sua visão", "group": "Visão geral"},
-        {"id": "extrato", "title": "Extrato explicado", "group": "Visão geral"},
-        {"id": "economia", "title": "Onde economizar", "group": "Visão geral"},
-        {"id": "categorias", "title": "Categorias", "group": "Visão geral"},
-        {"id": "entradas", "title": "Resumo mensal", "group": "Entradas"},
-        {"id": "salario", "title": "Salário", "group": "Entradas"},
-        {"id": "banco-horas", "title": "Banco de horas", "group": "Entradas"},
-        {"id": "mercado-livre", "title": "Mercado Livre", "group": "Entradas"},
-        {"id": "negocios", "title": "Negócios", "group": "Entradas"},
-        {"id": "cartoes", "title": "Cartões", "group": "Saídas"},
-        {"id": "conta", "title": "Conta corrente", "group": "Saídas"},
-        {"id": "fixas", "title": "Despesas fixas", "group": "Saídas"},
-        {"id": "patrimonio", "title": "Visão do patrimônio", "group": "Patrimônio"},
-        {"id": "fgts", "title": "FGTS", "group": "Patrimônio"},
+        {"id": "fluxo", "title": "Entradas x Saídas", "group": "Visão geral", "page": "/telas/analise/fluxo/page.js"},
+        {
+            "id": "explorar",
+            "title": "Monte sua visão",
+            "group": "Visão geral",
+            "page": "/telas/analise/explorar/page.js",
+        },
+        {
+            "id": "extrato",
+            "title": "Extrato explicado",
+            "group": "Visão geral",
+            "page": "/telas/analise/extrato/page.js",
+        },
+        {
+            "id": "economia",
+            "title": "Onde economizar",
+            "group": "Visão geral",
+            "page": "/telas/analise/economia/page.js",
+        },
+        {"id": "categorias", "title": "Categorias", "group": "Visão geral", "page": "/telas/gastos/categorias/page.js"},
+        {"id": "entradas", "title": "Resumo mensal", "group": "Entradas", "page": "/telas/analise/entradas/page.js"},
+        {"id": "salario", "title": "Salário", "group": "Entradas", "page": "/telas/trabalho/salario/page.js"},
+        {
+            "id": "banco-horas",
+            "title": "Banco de horas",
+            "group": "Entradas",
+            "page": "/telas/trabalho/banco-horas/page.js",
+        },
+        {
+            "id": "mercado-livre",
+            "title": "Mercado Livre",
+            "group": "Entradas",
+            "page": "/telas/mercado_livre/mercado-livre/page.js",
+        },
+        {"id": "negocios", "title": "Negócios", "group": "Entradas", "page": "/telas/analise/negocios/page.js"},
+        {"id": "cartoes", "title": "Cartões", "group": "Saídas", "page": "/telas/gastos/cartoes/page.js"},
+        {"id": "conta", "title": "Conta corrente", "group": "Saídas", "page": "/telas/gastos/conta/page.js"},
+        {"id": "fixas", "title": "Despesas fixas", "group": "Saídas", "page": "/telas/gastos/fixas/page.js"},
+        {
+            "id": "patrimonio",
+            "title": "Visão do patrimônio",
+            "group": "Patrimônio",
+            "page": "/telas/analise/patrimonio/page.js",
+        },
+        {"id": "fgts", "title": "FGTS", "group": "Patrimônio", "page": "/telas/trabalho/fgts/page.js"},
     ]
     names = {s["name"]: s for s in client.get("/api/sources").json()}
     assert names["timesheets"]["files"] == 1

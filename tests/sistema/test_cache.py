@@ -67,11 +67,11 @@ def test_errors_are_not_cached_and_scripts_are_always_revalidated(tmp_path):
 def test_pdf_cache_survives_changes_outside_the_readers():
     root = Path(filecache.__file__).resolve().parents[1]
     affects = filecache._affects_reading
-    assert affects(Path("modules/cartoes/readers/itau.py"))
+    assert affects(Path("gastos/cartoes/readers/itau.py"))
     assert affects(Path("payslips/models.py"))
     assert affects(Path("core/readers.py"))
-    assert not affects(Path("modules/explorar/domain.py"))
-    assert not affects(Path("modules/salario/service.py"))
+    assert not affects(Path("analise/explorar/domain.py"))
+    assert not affects(Path("trabalho/salario/service.py"))
     assert (root / "core" / "readers.py").exists()  # os caminhos listados existem de fato
 
 
@@ -83,6 +83,6 @@ def test_index_points_every_script_to_its_current_version(tmp_path):
     html = make_client(tmp_path).get("/").text
     imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html).group(1))["imports"]
     assert re.fullmatch(r"/assets/js/core/api\.js\?v=[0-9a-f]{10}", imports["/assets/js/core/api.js"])
-    assert "/modules/explorar/page.js" in imports  # o import() das telas também
+    assert "/telas/analise/explorar/page.js" in imports  # o import() das telas também
     assert f'src="{imports["/assets/js/shell.js"]}"' in html
     assert re.search(r'href="/assets/css/base\.css\?v=[0-9a-f]{10}"', html)

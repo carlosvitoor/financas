@@ -43,7 +43,7 @@ financas/
 ├── web/                          # front-end sem build
 │   ├── index.html                # casca com menu
 │   ├── assets/css, assets/js/core/   # utilitários compartilhados
-│   └── modules/<id>/page.js      # uma tela por módulo
+│   └── telas/<assunto>/<id>/page.js   # uma tela por módulo, na pasta do dono (trabalho, gastos, mercado_livre, analise)
 └── tests/                        # um pacote por assunto: trabalho/ gastos/ mercado_livre/ analise/ sistema/
     └── conftest.py               # ajudantes comuns (planilha de ponto sintética, make_client)
 ```
@@ -125,7 +125,7 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 - `app.py`: um GET em `/api/...` com a mesma versão devolve a resposta já calculada (`X-Cache: hit`). Arquivo novo, alterado ou apagado, ou virada do dia, invalida tudo. Não existe prazo de validade arbitrário.
 - `core/warmup.py`: ao abrir, uma linha de execução em segundo plano pede todas as telas e fontes ao próprio servidor. A cada 10 s ela confere a versão e, se mudou, recalcula. Assim a primeira abertura de cada tela já sai pronta.
 - `core/filecache.py`: o cache em disco dos PDFs só é refeito quando muda o código que lê arquivos (`readers/`, `models.py`, `core/readers.py`, `money.py`, `errors.py`). Mudar uma tela ou um cálculo não obriga a reler os PDFs.
-- `/assets` e `/modules` saem com `Cache-Control: no-cache`: o navegador sempre confere (via 304) se o JS mudou, então um script novo nunca convive com um velho.
+- `/assets` e `/telas` saem com `Cache-Control: no-cache`: o navegador sempre confere (via 304) se o JS mudou, então um script novo nunca convive com um velho.
 - Regra para telas novas: GET só lê. Tudo que muda dados grava em `data/`, e é isso que invalida o cache.
 
 ## Fluxo de trabalho e esteira (repositório público)
@@ -145,6 +145,11 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 - Ficam em `data/processado/preferencias.json` (`core/preferences.py`): o que é necessidade, frações do orçamento, despesas pagas por sessão semanal, custos do Mercado Livre, meses recentes. O código só tem padrões neutros.
 
+## Front por assunto
+
+- Cada tela mora em `web/telas/<assunto>/<id>/page.js` e a API diz onde (`/api/modules` devolve `page`); o menu só carrega esse endereço.
+- Componentes usados por mais de uma tela ficam em `web/assets/js/core/` (ex.: `groupedSelect` em `ui.js`). Uma tela não importa outra.
+
 ## Convenções
 
 - Código em inglês; texto de tela, mensagens e documentação em português. URLs de módulos em português (`/api/banco-horas`).
@@ -157,10 +162,10 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 ## Como adicionar uma tela
 
-1. Backend: copie a forma de `trabalho/banco_horas/` para `<assunto>/<novo>/` (ou `analise/<novo>/`, se a tela junta assuntos) (`domain/`, `infra/`, `service.py`, `report.py`, `presenter.py`, `schemas.py`, `router.py` e um `api.py` com o que outros módulos podem usar) e declare `SPEC = ModuleSpec(id="...", title="...", router=router)` no `__init__.py`.
+1. Backend: copie a forma de `trabalho/banco_horas/` para `<assunto>/<novo>/` (ou `analise/<novo>/`, se a tela junta assuntos) (`domain/`, `infra/`, `service.py`, `report.py`, `presenter.py`, `schemas.py`, `router.py` e um `api.py` com o que outros módulos podem usar) e declare `SPEC = ModuleSpec(id="...", title="...", router=router, subject="<assunto>")` no `__init__.py`.
 2. Publique o `SPEC` na porta do assunto (`<assunto>/api.py`, em `SPECS`) e inclua-o em `telas.py` (lista `_ORDER`). O menu aparece sozinho.
 3. Fontes novas: adicione a pasta em `settings.py` e crie o `FolderSource` em `context.py`.
-4. Front-end: crie `web/modules/<id>/page.js` exportando `mount(root, { get })`, usando `core/ui.js`, `core/format.js` e `core/charts.js`.
+4. Front-end: crie `web/telas/<assunto>/<id>/page.js` (o `subject` do `SPEC` diz a pasta; `tests/sistema/test_telas.py` confere) exportando `mount(root, { get })`, usando `core/ui.js`, `core/format.js` e `core/charts.js`.
 5. Testes em `tests/`: domínio (puro), parser (planilha sintética) e API (`TestClient`).
 
 ## Decisões
