@@ -38,19 +38,22 @@ financas/
 │   ├── mercado_livre/            # ASSUNTO Mercado Livre (isolado; roda sozinho: python -m financas.mercado_livre)
 │   │   ├── api.py                # porta de entrada
 │   │   └── vendas/               # planilha de vendas e estoque
+│   ├── revenda/                  # ASSUNTO Revenda (isolado; roda sozinho: python -m financas.revenda)
+│   │   ├── api.py                # porta de entrada
+│   │   └── registro/             # pedidos aos fornecedores e vendas aos clientes (data/revenda/revenda.json)
 │   └── analise/                  # ANÁLISE: telas que juntam os assuntos (porta: analise/api.py)
 │       └── fluxo/ entradas/ extrato/ negocios/ economia/ patrimonio/ explorar/
 ├── web/                          # front-end sem build
 │   ├── index.html                # casca com menu
 │   ├── assets/css, assets/js/core/   # utilitários compartilhados
-│   └── telas/<assunto>/<id>/page.js   # uma tela por módulo, na pasta do dono (trabalho, gastos, mercado_livre, analise)
-└── tests/                        # um pacote por assunto: trabalho/ gastos/ mercado_livre/ analise/ sistema/
+│   └── telas/<assunto>/<id>/page.js   # uma tela por módulo, na pasta do dono (trabalho, gastos, mercado_livre, revenda, analise)
+└── tests/                        # um pacote por assunto: trabalho/ gastos/ mercado_livre/ revenda/ analise/ sistema/
     └── conftest.py               # ajudantes comuns (planilha de ponto sintética, make_client)
 ```
 
 ## Assuntos isolados
 
-O sistema é dividido em **assuntos**: Trabalho, Gastos e Mercado Livre. Cada um guarda só os próprios dados.
+O sistema é dividido em **assuntos**: Trabalho, Gastos, Mercado Livre e Revenda. Cada um guarda só os próprios dados.
 A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Negócios, Onde economizar, Patrimônio, Monte sua visão) fica em `analise/` e usa os assuntos só pelas portas deles. `telas.py` junta as portas de todos e monta o menu.
 Conferências entre assuntos moram nela: salário do holerite x depósito na conta (Extrato explicado); Pix de compradores e fornecedores da atividade de vendas (Negócios, que lê só a conta).
 `tests/sistema/test_architecture.py` garante a cada execução:
@@ -62,7 +65,7 @@ Conferências entre assuntos moram nela: salário do holerite x depósito na con
 5. só a montagem (`app`, `telas`, `__main__`) e a análise usam `financas.telas`.
 
 Cada assunto cria os próprios objetos (ex.: `trabalho/holerites/access.py`); o contexto só guarda as instâncias.
-`create_app(modules=...)` monta o sistema com as telas pedidas: o sistema inteiro, ou um assunto sozinho (`python -m financas.trabalho`, porta 8766; `python -m financas.gastos`, porta 8767; `python -m financas.mercado_livre`, porta 8768).
+`create_app(modules=...)` monta o sistema com as telas pedidas: o sistema inteiro, ou um assunto sozinho (`python -m financas.trabalho`, porta 8766; `python -m financas.gastos`, porta 8767; `python -m financas.mercado_livre`, porta 8768; `python -m financas.revenda`, porta 8769).
 
 ## Fluxo de ingestão (ponto)
 

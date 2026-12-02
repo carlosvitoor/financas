@@ -1,6 +1,6 @@
 """Regras de arquitetura, conferidas a cada execução dos testes.
 
-O sistema é dividido em ASSUNTOS (`financas/trabalho`, `financas/gastos` e `financas/mercado_livre`) e na
+O sistema é dividido em ASSUNTOS (`financas/trabalho`, `financas/gastos`, `financas/mercado_livre` e `financas/revenda`) e na
 camada de ANÁLISE que os junta (`financas/analise`), apoiados numa infraestrutura comum (`financas/core`,
 configuração, contexto e API do sistema). `app.py`, `telas.py` e os `__main__` só montam o sistema.
 
@@ -23,7 +23,7 @@ from pathlib import Path
 import financas
 
 ROOT = Path(financas.__file__).parent
-SUBJECTS = ("trabalho", "gastos", "mercado_livre")  # pacotes de assunto
+SUBJECTS = ("trabalho", "gastos", "mercado_livre", "revenda")  # pacotes de assunto
 ANALYSIS = "analise"  # camada que junta os assuntos
 SUBJECT_CONTAINERS = (ANALYSIS, *SUBJECTS)  # pastas cujas subpastas são áreas (módulos)
 # Montagem do sistema completo: `telas.py` reúne as portas; Entradas x Saídas e Monte sua visão o leem

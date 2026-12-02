@@ -132,6 +132,7 @@ warn_unused_ignores = true
 "src/financas/analise/fluxo/presenter.py" = ["PLR2004"]
 "src/financas/mercado_livre/vendas/domain.py" = ["RUF009"]
 "src/financas/mercado_livre/vendas/service.py" = ["PLR0913"]
+"src/financas/revenda/registro/service.py" = ["PLR0913"]  # pedido e venda têm 7 campos do formulário
 "src/financas/mercado_livre/vendas/sheet.py" = ["PLC0415", "PLR2004", "TRY301"]
 "src/financas/analise/patrimonio/cycles.py" = ["RUF009"]
 "src/financas/analise/patrimonio/events.py" = ["C901", "PLC0415"]
@@ -156,5 +157,6 @@ warn_unused_ignores = true
 "tests/mercado_livre/test_mercado_livre.py" = ["PLC0415"]
 "tests/mercado_livre/test_mercado_livre_estoque.py" = ["PLC0415", "PLR1714"]
 "tests/analise/test_patrimonio.py" = ["PLC0415"]
+"tests/revenda/test_revenda.py" = ["PLR0913"]
 "tests/trabalho/test_salario.py" = ["PLC0415", "PLR0913"]
 # <<< dívida técnica registrada
