@@ -250,83 +250,169 @@ function saleSummary(p, n, received) {
   ];
 }
 
+/** Primeiro problema do pedido antes de enviar (o servidor confere de novo). */
+function orderProblem(supplier, items) {
+  if (!supplier.trim()) return "Informe o fornecedor.";
+  if (!items.length) return "Inclua pelo menos um modelo no pedido.";
+  for (const [index, i] of items.entries()) {
+    const label = `Item ${index + 1}`;
+    const n = Number(i.qty.value);
+    if (!i.product.value.trim()) return `${label}: informe o produto.`;
+    if (!Number.isInteger(n) || n < 1) return `${label}: quantidade inválida.`;
+    if (toNumber(i.unitCost.value) == null) return `${label}: informe o custo por unidade (ex.: 6,50).`;
+  }
+  return null;
+}
+
 function orderForm(data, act) {
   const supplier = listInput(
     "revenda-fornecedores",
     data.suppliers.map((s) => s.name),
     { placeholder: "de quem você comprou" },
   );
-  const product = listInput(
-    "revenda-produtos-pedido",
-    data.products.map((p) => p.name),
-    { placeholder: "ex.: chaveiro 3D", value: onlyProduct(data) },
+  const products = h(
+    "datalist",
+    { id: "revenda-produtos-pedido" },
+    ...data.products.map((p) => h("option", { value: p.name })),
   );
-  const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
-  const unitCost = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
   const freight = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
   const day = h("input", { type: "date", value: data.today }); // pedido pode ser para um dia futuro
   const note = h("input", { type: "text", placeholder: "opcional" });
+  const list = h("div", { class: "stack" });
+  const items = [];
   const summary = preview();
   const errors = errorBox();
 
-  function prefill() {
-    // repete o custo do último pedido deste produto a este fornecedor
-    const last = data.orders.find(
-      (o) => same(o.supplier, supplier.input.value) && same(o.product, product.input.value),
+  function lastCost(name) {
+    // custo do último pedido deste produto a este fornecedor
+    for (const o of data.orders) {
+      if (!same(o.supplier, supplier.input.value)) continue;
+      const item = o.items.find((i) => same(i.product, name));
+      if (item) return item.unit_cost;
+    }
+    return null;
+  }
+
+  function addItem(name = "") {
+    const product = h("input", {
+      type: "text",
+      list: "revenda-produtos-pedido",
+      autocomplete: "off",
+      placeholder: "ex.: chaveiro 3D",
+      value: name,
+    });
+    const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
+    const unitCost = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
+    const item = { product, qty, unitCost };
+    const remove = button(
+      "Tirar",
+      () => {
+        items.splice(items.indexOf(item), 1);
+        row.remove();
+        update();
+      },
+      { small: true },
     );
-    if (last && !unitCost.value) unitCost.value = toInput(last.unit_cost);
+    const row = h(
+      "div",
+      { class: "form-row" },
+      field("Produto", product),
+      field("Quantidade", qty),
+      field("Custo por unidade (R$)", unitCost),
+      remove,
+    );
+    product.addEventListener("change", () => {
+      const cost = lastCost(product.value);
+      if (cost != null && !unitCost.value) unitCost.value = toInput(cost);
+      update();
+    });
+    for (const input of [qty, unitCost]) input.addEventListener("input", update);
+    items.push(item);
+    list.append(row);
     update();
+    return item;
   }
+
+  const read = () =>
+    items.map((i) => ({
+      name: i.product.value.trim(),
+      n: Math.max(1, Number(i.qty.value) || 1),
+      cost: toNumber(i.unitCost.value),
+    }));
+
   function update() {
-    const n = Math.max(1, Number(qty.value) || 1);
-    const cost = toNumber(unitCost.value);
+    const lines = read();
+    const units = lines.reduce((s, l) => s + l.n, 0);
     const paid = toNumber(freight.value) ?? 0;
+    const known = lines.filter((l) => l.cost != null);
+    const total = known.reduce((s, l) => s + l.cost * l.n, 0) + paid;
     summary.replaceChildren(
-      cost != null ? h("span", {}, "Total do pedido ", h("b", {}, money(cost * n + paid))) : null,
-      cost != null
-        ? h("span", {}, "Custo por unidade com frete ", h("b", {}, money((cost * n + paid) / n)))
-        : h("span", { class: "muted" }, "Informe o custo por unidade"),
+      ...[
+        known.length ? h("span", {}, "Total do pedido ", h("b", {}, money(total))) : null,
+        ...known.map((l) =>
+          h(
+            "span",
+            {},
+            `${l.name || "item"}: `,
+            h("b", {}, money(l.cost + paid / units)),
+            h("span", { class: "muted" }, "/un. com frete"),
+          ),
+        ),
+        known.length ? null : h("span", { class: "muted" }, "Informe o custo por unidade de cada item"),
+      ].filter(Boolean),
     );
   }
-  for (const input of [supplier.input, product.input]) input.addEventListener("change", prefill);
-  for (const input of [qty, unitCost, freight]) input.addEventListener("input", update);
+  freight.addEventListener("input", update);
+  supplier.input.addEventListener("change", () => {
+    for (const i of items) {
+      const cost = lastCost(i.product.value);
+      if (cost != null && !i.unitCost.value) i.unitCost.value = toInput(cost);
+    }
+    update();
+  });
 
   const submit = button("Salvar pedido", null, { variant: "primary", type: "submit" });
   const form = h(
     "form",
     {},
     supplier.datalist,
-    product.datalist,
+    products,
     formGrid(
       [
         field("Fornecedor", supplier.input, { wide: true }),
-        field("Produto", product.input),
-        field("Quantidade", qty),
-        field("Custo por unidade (R$)", unitCost),
-        field("Frete pago (R$)", freight, { hint: "do pedido inteiro; entra no custo de cada unidade" }),
+        field("Frete pago (R$)", freight, { hint: "do pedido inteiro; repartido pelas unidades" }),
         field("Data", day),
         field("Observação", note),
       ],
-      [button("Cancelar", () => act.set({ form: null })), submit],
-      summary,
+      [],
     ),
+    h(
+      "div",
+      { class: "stack", style: "margin-top:12px" },
+      list,
+      h(
+        "div",
+        {},
+        button("+ Outro modelo", () => addItem().product.focus()),
+      ),
+    ),
+    formGrid([], [button("Cancelar", () => act.set({ form: null })), submit], summary),
     errors.box,
   );
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     errors.clear();
-    const n = Number(qty.value);
-    if (!supplier.input.value.trim()) return errors.show("Informe o fornecedor.");
-    if (!product.input.value.trim()) return errors.show("Informe o produto.");
-    if (!Number.isInteger(n) || n < 1) return errors.show("Quantidade inválida.");
-    if (toNumber(unitCost.value) == null) return errors.show("Informe o custo por unidade (ex.: 6,50).");
+    const problem = orderProblem(supplier.input.value, items);
+    if (problem) return errors.show(problem);
     submit.disabled = true;
     try {
       await act.save("pedidos", {
         fornecedor: supplier.input.value,
-        produto: product.input.value,
-        quantidade: n,
-        custo_unitario: unitCost.value,
+        itens: items.map((i) => ({
+          produto: i.product.value,
+          quantidade: Number(i.qty.value),
+          custo_unitario: i.unitCost.value,
+        })),
         frete: freight.value || "0",
         data: day.value || null,
         observacao: note.value,
@@ -336,9 +422,9 @@ function orderForm(data, act) {
       submit.disabled = false;
     }
   });
-  update();
+  addItem(onlyProduct(data));
   queueMicrotask(() => supplier.input.focus());
-  return panel({ title: "Novo pedido ao fornecedor", aside: "entra no que está com você", variant: "form" }, form);
+  return panel({ title: "Novo pedido ao fornecedor", aside: "um frete para o pedido inteiro", variant: "form" }, form);
 }
 
 // ---- resumo ------------------------------------------------------------------------------
@@ -508,28 +594,35 @@ function salesSection(data, act) {
 }
 
 function ordersSection(data, act) {
+  const itemsText = (o) => o.items.map((i) => `${i.quantity}x ${i.product}`).join(" + ");
   return panel(
     { title: "Pedidos aos fornecedores", aside: "do mais recente para o mais antigo" },
     dataTable(
       [
         { title: "Data", render: (o) => dateBr(o.day) },
         { title: "Fornecedor", render: (o) => [o.supplier, o.note ? h("div", { class: "fine" }, o.note) : null] },
-        { title: "Produto", render: (o) => o.product, muted: () => true },
-        { title: "Qtd", num: true, render: (o) => o.quantity },
-        { title: "Custo/un.", num: true, render: (o) => money(o.unit_cost), muted: () => true },
+        {
+          title: "Itens",
+          render: (o) =>
+            o.items.map((i) =>
+              h(
+                "div",
+                {},
+                `${i.quantity}x ${i.product} `,
+                h("span", { class: "muted" }, `· ${money(i.unit_cost)}/un. + ${money(i.freight_share)} de frete`),
+              ),
+            ),
+        },
+        { title: "Unidades", num: true, render: (o) => o.units },
         { title: "Frete", num: true, render: (o) => money(o.freight), muted: () => true },
         { title: "Total", num: true, strong: true, render: (o) => money(o.total) },
         {
           title: "",
           num: true,
           render: (o) =>
-            button(
-              "Apagar",
-              () => act.remove("pedidos", o.id, `o pedido de ${o.quantity}x ${o.product} (${o.supplier})`),
-              {
-                small: true,
-              },
-            ),
+            button("Apagar", () => act.remove("pedidos", o.id, `o pedido de ${itemsText(o)} (${o.supplier})`), {
+              small: true,
+            }),
         },
       ],
       data.orders,
@@ -542,7 +635,8 @@ function howPanel() {
   return disclosure(
     { title: "Como é calculado" },
     rows([
-      ["Custo por unidade", "tudo que você pagou nos pedidos do produto (itens + frete) ÷ unidades pedidas"],
+      ["Frete do pedido", "repartido entre os modelos do pedido pela quantidade de unidades"],
+      ["Custo por unidade", "tudo que você pagou nos pedidos do produto (itens + parte do frete) ÷ unidades pedidas"],
       ["Recebido da venda", "preço por unidade × quantidade + frete cobrado"],
       ["Lucro da venda", "recebido − quantidade × custo por unidade"],
       ["Com você", "unidades pedidas − unidades vendidas"],

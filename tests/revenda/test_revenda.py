@@ -11,7 +11,7 @@ from conftest import make_client
 from financas.app import create_app
 from financas.revenda import __main__ as entry
 from financas.revenda.api import SPECS
-from financas.revenda.registro.domain import Order, Sale, build_report
+from financas.revenda.registro.domain import Order, OrderItem, Sale, build_report
 from financas.revenda.registro.service import InvalidRecordError, RecordNotFoundError, ResaleService
 from financas.revenda.registro.store import ResaleStore
 from financas.settings import Settings
@@ -20,7 +20,7 @@ TODAY = date(2026, 11, 20)
 
 
 def order(i, day, product="Chaveiro 3D", qty=10, cost="6.00", freight="20.00", supplier="Loja Exemplo"):
-    return Order(i, date.fromisoformat(day), supplier, product, qty, D(cost), D(freight))
+    return Order(i, date.fromisoformat(day), supplier, (OrderItem(product, qty, D(cost)),), D(freight))
 
 
 def sale(i, day, customer="Ana Exemplo", product="Chaveiro 3D", qty=1, price="15.00", freight="10.00"):
@@ -81,6 +81,24 @@ def test_selling_more_than_ordered_or_without_order_is_flagged():
     assert (magnet.unknown_cost, magnet.cost, magnet.profit) == (True, D("0"), D("25.00"))
 
 
+def test_one_order_with_two_models_splits_the_freight_by_units():
+    """Um pedido só: 10 a R$ 31 e 36 a R$ 16, frete R$ 30 -> 6,52 e 23,48 (pelas unidades)."""
+    o = Order(
+        1,
+        date(2026, 12, 4),
+        "Fornecedor",
+        (OrderItem("Modelo A", 10, D("31.00")), OrderItem("Modelo B", 36, D("16.00"))),
+        D("30.00"),
+    )
+    assert (o.units, o.total) == (46, D("916.00"))
+    report = build_report([o], [sale(2, "2026-12-02", product="Modelo A", qty=10, price="40.00")])
+    a, b = report.products
+    assert (a.name, a.spent.quantize(D("0.01")), a.unit_cost) == ("Modelo A", D("316.52"), D("31.65"))
+    assert (b.name, b.spent.quantize(D("0.01")), b.on_hand) == ("Modelo B", D("599.48"), 36)
+    assert report.sales[0].profit == D("93.48")  # 410 - 316,52
+    assert [(s.name, s.orders, s.units) for s in report.suppliers] == [("Fornecedor", 1, 46)]
+
+
 # ---- casos de uso e arquivo ---------------------------------------------------------------
 
 
@@ -90,7 +108,7 @@ def service(tmp_path):
 
 
 def test_records_are_saved_with_their_own_ids(service, tmp_path):
-    o = service.add_order(" Loja  Exemplo ", "Chaveiro 3D", 10, "6,00", "20,00", date(2026, 11, 1), " lote 1 ")
+    o = service.add_order(" Loja  Exemplo ", [("Chaveiro 3D", 10, "6,00")], "20,00", date(2026, 11, 1), " lote 1 ")
     s = service.add_sale("Ana Exemplo", "Chaveiro 3D", 2, "R$ 15,00")
     assert (o.id, o.supplier, o.note) == (1, "Loja Exemplo", "lote 1")
     assert (s.id, s.day, s.freight, s.received) == (2, TODAY, D("10.00"), D("40.00"))  # frete padrão de R$ 10
@@ -106,14 +124,40 @@ def test_records_are_saved_with_their_own_ids(service, tmp_path):
         service.remove("vendas", 2)
 
 
+def test_old_one_product_orders_are_still_read(tmp_path):
+    """Arquivo gravado antes dos pedidos com vários itens: cada pedido vira um pedido de um item."""
+    folder = tmp_path / "revenda"
+    folder.mkdir()
+    old = {
+        "proximo_id": 2,
+        "pedidos": [
+            {
+                "id": 1,
+                "data": "2026-12-01",
+                "fornecedor": "Loja",
+                "produto": "Chaveiro",
+                "quantidade": 3,
+                "custo_unitario": "5.00",
+                "frete": "3.00",
+            }
+        ],
+        "vendas": [],
+    }
+    (folder / "revenda.json").write_text(json.dumps(old), encoding="utf-8")
+    [o], _ = ResaleStore(folder).load()
+    assert (o.items, o.total) == ((OrderItem("Chaveiro", 3, D("5.00")),), D("18.00"))
+
+
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (("", "Chaveiro", 1, "6", "0"), "Informe o fornecedor."),
-        (("Loja", " ", 1, "6", "0"), "Informe o produto."),
-        (("Loja", "Chaveiro", 0, "6", "0"), "A quantidade deve ser maior que zero."),
-        (("Loja", "Chaveiro", 1, "seis", "0"), "Valor de custo por unidade inválido. Use, por exemplo, 12,50."),
-        (("Loja", "Chaveiro", 1, "6", "-1"), "O frete não pode ser negativo."),
+        (("", [("Chaveiro", 1, "6")], "0"), "Informe o fornecedor."),
+        (("Loja", [], "0"), "Inclua pelo menos um item no pedido."),
+        (("Loja", [(" ", 1, "6")], "0"), "Informe o produto."),
+        (("Loja", [("Chaveiro", 0, "6")], "0"), "A quantidade deve ser maior que zero."),
+        (("Loja", [("Chaveiro", 1, "seis")], "0"), "Valor de custo por unidade inválido. Use, por exemplo, 12,50."),
+        (("Loja", [("Chaveiro", 1, "6")], "-1"), "O frete não pode ser negativo."),
+        (("Loja", [("Chaveiro", 1, "6"), ("chaveiro ", 2, "6")], "0"), "O mesmo produto aparece duas vezes"),
     ],
 )
 def test_invalid_orders_are_refused(service, args, message):
@@ -130,7 +174,7 @@ def test_invalid_sale_is_refused(service):
 
 def test_order_can_be_scheduled_for_a_future_day(service):
     """Pedido combinado com o fornecedor para daqui a dois dias."""
-    assert service.add_order("Loja", "Chaveiro", 1, "6", "0", date(2026, 11, 22)).day == date(2026, 11, 22)
+    assert service.add_order("Loja", [("Chaveiro", 1, "6")], "0", date(2026, 11, 22)).day == date(2026, 11, 22)
 
 
 def test_selling_everything_costs_exactly_what_was_paid():
@@ -155,9 +199,7 @@ def test_api_registers_orders_and_sales_and_summarizes(tmp_path):
         "/api/revenda/pedidos",
         json={
             "fornecedor": "Loja Exemplo",
-            "produto": "Chaveiro 3D",
-            "quantidade": 10,
-            "custo_unitario": "6,00",
+            "itens": [{"produto": "Chaveiro 3D", "quantidade": 10, "custo_unitario": "6,00"}],
             "frete": "20,00",
             "data": "2026-11-01",
         },

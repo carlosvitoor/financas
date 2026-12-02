@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from financas.core.errors import AppError
 from financas.core.money import parse_money
-from financas.revenda.registro.domain import Order, ResaleReport, Sale, build_report
+from financas.revenda.registro.domain import Order, OrderItem, ResaleReport, Sale, build_report, name_key
 from financas.revenda.registro.store import ResaleStore
 
 DEFAULT_SALE_FREIGHT = Decimal("10.00")  # frete que você cobra de todo cliente
@@ -65,20 +65,25 @@ class ResaleService:
     def add_order(
         self,
         supplier: str,
-        product: str,
-        quantity: int,
-        unit_cost: object,
+        items: list[tuple[str, int, object]],
         freight: object,
         day: date | None = None,
         note: str = "",
     ) -> Order:
+        """items: (produto, quantidade, custo por unidade) de cada modelo do pedido."""
+        if not items:
+            raise InvalidRecordError("Inclua pelo menos um item no pedido.")
+        parsed = tuple(
+            OrderItem(_text(product, "produto"), _quantity(quantity), _money(cost, "custo por unidade"))
+            for product, quantity, cost in items
+        )
+        if len({name_key(i.product) for i in parsed}) < len(parsed):
+            raise InvalidRecordError("O mesmo produto aparece duas vezes no pedido: junte as quantidades.")
         order = Order(
             0,
             self._day(day, future=True),
             _text(supplier, "fornecedor"),
-            _text(product, "produto"),
-            _quantity(quantity),
-            _money(unit_cost, "custo por unidade"),
+            parsed,
             _money(freight or "0", "frete"),
             note.strip(),
         )

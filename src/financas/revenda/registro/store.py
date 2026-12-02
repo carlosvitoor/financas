@@ -9,7 +9,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from financas.revenda.registro.domain import Order, Sale
+from financas.revenda.registro.domain import Order, OrderItem, Sale
 
 FILE_NAME = "revenda.json"
 
@@ -36,9 +36,11 @@ class ResaleStore:
                 o["id"],
                 date.fromisoformat(o["data"]),
                 o["fornecedor"],
-                o["produto"],
-                o["quantidade"],
-                Decimal(o["custo_unitario"]),
+                tuple(
+                    OrderItem(i["produto"], i["quantidade"], Decimal(i["custo_unitario"]))
+                    # formato antigo (um produto por pedido): o próprio pedido é o item
+                    for i in o.get("itens", [o])
+                ),
                 Decimal(o["frete"]),
                 o.get("observacao", ""),
             )
@@ -68,9 +70,10 @@ class ResaleStore:
                 "id": saved.id,
                 "data": saved.day.isoformat(),
                 "fornecedor": saved.supplier,
-                "produto": saved.product,
-                "quantidade": saved.quantity,
-                "custo_unitario": str(saved.unit_cost),
+                "itens": [
+                    {"produto": i.product, "quantidade": i.quantity, "custo_unitario": str(i.unit_cost)}
+                    for i in saved.items
+                ],
                 "frete": str(saved.freight),
                 "observacao": saved.note,
             }
