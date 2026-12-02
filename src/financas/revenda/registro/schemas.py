@@ -65,8 +65,6 @@ class ResaleOrderItemOut(BaseModel):
     product: str
     quantity: int
     unit_cost: float
-    freight_share: float  # parte do frete do pedido, pela quantidade de unidades
-    total: float  # itens + parte do frete
 
 
 class ResaleOrderOut(BaseModel):

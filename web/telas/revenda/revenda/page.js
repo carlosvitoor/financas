@@ -349,15 +349,7 @@ function orderForm(data, act) {
     summary.replaceChildren(
       ...[
         known.length ? h("span", {}, "Total do pedido ", h("b", {}, money(total))) : null,
-        ...known.map((l) =>
-          h(
-            "span",
-            {},
-            `${l.name || "item"}: `,
-            h("b", {}, money(l.cost + paid / units)),
-            h("span", { class: "muted" }, "/un. com frete"),
-          ),
-        ),
+        h("span", { class: "muted" }, `${units} unidade(s)`),
         known.length ? null : h("span", { class: "muted" }, "Informe o custo por unidade de cada item"),
       ].filter(Boolean),
     );
@@ -380,7 +372,7 @@ function orderForm(data, act) {
     formGrid(
       [
         field("Fornecedor", supplier.input, { wide: true }),
-        field("Frete pago (R$)", freight, { hint: "do pedido inteiro; repartido pelas unidades" }),
+        field("Frete pago (R$)", freight, { hint: "do pedido inteiro" }),
         field("Data", day),
         field("Observação", note),
       ],
@@ -609,7 +601,7 @@ function ordersSection(data, act) {
                 "div",
                 {},
                 `${i.quantity}x ${i.product} `,
-                h("span", { class: "muted" }, `· ${money(i.unit_cost)}/un. + ${money(i.freight_share)} de frete`),
+                h("span", { class: "muted" }, `· ${money(i.unit_cost)}/un.`),
               ),
             ),
         },

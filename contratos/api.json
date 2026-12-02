@@ -2953,10 +2953,6 @@
       },
       "ResaleOrderItemOut": {
         "properties": {
-          "freight_share": {
-            "title": "Freight Share",
-            "type": "number"
-          },
           "product": {
             "title": "Product",
             "type": "string"
@@ -2964,10 +2960,6 @@
           "quantity": {
             "title": "Quantity",
             "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "number"
           },
           "unit_cost": {
             "title": "Unit Cost",
@@ -2977,9 +2969,7 @@
         "required": [
           "product",
           "quantity",
-          "unit_cost",
-          "freight_share",
-          "total"
+          "unit_cost"
         ],
         "title": "ResaleOrderItemOut",
         "type": "object"

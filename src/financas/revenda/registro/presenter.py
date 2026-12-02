@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from financas.revenda.registro.domain import CENT, ZERO, ResaleReport
+from financas.revenda.registro.domain import ZERO, ResaleReport
 from financas.revenda.registro.schemas import (
     ResaleCustomerOut,
     ResaleMonthOut,
@@ -98,8 +98,6 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
                         product=i.product,
                         quantity=i.quantity,
                         unit_cost=float(i.unit_cost),
-                        freight_share=float(o.freight_share(i).quantize(CENT)),
-                        total=float((i.value + o.freight_share(i)).quantize(CENT)),
                     )
                     for i in o.items
                 ],
