@@ -80,11 +80,16 @@ class ProductLine:
 
     @property
     def unit_cost(self) -> Decimal | None:
+        """Custo por unidade em centavos, para mostrar. As contas usam cost_of (sem arredondar antes)."""
         return (self.spent / self.ordered).quantize(CENT) if self.ordered else None
+
+    def cost_of(self, quantity: int) -> Decimal:
+        """Custo de `quantity` unidades: arredonda só no fim (vender tudo custa exatamente o que foi pago)."""
+        return (self.spent * quantity / self.ordered).quantize(CENT) if self.ordered else ZERO
 
     @property
     def stock_value(self) -> Decimal:
-        return (self.unit_cost or ZERO) * max(self.on_hand, 0)
+        return self.cost_of(max(self.on_hand, 0))
 
 
 @dataclass
@@ -177,9 +182,8 @@ def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
         p.received += sale.received
         p.sold_value += sale.unit_price * sale.quantity
         p.last_sale = sale.day
-        unit_cost = p.unit_cost
-        cost = (unit_cost or ZERO) * sale.quantity
-        result = SaleResult(sale, cost, sale.received - cost, unit_cost is None)
+        cost = p.cost_of(sale.quantity)
+        result = SaleResult(sale, cost, sale.received - cost, not p.ordered)
         results.append(result)
         c = customers.setdefault(_key(sale.customer), CustomerLine(" ".join(sale.customer.split())))
         c.sales += 1

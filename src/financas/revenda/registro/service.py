@@ -53,8 +53,9 @@ class ResaleService:
         self.store = store
         self.today = today
 
-    def _day(self, day: date | None) -> date:
-        if day and day > self.today:
+    def _day(self, day: date | None, *, future: bool = False) -> date:
+        """Venda só até hoje; pedido pode ter data futura (pedido combinado para um dia)."""
+        if day and day > self.today and not future:
             raise InvalidRecordError("A data não pode ser no futuro.")
         return day or self.today
 
@@ -73,7 +74,7 @@ class ResaleService:
     ) -> Order:
         order = Order(
             0,
-            self._day(day),
+            self._day(day, future=True),
             _text(supplier, "fornecedor"),
             _text(product, "produto"),
             _quantity(quantity),
