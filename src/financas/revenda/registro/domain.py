@@ -105,8 +105,16 @@ class ProductLine:
         return (self.spent / self.ordered).quantize(CENT) if self.ordered else None
 
     def cost_of(self, quantity: int) -> Decimal:
-        """Custo de `quantity` unidades: arredonda só no fim (vender tudo custa exatamente o que foi pago)."""
+        """Custo de `quantity` unidades, arredondado só no fim."""
         return (self.spent * quantity / self.ordered).quantize(CENT) if self.ordered else ZERO
+
+    def cost_of_next(self, quantity: int) -> Decimal:
+        """Custo das próximas `quantity` unidades vendidas (depois das `sold` já vendidas).
+
+        É a diferença entre o custo acumulado depois e antes desta venda: os centavos arredondados
+        se compensam e vender tudo custa exatamente o que foi pago nos pedidos.
+        """
+        return self.cost_of(self.sold + quantity) - self.cost_of(self.sold)
 
     @property
     def stock_value(self) -> Decimal:
@@ -200,11 +208,11 @@ def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
     results = []
     for sale in sorted(sales, key=lambda x: (x.day, x.id)):
         p = product(sale.product)
+        cost = p.cost_of_next(sale.quantity)  # antes de somar esta venda em p.sold
         p.sold += sale.quantity
         p.received += sale.received
         p.sold_value += sale.unit_price * sale.quantity
         p.last_sale = sale.day
-        cost = p.cost_of(sale.quantity)
         result = SaleResult(sale, cost, sale.received - cost, not p.ordered)
         results.append(result)
         c = customers.setdefault(name_key(sale.customer), CustomerLine(" ".join(sale.customer.split())))

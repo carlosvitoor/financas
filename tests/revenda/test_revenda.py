@@ -96,6 +96,26 @@ def test_one_order_with_two_models_splits_the_freight_by_units():
     assert (a.name, a.spent.quantize(D("0.01")), a.unit_cost) == ("Modelo A", D("316.52"), D("31.65"))
     assert (b.name, b.spent.quantize(D("0.01")), b.on_hand) == ("Modelo B", D("599.48"), 36)
     assert report.sales[0].profit == D("93.48")  # 410 - 316,52
+
+
+def test_cost_of_all_sales_adds_up_to_what_was_paid():
+    """O caso real: um pedido com dois modelos e frete de R$ 30; tudo vendido custa exatamente R$ 916,00."""
+    o = Order(
+        1,
+        date(2026, 12, 4),
+        "Fornecedor",
+        (OrderItem("Modelo A", 10, D("31.00")), OrderItem("Modelo B", 36, D("16.00"))),
+        D("30.00"),
+    )
+    sales = [
+        sale(2, "2026-12-02", product="Modelo A", qty=10, price="40.00"),
+        sale(3, "2026-12-02", product="Modelo B", qty=6, price="35.00"),
+        sale(4, "2026-12-02", product="Modelo B", qty=5, price="35.00"),
+        sale(5, "2026-12-02", product="Modelo B", qty=25, price="25.00"),
+    ]
+    report = build_report([o], sales)
+    assert sum(r.cost for r in report.sales) == D("916.00")
+    assert report.profit == D("534.00")
     assert [(s.name, s.orders, s.units) for s in report.suppliers] == [("Fornecedor", 1, 46)]
 
 
