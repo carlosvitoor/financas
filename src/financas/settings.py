@@ -21,6 +21,7 @@ class SourcesSettings(BaseModel):
     mercado_livre: Path = Path("data/mercado-livre")  # planilha de vendas (vendas.xlsx)
     cartoes: Path = Path("data/cartoes")  # uma pasta por cartão com as faturas em PDF
     conta: Path = Path("data/conta")  # uma pasta por banco com os extratos da conta em PDF
+    revenda: Path = Path("data/revenda")  # pedidos e vendas da revenda (revenda.json), registrados pela tela
 
 
 class PayrollSettings(BaseModel):
@@ -64,6 +65,7 @@ class Settings(BaseModel):
         settings.sources.mercado_livre = _resolve(settings.sources.mercado_livre)
         settings.sources.cartoes = _resolve(settings.sources.cartoes)
         settings.sources.conta = _resolve(settings.sources.conta)
+        settings.sources.revenda = _resolve(settings.sources.revenda)
         return settings
 
 

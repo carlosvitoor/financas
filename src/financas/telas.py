@@ -1,6 +1,6 @@
 """Registro das telas do sistema completo: junta as portas dos assuntos e da camada de análise.
 
-Cada assunto (Trabalho, Gastos, Mercado Livre) e a análise entregam as telas já ligadas ao que
+Cada assunto (Trabalho, Gastos, Mercado Livre, Revenda) e a análise entregam as telas já ligadas ao que
 publicam (`flows` para Entradas x Saídas, `datasets` para Monte sua visão). Aqui só se decide
 quais entram e em que ordem aparecem no menu. Tela nova: publique o SPEC na porta e inclua-o em _ORDER.
 """
@@ -20,6 +20,7 @@ from financas.gastos.api import CATEGORIAS_SPEC as CATEGORIAS
 from financas.gastos.api import CONTA_SPEC as CONTA
 from financas.gastos.api import FIXAS_SPEC as FIXAS
 from financas.mercado_livre.api import MERCADO_LIVRE_SPEC as MERCADO_LIVRE
+from financas.revenda.api import REVENDA_SPEC as REVENDA
 from financas.trabalho.api import BANCO_HORAS_SPEC as BANCO_HORAS
 from financas.trabalho.api import FGTS_SPEC as FGTS
 from financas.trabalho.api import SALARIO_SPEC as SALARIO
@@ -35,6 +36,7 @@ _ORDER = (
     SALARIO,
     BANCO_HORAS,
     MERCADO_LIVRE,
+    REVENDA,
     NEGOCIOS,
     CARTOES,
     CONTA,

@@ -57,6 +57,7 @@ def watched_paths(settings) -> list[Path]:
         s.mercado_livre,
         s.cartoes,
         s.conta,
+        s.revenda,
         s.processed.parent / "categorias.json",
     ]
 

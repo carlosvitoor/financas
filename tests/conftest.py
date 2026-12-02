@@ -65,6 +65,7 @@ def make_client(tmp_path, with_data=True, create_folders=True, projection=False)
                     "mercado_livre": str(tmp_path / "mercado-livre"),
                     "cartoes": str(tmp_path / "cartoes"),
                     "conta": str(tmp_path / "conta"),
+                    "revenda": str(tmp_path / "revenda"),
                 },
                 "payroll": {"salary": "9200", "dsr_pct": "20", "ir_pct": "27.5"},
                 "open_browser": False,

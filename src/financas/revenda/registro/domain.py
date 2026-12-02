@@ -1,0 +1,214 @@
+"""Revenda: pedidos aos fornecedores, vendas aos clientes e o lucro que sai disso.
+
+Regras:
+- custo por unidade de um produto = tudo o que foi pago nos pedidos dele (itens + frete) / unidades pedidas;
+- recebido de uma venda = preço por unidade x quantidade + frete cobrado do cliente;
+- lucro de uma venda = recebido - quantidade x custo por unidade do produto;
+- em mãos = unidades pedidas - unidades vendidas.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+ZERO = Decimal("0")
+CENT = Decimal("0.01")
+
+
+def _key(name: str) -> str:
+    """Mesmo produto/pessoa escrito com maiúsculas ou espaços diferentes."""
+    return " ".join(name.split()).casefold()
+
+
+@dataclass(frozen=True)
+class Order:
+    """Pedido a um fornecedor."""
+
+    id: int
+    day: date
+    supplier: str
+    product: str
+    quantity: int
+    unit_cost: Decimal
+    freight: Decimal  # frete pago ao fornecedor
+    note: str = ""
+
+    @property
+    def total(self) -> Decimal:
+        return self.unit_cost * self.quantity + self.freight
+
+
+@dataclass(frozen=True)
+class Sale:
+    """Venda a um cliente (recebida por Pix: o nome do cliente é quem fez o Pix)."""
+
+    id: int
+    day: date
+    customer: str
+    product: str
+    quantity: int
+    unit_price: Decimal
+    freight: Decimal  # frete cobrado do cliente
+    note: str = ""
+
+    @property
+    def received(self) -> Decimal:
+        return self.unit_price * self.quantity + self.freight
+
+
+@dataclass
+class ProductLine:
+    name: str
+    ordered: int = 0
+    sold: int = 0
+    spent: Decimal = ZERO  # itens + frete dos pedidos
+    received: Decimal = ZERO
+    sold_value: Decimal = ZERO  # preço x quantidade das vendas, sem o frete
+    last_order: date | None = None
+    last_sale: date | None = None
+
+    @property
+    def avg_price(self) -> Decimal | None:
+        return (self.sold_value / self.sold).quantize(CENT) if self.sold else None
+
+    @property
+    def on_hand(self) -> int:
+        return self.ordered - self.sold
+
+    @property
+    def unit_cost(self) -> Decimal | None:
+        return (self.spent / self.ordered).quantize(CENT) if self.ordered else None
+
+    @property
+    def stock_value(self) -> Decimal:
+        return (self.unit_cost or ZERO) * max(self.on_hand, 0)
+
+
+@dataclass
+class SupplierLine:
+    name: str
+    orders: int = 0
+    units: int = 0
+    spent: Decimal = ZERO
+    freight: Decimal = ZERO
+    last_order: date | None = None
+
+
+@dataclass
+class CustomerLine:
+    name: str
+    sales: int = 0
+    units: int = 0
+    received: Decimal = ZERO
+    profit: Decimal = ZERO
+    last_sale: date | None = None
+
+
+@dataclass
+class MonthLine:
+    month: str
+    spent: Decimal = ZERO  # pedidos do mês (itens + frete)
+    received: Decimal = ZERO
+    profit: Decimal = ZERO  # lucro das vendas do mês
+    sales: int = 0
+    units: int = 0
+
+
+@dataclass(frozen=True)
+class SaleResult:
+    sale: Sale
+    cost: Decimal  # quantidade x custo por unidade
+    profit: Decimal
+    unknown_cost: bool  # produto sem pedido: custo ainda desconhecido
+
+
+@dataclass
+class ResaleReport:
+    orders: list[Order]
+    sales: list[SaleResult]
+    products: list[ProductLine]
+    suppliers: list[SupplierLine]
+    customers: list[CustomerLine]
+    months: list[MonthLine]
+    problems: list[str] = field(default_factory=list)
+
+    @property
+    def profit(self) -> Decimal:
+        return sum((s.profit for s in self.sales), ZERO)
+
+    @property
+    def received(self) -> Decimal:
+        return sum((s.sale.received for s in self.sales), ZERO)
+
+    @property
+    def spent(self) -> Decimal:
+        return sum((o.total for o in self.orders), ZERO)
+
+
+def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
+    products: dict[str, ProductLine] = {}
+    suppliers: dict[str, SupplierLine] = {}
+    customers: dict[str, CustomerLine] = {}
+    months: dict[str, MonthLine] = defaultdict(lambda: MonthLine(""))
+
+    def product(name: str) -> ProductLine:
+        return products.setdefault(_key(name), ProductLine(" ".join(name.split())))
+
+    for o in sorted(orders, key=lambda x: (x.day, x.id)):
+        p = product(o.product)
+        p.ordered += o.quantity
+        p.spent += o.total
+        p.last_order = o.day
+        s = suppliers.setdefault(_key(o.supplier), SupplierLine(" ".join(o.supplier.split())))
+        s.orders += 1
+        s.units += o.quantity
+        s.spent += o.total
+        s.freight += o.freight
+        s.last_order = o.day
+        months[o.day.strftime("%Y-%m")].spent += o.total
+
+    results = []
+    for sale in sorted(sales, key=lambda x: (x.day, x.id)):
+        p = product(sale.product)
+        p.sold += sale.quantity
+        p.received += sale.received
+        p.sold_value += sale.unit_price * sale.quantity
+        p.last_sale = sale.day
+        unit_cost = p.unit_cost
+        cost = (unit_cost or ZERO) * sale.quantity
+        result = SaleResult(sale, cost, sale.received - cost, unit_cost is None)
+        results.append(result)
+        c = customers.setdefault(_key(sale.customer), CustomerLine(" ".join(sale.customer.split())))
+        c.sales += 1
+        c.units += sale.quantity
+        c.received += sale.received
+        c.profit += result.profit
+        c.last_sale = sale.day
+        m = months[sale.day.strftime("%Y-%m")]
+        m.received += sale.received
+        m.profit += result.profit
+        m.sales += 1
+        m.units += sale.quantity
+
+    for month, line in months.items():
+        line.month = month
+    problems = [
+        f"{p.name}: {p.sold} vendido(s) e só {p.ordered} pedido(s). Registre o pedido que falta."
+        for p in products.values()
+        if p.ordered and p.on_hand < 0  # produto sem nenhum pedido tem aviso próprio, abaixo
+    ]
+    unknown = sorted({r.sale.product for r in results if r.unknown_cost})
+    if unknown:
+        problems.append(f"Sem pedido registrado, o custo fica zerado e o lucro sai maior: {', '.join(unknown)}.")
+    return ResaleReport(
+        orders=sorted(orders, key=lambda x: (x.day, x.id), reverse=True),
+        sales=sorted(results, key=lambda r: (r.sale.day, r.sale.id), reverse=True),
+        products=sorted(products.values(), key=lambda p: p.name.casefold()),
+        suppliers=sorted(suppliers.values(), key=lambda s: -s.spent),
+        customers=sorted(customers.values(), key=lambda c: -c.received),
+        months=[months[k] for k in sorted(months)],
+        problems=problems,
+    )

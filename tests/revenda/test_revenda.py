@@ -1,0 +1,223 @@
+"""Revenda: pedidos aos fornecedores, vendas aos clientes e o lucro (dados sintéticos)."""
+
+import json
+from datetime import date
+from decimal import Decimal as D
+
+import pytest
+from fastapi.testclient import TestClient
+
+from conftest import make_client
+from financas.app import create_app
+from financas.revenda import __main__ as entry
+from financas.revenda.api import SPECS
+from financas.revenda.registro.domain import Order, Sale, build_report
+from financas.revenda.registro.service import InvalidRecordError, RecordNotFoundError, ResaleService
+from financas.revenda.registro.store import ResaleStore
+from financas.settings import Settings
+
+TODAY = date(2026, 11, 20)
+
+
+def order(i, day, product="Chaveiro 3D", qty=10, cost="6.00", freight="20.00", supplier="Loja Exemplo"):
+    return Order(i, date.fromisoformat(day), supplier, product, qty, D(cost), D(freight))
+
+
+def sale(i, day, customer="Ana Exemplo", product="Chaveiro 3D", qty=1, price="15.00", freight="10.00"):
+    return Sale(i, date.fromisoformat(day), customer, product, qty, D(price), D(freight))
+
+
+# ---- regras -------------------------------------------------------------------------------
+
+
+def test_unit_cost_includes_the_order_freight_and_profit_uses_it():
+    # 10 x 6,00 + 20,00 de frete = 80,00 -> 8,00 por unidade
+    report = build_report(
+        [order(1, "2026-10-01")],
+        [sale(2, "2026-10-05", qty=2, price="15.00"), sale(3, "2026-11-02", customer="Bruno Exemplo", price="12.00")],
+    )
+    [product] = report.products
+    assert (product.ordered, product.sold, product.on_hand, product.unit_cost) == (10, 3, 7, D("8.00"))
+    assert product.avg_price == D("14.00")  # (2 x 15 + 12) / 3
+    assert product.stock_value == D("56.00")
+    # venda 1: 2 x 15 + 10 de frete = 40 recebido, custo 16 -> lucro 24; venda 2: 22 - 8 = 14
+    assert [(r.sale.received, r.cost, r.profit) for r in report.sales] == [
+        (D("22.00"), D("8.00"), D("14.00")),
+        (D("40.00"), D("16.00"), D("24.00")),
+    ]
+    assert (report.profit, report.received, report.spent) == (D("38.00"), D("62.00"), D("80.00"))
+    assert [(m.month, m.spent, m.received, m.profit) for m in report.months] == [
+        ("2026-10", D("80.00"), D("40.00"), D("24.00")),
+        ("2026-11", D("0"), D("22.00"), D("14.00")),
+    ]
+    assert report.problems == []
+
+
+def test_same_names_with_different_case_are_grouped():
+    report = build_report(
+        [
+            order(1, "2026-10-01", supplier="Loja Exemplo"),
+            order(2, "2026-10-09", product="chaveiro  3d", supplier="loja exemplo"),
+        ],
+        [sale(3, "2026-10-10", customer="ANA EXEMPLO"), sale(4, "2026-10-11")],
+    )
+    assert [(p.name, p.ordered) for p in report.products] == [("Chaveiro 3D", 20)]
+    assert [(s.name, s.orders, s.spent, s.freight) for s in report.suppliers] == [
+        ("Loja Exemplo", 2, D("160.00"), D("40.00"))
+    ]
+    assert [(c.name, c.sales, c.received) for c in report.customers] == [("ANA EXEMPLO", 2, D("50.00"))]
+
+
+def test_selling_more_than_ordered_or_without_order_is_flagged():
+    report = build_report(
+        [order(1, "2026-10-01", qty=1, freight="0")],
+        [sale(2, "2026-10-02", qty=2), sale(3, "2026-10-03", product="Ímã")],
+    )
+    assert report.problems == [
+        "Chaveiro 3D: 2 vendido(s) e só 1 pedido(s). Registre o pedido que falta.",
+        "Sem pedido registrado, o custo fica zerado e o lucro sai maior: Ímã.",
+    ]
+    magnet = next(r for r in report.sales if r.sale.product == "Ímã")
+    assert (magnet.unknown_cost, magnet.cost, magnet.profit) == (True, D("0"), D("25.00"))
+
+
+# ---- casos de uso e arquivo ---------------------------------------------------------------
+
+
+@pytest.fixture
+def service(tmp_path):
+    return ResaleService(ResaleStore(tmp_path / "revenda"), TODAY)
+
+
+def test_records_are_saved_with_their_own_ids(service, tmp_path):
+    o = service.add_order(" Loja  Exemplo ", "Chaveiro 3D", 10, "6,00", "20,00", date(2026, 11, 1), " lote 1 ")
+    s = service.add_sale("Ana Exemplo", "Chaveiro 3D", 2, "R$ 15,00")
+    assert (o.id, o.supplier, o.note) == (1, "Loja Exemplo", "lote 1")
+    assert (s.id, s.day, s.freight, s.received) == (2, TODAY, D("10.00"), D("40.00"))  # frete padrão de R$ 10
+    assert service.add_sale("Bruno Exemplo", "Chaveiro 3D", 1, "15", "0").freight == D("0.00")
+    orders, sales = service.store.load()
+    assert [x.id for x in orders] == [1]
+    assert [x.id for x in sales] == [2, 3]
+    assert json.loads((tmp_path / "revenda" / "revenda.json").read_text(encoding="utf-8"))["proximo_id"] == 4
+
+    service.remove("vendas", 2)
+    assert [x.id for x in service.store.load()[1]] == [3]
+    with pytest.raises(RecordNotFoundError):
+        service.remove("vendas", 2)
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (("", "Chaveiro", 1, "6", "0"), "Informe o fornecedor."),
+        (("Loja", " ", 1, "6", "0"), "Informe o produto."),
+        (("Loja", "Chaveiro", 0, "6", "0"), "A quantidade deve ser maior que zero."),
+        (("Loja", "Chaveiro", 1, "seis", "0"), "Valor de custo por unidade inválido. Use, por exemplo, 12,50."),
+        (("Loja", "Chaveiro", 1, "6", "-1"), "O frete não pode ser negativo."),
+        (("Loja", "Chaveiro", 1, "6", "0", date(2026, 11, 21)), "A data não pode ser no futuro."),
+    ],
+)
+def test_invalid_orders_are_refused(service, args, message):
+    with pytest.raises(InvalidRecordError, match=message):
+        service.add_order(*args)
+
+
+def test_invalid_sale_is_refused(service):
+    with pytest.raises(InvalidRecordError, match=r"Informe o cliente\."):
+        service.add_sale(" ", "Chaveiro", 1, "15")
+
+
+# ---- API ----------------------------------------------------------------------------------
+
+
+def test_api_registers_orders_and_sales_and_summarizes(tmp_path):
+    client = make_client(tmp_path)
+    empty = client.get("/api/revenda/resumo").json()
+    assert (empty["totals"]["orders"], empty["totals"]["sales"], empty["default_freight"]) == (0, 0, 10.0)
+
+    saved = client.post(
+        "/api/revenda/pedidos",
+        json={
+            "fornecedor": "Loja Exemplo",
+            "produto": "Chaveiro 3D",
+            "quantidade": 10,
+            "custo_unitario": "6,00",
+            "frete": "20,00",
+            "data": "2026-11-01",
+        },
+    )
+    assert saved.json() == {"message": "Pedido registrado: 10x Chaveiro 3D de Loja Exemplo, total R$ 80,00."}
+    saved = client.post(
+        "/api/revenda/vendas",
+        json={
+            "cliente": "Ana Exemplo",
+            "produto": "Chaveiro 3D",
+            "quantidade": 2,
+            "preco_unitario": "15,00",
+            "data": "2026-11-02",
+        },
+    )
+    assert saved.json() == {"message": "Venda registrada: 2x Chaveiro 3D para Ana Exemplo, recebido R$ 40,00."}
+
+    body = client.get("/api/revenda/resumo").json()  # o resumo muda logo depois de salvar (sem cache velho)
+    t = body["totals"]
+    assert (t["profit"], t["received"], t["spent"], t["on_hand"], t["stock_value"], t["cash"]) == (
+        24.0,
+        40.0,
+        80.0,
+        8,
+        64.0,
+        -40.0,
+    )
+    assert (t["freight_charged"], t["freight_paid"], t["units_ordered"], t["units_sold"]) == (10.0, 20.0, 10, 2)
+    assert t["margin_pct"] == 60.0
+    assert body["products"][0]["avg_price"] == 15.0
+    assert body["customers"][0] == {
+        "name": "Ana Exemplo",
+        "sales": 1,
+        "units": 2,
+        "received": 40.0,
+        "profit": 24.0,
+        "last_sale": "2026-11-02",
+    }
+
+    sale_id = body["sales"][0]["id"]
+    assert client.delete(f"/api/revenda/vendas/{sale_id}").json() == {"message": "Venda apagada."}
+    assert client.delete(f"/api/revenda/vendas/{sale_id}").status_code == 404
+    order_id = body["orders"][0]["id"]
+    assert client.delete(f"/api/revenda/pedidos/{order_id}").json() == {"message": "Pedido apagado."}
+    assert client.get("/api/revenda/resumo").json()["totals"]["orders"] == 0
+
+
+def test_api_refuses_invalid_input(tmp_path):
+    response = make_client(tmp_path).post(
+        "/api/revenda/vendas", json={"cliente": "Ana", "produto": "Chaveiro", "preco_unitario": "abc"}
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["message"] == "Valor de preço por unidade inválido. Use, por exemplo, 12,50."
+
+
+# ---- roda sozinho -------------------------------------------------------------------------
+
+
+def test_revenda_runs_alone(tmp_path, monkeypatch):
+    config = tmp_path / "settings.json"
+    config.write_text(
+        json.dumps(
+            {
+                "sources": {"revenda": str(tmp_path / "revenda"), "processed": str(tmp_path / "processado")},
+                "open_browser": False,
+            }
+        )
+    )
+    client = TestClient(create_app(Settings.load(config), modules=SPECS))
+    assert [m["id"] for m in client.get("/api/modules").json()] == ["revenda"]
+    assert client.get("/api/revenda/resumo").status_code == 200
+    assert client.get("/api/mercado-livre/resumo").status_code == 404
+
+    served = {}
+    monkeypatch.setattr(entry.uvicorn, "run", lambda app, **options: served.update(app=app, **options))
+    monkeypatch.setattr("sys.argv", ["financas.revenda", "--config", str(config), "--porta", "9126"])
+    entry.main()
+    assert served["port"] == 9126
+    assert [m.id for m in served["app"].state.modules] == ["revenda"]

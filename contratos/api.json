@@ -2801,6 +2801,599 @@
         "title": "RenameIn",
         "type": "object"
       },
+      "ResaleCustomerOut": {
+        "properties": {
+          "last_sale": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sale"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "profit": {
+            "title": "Profit",
+            "type": "number"
+          },
+          "received": {
+            "title": "Received",
+            "type": "number"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "integer"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "sales",
+          "units",
+          "received",
+          "profit",
+          "last_sale"
+        ],
+        "title": "ResaleCustomerOut",
+        "type": "object"
+      },
+      "ResaleMonthOut": {
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "profit": {
+            "title": "Profit",
+            "type": "number"
+          },
+          "received": {
+            "title": "Received",
+            "type": "number"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "integer"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "number"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "spent",
+          "received",
+          "profit",
+          "sales",
+          "units"
+        ],
+        "title": "ResaleMonthOut",
+        "type": "object"
+      },
+      "ResaleOrderIn": {
+        "properties": {
+          "custo_unitario": {
+            "title": "Custo Unitario",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "fornecedor": {
+            "title": "Fornecedor",
+            "type": "string"
+          },
+          "frete": {
+            "default": "0",
+            "title": "Frete",
+            "type": "string"
+          },
+          "observacao": {
+            "default": "",
+            "title": "Observacao",
+            "type": "string"
+          },
+          "produto": {
+            "title": "Produto",
+            "type": "string"
+          },
+          "quantidade": {
+            "default": 1,
+            "title": "Quantidade",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fornecedor",
+          "produto",
+          "custo_unitario"
+        ],
+        "title": "ResaleOrderIn",
+        "type": "object"
+      },
+      "ResaleOrderOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "freight": {
+            "title": "Freight",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "supplier": {
+            "title": "Supplier",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          },
+          "unit_cost": {
+            "title": "Unit Cost",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "day",
+          "supplier",
+          "product",
+          "quantity",
+          "unit_cost",
+          "freight",
+          "total",
+          "note"
+        ],
+        "title": "ResaleOrderOut",
+        "type": "object"
+      },
+      "ResaleProductOut": {
+        "properties": {
+          "avg_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Price"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_hand": {
+            "title": "On Hand",
+            "type": "integer"
+          },
+          "ordered": {
+            "title": "Ordered",
+            "type": "integer"
+          },
+          "sold": {
+            "title": "Sold",
+            "type": "integer"
+          },
+          "stock_value": {
+            "title": "Stock Value",
+            "type": "number"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
+          }
+        },
+        "required": [
+          "name",
+          "ordered",
+          "sold",
+          "on_hand",
+          "unit_cost",
+          "avg_price",
+          "stock_value"
+        ],
+        "title": "ResaleProductOut",
+        "type": "object"
+      },
+      "ResaleSaleIn": {
+        "properties": {
+          "cliente": {
+            "title": "Cliente",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "frete": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frete"
+          },
+          "observacao": {
+            "default": "",
+            "title": "Observacao",
+            "type": "string"
+          },
+          "preco_unitario": {
+            "title": "Preco Unitario",
+            "type": "string"
+          },
+          "produto": {
+            "title": "Produto",
+            "type": "string"
+          },
+          "quantidade": {
+            "default": 1,
+            "title": "Quantidade",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cliente",
+          "produto",
+          "preco_unitario"
+        ],
+        "title": "ResaleSaleIn",
+        "type": "object"
+      },
+      "ResaleSaleOut": {
+        "properties": {
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          },
+          "customer": {
+            "title": "Customer",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "freight": {
+            "title": "Freight",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "profit": {
+            "title": "Profit",
+            "type": "number"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "number"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "number"
+          },
+          "unknown_cost": {
+            "title": "Unknown Cost",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "day",
+          "customer",
+          "product",
+          "quantity",
+          "unit_price",
+          "freight",
+          "received",
+          "cost",
+          "profit",
+          "unknown_cost",
+          "note"
+        ],
+        "title": "ResaleSaleOut",
+        "type": "object"
+      },
+      "ResaleSavedOut": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ResaleSavedOut",
+        "type": "object"
+      },
+      "ResaleSummaryOut": {
+        "properties": {
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleCustomerOut"
+            },
+            "title": "Customers",
+            "type": "array"
+          },
+          "default_freight": {
+            "title": "Default Freight",
+            "type": "number"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleMonthOut"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleOrderOut"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleProductOut"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleSaleOut"
+            },
+            "title": "Sales",
+            "type": "array"
+          },
+          "suppliers": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleSupplierOut"
+            },
+            "title": "Suppliers",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ResaleTotalsOut"
+          }
+        },
+        "required": [
+          "today",
+          "default_freight",
+          "problems",
+          "totals",
+          "months",
+          "products",
+          "suppliers",
+          "customers",
+          "orders",
+          "sales"
+        ],
+        "title": "ResaleSummaryOut",
+        "type": "object"
+      },
+      "ResaleSupplierOut": {
+        "properties": {
+          "freight": {
+            "title": "Freight",
+            "type": "number"
+          },
+          "last_order": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Order"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "number"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "orders",
+          "units",
+          "spent",
+          "freight",
+          "last_order"
+        ],
+        "title": "ResaleSupplierOut",
+        "type": "object"
+      },
+      "ResaleTotalsOut": {
+        "properties": {
+          "cash": {
+            "title": "Cash",
+            "type": "number"
+          },
+          "freight_charged": {
+            "title": "Freight Charged",
+            "type": "number"
+          },
+          "freight_paid": {
+            "title": "Freight Paid",
+            "type": "number"
+          },
+          "margin_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Pct"
+          },
+          "on_hand": {
+            "title": "On Hand",
+            "type": "integer"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "profit": {
+            "title": "Profit",
+            "type": "number"
+          },
+          "received": {
+            "title": "Received",
+            "type": "number"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "integer"
+          },
+          "sold_cost": {
+            "title": "Sold Cost",
+            "type": "number"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "number"
+          },
+          "stock_value": {
+            "title": "Stock Value",
+            "type": "number"
+          },
+          "units_ordered": {
+            "title": "Units Ordered",
+            "type": "integer"
+          },
+          "units_sold": {
+            "title": "Units Sold",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "profit",
+          "received",
+          "freight_charged",
+          "sold_cost",
+          "sales",
+          "units_sold",
+          "orders",
+          "units_ordered",
+          "spent",
+          "freight_paid",
+          "on_hand",
+          "stock_value",
+          "cash",
+          "margin_pct"
+        ],
+        "title": "ResaleTotalsOut",
+        "type": "object"
+      },
       "ReserveOut": {
         "properties": {
           "contribution": {
@@ -8371,6 +8964,193 @@
         "summary": "Summary",
         "tags": [
           "patrimonio"
+        ]
+      }
+    },
+    "/api/revenda/pedidos": {
+      "post": {
+        "operationId": "add_order_api_revenda_pedidos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResaleOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResaleSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Order",
+        "tags": [
+          "revenda"
+        ]
+      }
+    },
+    "/api/revenda/pedidos/{record_id}": {
+      "delete": {
+        "operationId": "remove_order_api_revenda_pedidos__record_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResaleSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Order",
+        "tags": [
+          "revenda"
+        ]
+      }
+    },
+    "/api/revenda/resumo": {
+      "get": {
+        "operationId": "summary_api_revenda_resumo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResaleSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Summary",
+        "tags": [
+          "revenda"
+        ]
+      }
+    },
+    "/api/revenda/vendas": {
+      "post": {
+        "operationId": "add_sale_api_revenda_vendas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResaleSaleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResaleSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Sale",
+        "tags": [
+          "revenda"
+        ]
+      }
+    },
+    "/api/revenda/vendas/{record_id}": {
+      "delete": {
+        "operationId": "remove_sale_api_revenda_vendas__record_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResaleSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Sale",
+        "tags": [
+          "revenda"
         ]
       }
     },

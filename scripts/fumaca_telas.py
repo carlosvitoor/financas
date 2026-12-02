@@ -66,13 +66,55 @@ def write_sample_timesheet(folder: Path) -> None:
     book.save(folder / "ponto-ficticio.xlsx")
 
 
+def write_sample_resale(folder: Path) -> None:
+    """Revenda fictícia: um pedido e duas vendas, para a tela desenhar números, gráfico e tabelas."""
+    today = date.today()
+    data = {
+        "proximo_id": 4,
+        "pedidos": [
+            {
+                "id": 1,
+                "data": (today - timedelta(days=40)).isoformat(),
+                "fornecedor": "Loja Exemplo",
+                "produto": "Chaveiro 3D",
+                "quantidade": 10,
+                "custo_unitario": "6.00",
+                "frete": "20.00",
+            },
+        ],
+        "vendas": [
+            {
+                "id": 2,
+                "data": (today - timedelta(days=35)).isoformat(),
+                "cliente": "Ana Exemplo",
+                "produto": "Chaveiro 3D",
+                "quantidade": 2,
+                "preco_unitario": "15.00",
+                "frete": "10.00",
+            },
+            {
+                "id": 3,
+                "data": today.isoformat(),
+                "cliente": "Bruno Exemplo",
+                "produto": "Chaveiro 3D",
+                "quantidade": 1,
+                "preco_unitario": "12.00",
+                "frete": "10.00",
+            },
+        ],
+    }
+    (folder / "revenda.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
 def sample_settings(workdir: Path) -> Settings:
     folders = {
-        name: workdir / name for name in ("ponto", "holerites", "processado", "mercado-livre", "cartoes", "conta")
+        name: workdir / name
+        for name in ("ponto", "holerites", "processado", "mercado-livre", "cartoes", "conta", "revenda")
     }
     for folder in folders.values():
         folder.mkdir(parents=True)
     write_sample_timesheet(folders["ponto"])
+    write_sample_resale(folders["revenda"])
     config = workdir / "settings.json"
     sources = {
         "timesheets": folders["ponto"],
@@ -81,6 +123,7 @@ def sample_settings(workdir: Path) -> Settings:
         "mercado_livre": folders["mercado-livre"],
         "cartoes": folders["cartoes"],
         "conta": folders["conta"],
+        "revenda": folders["revenda"],
     }
     config.write_text(
         json.dumps(

@@ -45,6 +45,7 @@ def test_modules_and_sources(tmp_path):
             "group": "Entradas",
             "page": "/telas/mercado_livre/mercado-livre/page.js",
         },
+        {"id": "revenda", "title": "Revenda", "group": "Entradas", "page": "/telas/revenda/revenda/page.js"},
         {"id": "negocios", "title": "Negócios", "group": "Entradas", "page": "/telas/analise/negocios/page.js"},
         {"id": "cartoes", "title": "Cartões", "group": "Saídas", "page": "/telas/gastos/cartoes/page.js"},
         {"id": "conta", "title": "Conta corrente", "group": "Saídas", "page": "/telas/gastos/conta/page.js"},
