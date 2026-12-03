@@ -264,7 +264,7 @@ function orderForm(data, act) {
   const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
   const unitCost = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
   const freight = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
-  const day = h("input", { type: "date", value: data.today, max: data.today });
+  const day = h("input", { type: "date", value: data.today }); // pedido pode ser para um dia futuro
   const note = h("input", { type: "text", placeholder: "opcional" });
   const summary = preview();
   const errors = errorBox();

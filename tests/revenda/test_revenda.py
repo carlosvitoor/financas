@@ -114,7 +114,6 @@ def test_records_are_saved_with_their_own_ids(service, tmp_path):
         (("Loja", "Chaveiro", 0, "6", "0"), "A quantidade deve ser maior que zero."),
         (("Loja", "Chaveiro", 1, "seis", "0"), "Valor de custo por unidade inválido. Use, por exemplo, 12,50."),
         (("Loja", "Chaveiro", 1, "6", "-1"), "O frete não pode ser negativo."),
-        (("Loja", "Chaveiro", 1, "6", "0", date(2026, 11, 21)), "A data não pode ser no futuro."),
     ],
 )
 def test_invalid_orders_are_refused(service, args, message):
@@ -125,6 +124,23 @@ def test_invalid_orders_are_refused(service, args, message):
 def test_invalid_sale_is_refused(service):
     with pytest.raises(InvalidRecordError, match=r"Informe o cliente\."):
         service.add_sale(" ", "Chaveiro", 1, "15")
+    with pytest.raises(InvalidRecordError, match=r"A data não pode ser no futuro\."):
+        service.add_sale("Ana", "Chaveiro", 1, "15", None, date(2026, 11, 21))
+
+
+def test_order_can_be_scheduled_for_a_future_day(service):
+    """Pedido combinado com o fornecedor para daqui a dois dias."""
+    assert service.add_order("Loja", "Chaveiro", 1, "6", "0", date(2026, 11, 22)).day == date(2026, 11, 22)
+
+
+def test_selling_everything_costs_exactly_what_was_paid():
+    """36 unidades a 16,00 + 23,48 de frete = 599,48: custo por unidade 16,6522..., sem sobra de centavos."""
+    orders = [order(1, "2026-12-04", qty=36, cost="16.00", freight="23.48")]
+    sales = [sale(2, "2026-12-02", qty=6), sale(3, "2026-12-02", qty=5), sale(4, "2026-12-02", qty=25)]
+    report = build_report(orders, sales)
+    assert sorted(r.cost for r in report.sales) == [D("83.26"), D("99.91"), D("416.31")]
+    assert sum(r.cost for r in report.sales) == D("599.48")
+    assert report.products[0].unit_cost == D("16.65")  # só para mostrar
 
 
 # ---- API ----------------------------------------------------------------------------------
