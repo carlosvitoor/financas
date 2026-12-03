@@ -15,9 +15,18 @@ from financas.trabalho.holerites.readers import READERS
 
 
 class PayslipRepository:
-    def __init__(self, source: FolderSource, cache: FileCache[Payslip | None]) -> None:
+    def __init__(self, source: FolderSource, cache: FileCache[Payslip | None], since: date | None = None) -> None:
         self._source = source
         self._cache = cache
+        self._since = since  # recibos pagos antes disso não contam
+
+    def _read(self, file: SourceFile) -> Payslip | None:
+        payslip = self._cache.get(file.path, READERS.read_if_known)
+        if payslip is None or self._since is None:
+            return payslip
+        if payslip.paid_on:
+            return payslip if payslip.paid_on >= self._since else None
+        return payslip if payslip.competence >= f"{self._since:%Y-%m}" else None
 
     @property
     def source(self) -> FolderSource:
@@ -27,7 +36,7 @@ class PayslipRepository:
         """Todos os recibos da pasta, sem repetir o mesmo recibo salvo em dois arquivos."""
         unique: dict[tuple, Payslip] = {}
         for file in self._source.files():
-            payslip = self._cache.get(file.path, READERS.read_if_known)
+            payslip = self._read(file)
             if payslip:
                 key = (payslip.kind, payslip.competence, payslip.paid_on, payslip.net, payslip.gross_total)
                 unique[key] = payslip
@@ -38,7 +47,7 @@ class PayslipRepository:
         by_competence: dict[str, Payslip] = {}
         used: list[SourceFile] = []
         for file in self._source.files():
-            payslip = self._cache.get(file.path, READERS.read_if_known)
+            payslip = self._read(file)
             if payslip and payslip.kind is PayslipKind.FOLHA:
                 by_competence[payslip.competence] = payslip
                 used.append(file)
