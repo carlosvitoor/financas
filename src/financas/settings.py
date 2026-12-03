@@ -45,6 +45,8 @@ class BankHoursSettings(BaseModel):
 
 
 class Settings(BaseModel):
+    # Começo dos dados: o que é de antes fica nas pastas, mas o sistema não lê nem usa.
+    start: date | None = None
     host: str = "127.0.0.1"
     port: int = 8765
     open_browser: bool = True
