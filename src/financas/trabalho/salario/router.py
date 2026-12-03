@@ -28,6 +28,7 @@ def get_service(ctx: AppContext = Depends(get_context)) -> SalarioService:
         bank_payments=bank_payments,
         today=date.today(),
         december_payday=ctx.settings.payroll.december_payday,
+        since=ctx.settings.start,
     )
 
 
