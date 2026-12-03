@@ -8,10 +8,9 @@ from pydantic import BaseModel
 
 
 class ResaleTotalsOut(BaseModel):
-    profit: float  # lucro das vendas
-    kept_units: int  # unidades que ficaram para você
-    kept_cost: float  # custo delas, que sai do lucro
-    pocket: float  # sobrou no bolso = lucro das vendas - custo do que ficou para você
+    profit: float  # lucro: vendas a clientes menos o custo do que ficou com você
+    for_me_units: int  # unidades que ficaram com você (cliente "Eu")
+    for_me_cost: float  # custo delas, já descontado do lucro
     received: float  # tudo que os clientes pagaram (produto + frete)
     freight_charged: float  # frete cobrado dos clientes
     sold_cost: float  # custo das unidades vendidas
@@ -21,7 +20,8 @@ class ResaleTotalsOut(BaseModel):
     units_ordered: int
     spent: float  # tudo que foi pago nos pedidos (itens + frete)
     freight_paid: float  # frete pago aos fornecedores
-    on_hand: int  # sem destino: pedidas e ainda não vendidas nem suas
+    on_hand: int  # unidades que ainda estão com você
+    stock_value: float  # em mãos x custo por unidade
     cash: float  # recebido - gasto nos pedidos (o dinheiro que já voltou)
     margin_pct: float | None  # lucro / recebido
 
@@ -30,10 +30,10 @@ class ResaleProductOut(BaseModel):
     name: str
     ordered: int
     sold: int
-    kept: int  # ficaram para você
-    on_hand: int  # sem destino (negativo: falta registrar pedido)
+    on_hand: int
     unit_cost: float | None  # itens + frete dos pedidos / unidades pedidas
     avg_price: float | None  # preço médio por unidade nas vendas (sem frete)
+    stock_value: float
 
 
 class ResaleSupplierOut(BaseModel):
@@ -59,19 +59,9 @@ class ResaleMonthOut(BaseModel):
     spent: float
     received: float
     profit: float
-    kept_cost: float
+    for_me_cost: float
     sales: int
     units: int
-
-
-class ResaleKeepOut(BaseModel):
-    id: int
-    day: dt.date
-    product: str
-    quantity: int
-    cost: float
-    unknown_cost: bool
-    note: str
 
 
 class ResaleOrderItemOut(BaseModel):
@@ -103,12 +93,14 @@ class ResaleSaleOut(BaseModel):
     cost: float
     profit: float
     unknown_cost: bool
+    for_me: bool  # cliente "Eu"
     note: str
 
 
 class ResaleSummaryOut(BaseModel):
     today: dt.date
     default_freight: float  # frete que já vem preenchido na venda
+    self_name: str  # cliente que é você mesmo ("Eu")
     problems: list[str]
     totals: ResaleTotalsOut
     months: list[ResaleMonthOut]
@@ -117,7 +109,6 @@ class ResaleSummaryOut(BaseModel):
     customers: list[ResaleCustomerOut]
     orders: list[ResaleOrderOut]
     sales: list[ResaleSaleOut]
-    kept: list[ResaleKeepOut]  # o que ficou para você
 
 
 class ResaleOrderItemIn(BaseModel):
@@ -138,15 +129,8 @@ class ResaleSaleIn(BaseModel):
     cliente: str
     produto: str
     quantidade: int = 1
-    preco_unitario: str
-    frete: str | None = None  # vazio: o frete padrão (R$ 10)
-    data: dt.date | None = None
-    observacao: str = ""
-
-
-class ResaleKeepIn(BaseModel):
-    produto: str
-    quantidade: int = 1
+    preco_unitario: str = ""  # cliente "Eu" não precisa (fica zero)
+    frete: str | None = None  # vazio: o frete padrão (R$ 10); cliente "Eu": zero
     data: dt.date | None = None
     observacao: str = ""
 

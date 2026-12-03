@@ -134,9 +134,6 @@ a {
 .loss {
   color: var(--danger);
 }
-.warn-text {
-  color: var(--warn);
-}
 .muted {
   color: var(--muted);
 }
@@ -1021,6 +1018,9 @@ ul.fine {
 }
 .form-preview b {
   font-variant-numeric: tabular-nums;
+}
+.field[hidden] {
+  display: none;
 }
 .field {
   display: grid;

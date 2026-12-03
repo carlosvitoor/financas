@@ -7,7 +7,17 @@ from decimal import Decimal
 
 from financas.core.errors import AppError
 from financas.core.money import parse_money
-from financas.revenda.registro.domain import Keep, Order, OrderItem, ResaleReport, Sale, build_report, name_key
+from financas.revenda.registro.domain import (
+    SELF,
+    ZERO,
+    Order,
+    OrderItem,
+    ResaleReport,
+    Sale,
+    build_report,
+    is_self,
+    name_key,
+)
 from financas.revenda.registro.store import ResaleStore
 
 DEFAULT_SALE_FREIGHT = Decimal("10.00")  # frete que você cobra de todo cliente
@@ -94,27 +104,31 @@ class ResaleService:
         customer: str,
         product: str,
         quantity: int,
-        unit_price: object,
+        unit_price: object = "",
         freight: object | None = None,
         day: date | None = None,
         note: str = "",
     ) -> Sale:
+        """Cliente "Eu": ficou com você. Só a quantidade importa; preço e frete são zero (o custo sai do lucro)."""
+        name = _text(customer, "cliente")
+        if is_self(name):
+            name, price, charged = SELF, ZERO, ZERO
+        else:
+            if unit_price is None or not str(unit_price).strip():
+                raise InvalidRecordError("Informe o preço por unidade.")
+            price = _money(unit_price, "preço por unidade")
+            charged = DEFAULT_SALE_FREIGHT if freight is None or freight == "" else _money(freight, "frete")
         sale = Sale(
             0,
             self._day(day),
-            _text(customer, "cliente"),
+            name,
             _text(product, "produto"),
             _quantity(quantity),
-            _money(unit_price, "preço por unidade"),
-            DEFAULT_SALE_FREIGHT if freight is None or freight == "" else _money(freight, "frete"),
+            price,
+            charged,
             note.strip(),
         )
         return self.store.add_sale(sale)
-
-    def add_keep(self, product: str, quantity: int, day: date | None = None, note: str = "") -> Keep:
-        """Unidades de um pedido que ficaram para você. Data futura vale (vem junto com um pedido)."""
-        keep = Keep(0, self._day(day, future=True), _text(product, "produto"), _quantity(quantity), note.strip())
-        return self.store.add_keep(keep)
 
     def remove(self, kind: str, record_id: int) -> None:
         if not self.store.remove(kind, record_id):

@@ -7,13 +7,7 @@ from fastapi import APIRouter, Depends
 from financas.api.deps import get_context
 from financas.context import AppContext
 from financas.revenda.registro.presenter import present
-from financas.revenda.registro.schemas import (
-    ResaleKeepIn,
-    ResaleOrderIn,
-    ResaleSaleIn,
-    ResaleSavedOut,
-    ResaleSummaryOut,
-)
+from financas.revenda.registro.schemas import ResaleOrderIn, ResaleSaleIn, ResaleSavedOut, ResaleSummaryOut
 from financas.revenda.registro.service import ResaleService
 from financas.revenda.registro.store import ResaleStore
 
@@ -46,21 +40,11 @@ def add_sale(body: ResaleSaleIn, service: ResaleService = Depends(get_service)) 
     s = service.add_sale(
         body.cliente, body.produto, body.quantidade, body.preco_unitario, body.frete, body.data, body.observacao
     )
+    if s.for_me:
+        return ResaleSavedOut(message=f"Registrado: {s.quantity}x {s.product} ficou com você. O custo sai do lucro.")
     return ResaleSavedOut(
         message=f"Venda registrada: {s.quantity}x {s.product} para {s.customer}, recebido R$ {_br(s.received)}."
     )
-
-
-@router.post("/pra-mim", response_model=ResaleSavedOut)
-def add_keep(body: ResaleKeepIn, service: ResaleService = Depends(get_service)) -> ResaleSavedOut:
-    k = service.add_keep(body.produto, body.quantidade, body.data, body.observacao)
-    return ResaleSavedOut(message=f"Registrado: {k.quantity}x {k.product} ficou para você. O custo sai do lucro.")
-
-
-@router.delete("/pra-mim/{record_id}", response_model=ResaleSavedOut)
-def remove_keep(record_id: int, service: ResaleService = Depends(get_service)) -> ResaleSavedOut:
-    service.remove("pra_mim", record_id)
-    return ResaleSavedOut(message="Registro apagado.")
 
 
 @router.delete("/pedidos/{record_id}", response_model=ResaleSavedOut)

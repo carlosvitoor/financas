@@ -2,7 +2,7 @@
  * Entradas · Revenda: produtos comprados prontos e revendidos por fora.
  * Pedido ao fornecedor (itens + frete pago) e venda ao cliente (preço + frete cobrado), por formulário.
  * Lucro de uma venda = recebido - quantidade x custo por unidade (com o frete do pedido). Cálculo no servidor.
- * "Fiquei com": unidades do pedido que ficaram para você; o custo sai do lucro (sobrou no bolso).
+ * Cliente "Eu" = ficou com você: só a quantidade; o custo sai do lucro.
  */
 
 import { del } from "/assets/js/core/api.js";
@@ -34,8 +34,7 @@ import {
 } from "/assets/js/core/ui.js";
 
 const API = "/api/revenda";
-const COLORS = { cost: "var(--cat-outros)", kept: "var(--cat-13)", profit: "var(--ok)", loss: "var(--danger)" };
-const SECTIONS = { vendas: "sale", pedidos: "order", "pra-mim": "keep" }; // aba -> formulário dela
+const COLORS = { cost: "var(--cat-outros)", forMe: "var(--cat-13)", profit: "var(--ok)", loss: "var(--danger)" };
 
 /** "12,50" -> 12.5 (mesma regra do servidor, para o resumo ao vivo). */
 function toNumber(text) {
@@ -49,9 +48,9 @@ const toInput = (value) => (value == null ? "" : value.toFixed(2).replace(".", "
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export async function mount(root, { get, post, path = [] }) {
-  // links diretos: #/revenda/<vendas|pedidos|pra-mim>[/registrar]
-  const section = path[0] in SECTIONS ? path[0] : "resumo";
-  const form = path[1] === "registrar" ? (SECTIONS[section] ?? "sale") : null;
+  // links diretos: #/revenda/vendas, #/revenda/pedidos, #/revenda/vendas/registrar, #/revenda/pedidos/registrar
+  const section = ["vendas", "pedidos"].includes(path[0]) ? path[0] : "resumo";
+  const form = path[1] === "registrar" ? (section === "pedidos" ? "order" : "sale") : null;
   const ui = { section, form, messages: [] };
 
   const view = screen(root, {
@@ -95,12 +94,11 @@ function draw(data, ui, act) {
     pageHead({
       eyebrow: "Entradas",
       title: "Revenda",
-      sub: "Produtos comprados prontos e revendidos · sobrou no bolso = lucro das vendas menos o custo do que ficou para você",
+      sub: "Produtos comprados prontos e revendidos · lucro = recebido (produto + frete) menos o custo com o frete do pedido",
       actions: [
         stamp(),
         button("Atualizar", act.refresh),
         button("Novo pedido", () => act.set({ form: "order", messages: [] })),
-        button("Fiquei com", () => act.set({ form: "keep", messages: [] })),
         button("Registrar venda", () => act.set({ form: "sale", messages: [] }), { variant: "primary" }),
       ],
     }),
@@ -109,7 +107,6 @@ function draw(data, ui, act) {
         { value: "resumo", label: "Resumo" },
         { value: "vendas", label: "Vendas", count: t.sales },
         { value: "pedidos", label: "Pedidos", count: t.orders },
-        { value: "pra-mim", label: "Pra você", count: data.kept.length },
       ],
       ui.section,
       (section) => act.set({ section, messages: [] }),
@@ -117,10 +114,8 @@ function draw(data, ui, act) {
     alerts(...ui.messages, ...data.problems.map((p) => alert(p, "warn"))),
     ui.form === "sale" ? saleForm(data, act) : null,
     ui.form === "order" ? orderForm(data, act) : null,
-    ui.form === "keep" ? keepForm(data, act) : null,
     ui.section === "vendas" ? salesSection(data, act) : null,
     ui.section === "pedidos" ? ordersSection(data, act) : null,
-    ui.section === "pra-mim" ? keptSection(data, act) : null,
     ui.section === "resumo" ? summarySection(data) : null,
     howPanel(),
   );
@@ -144,11 +139,9 @@ function onlyProduct(data) {
 }
 
 function saleForm(data, act) {
-  const customer = listInput(
-    "revenda-clientes",
-    data.customers.map((c) => c.name),
-    { placeholder: "nome de quem fez o Pix" },
-  );
+  const customer = listInput("revenda-clientes", [data.self_name, ...data.customers.map((c) => c.name)], {
+    placeholder: `nome de quem fez o Pix, ou "${data.self_name}" se ficou com você`,
+  });
   const product = listInput(
     "revenda-produtos-venda",
     data.products.map((p) => p.name),
@@ -164,8 +157,11 @@ function saleForm(data, act) {
   let touchedPrice = false; // a pessoa digitou o preço: não sobrescrever
 
   const item = () => data.products.find((p) => same(p.name, product.input.value));
+  const forMe = () => same(customer.input.value, data.self_name);
+  const priceField = field("Preço por unidade (R$)", price, { hint: "o que você cobrou desta pessoa" });
+  const freightField = field("Frete cobrado (R$)", freight);
   function suggestPrice() {
-    if (touchedPrice) return;
+    if (touchedPrice || forMe()) return;
     // último preço cobrado deste cliente por este produto; senão, o preço médio do produto
     const last = data.sales.find((s) => same(s.customer, customer.input.value) && same(s.product, product.input.value));
     const value = last?.unit_price ?? item()?.avg_price;
@@ -173,9 +169,12 @@ function saleForm(data, act) {
   }
   function update() {
     const n = Math.max(1, Number(qty.value) || 1);
+    const me = forMe();
+    priceField.hidden = me; // ficou com você: só a quantidade
+    freightField.hidden = me;
     const unit = toNumber(price.value);
-    const received = unit != null ? unit * n + (toNumber(freight.value) ?? 0) : null;
-    summary.replaceChildren(...saleSummary(item(), n, received).filter(Boolean));
+    const received = me ? 0 : unit != null ? unit * n + (toNumber(freight.value) ?? 0) : null;
+    summary.replaceChildren(...saleSummary(item(), n, received, me).filter(Boolean));
   }
   for (const input of [customer.input, product.input]) {
     input.addEventListener("change", () => {
@@ -197,11 +196,14 @@ function saleForm(data, act) {
     product.datalist,
     formGrid(
       [
-        field("Cliente", customer.input, { wide: true, hint: "o mesmo nome do Pix, para conferir com o extrato" }),
+        field("Cliente", customer.input, {
+          wide: true,
+          hint: `o mesmo nome do Pix, para conferir com o extrato · "${data.self_name}" = ficou com você, sai do lucro`,
+        }),
         field("Produto", product.input),
         field("Quantidade", qty),
-        field("Preço por unidade (R$)", price, { hint: "o que você cobrou desta pessoa" }),
-        field("Frete cobrado (R$)", freight),
+        priceField,
+        freightField,
         field("Data", day),
         field("Observação", note),
       ],
@@ -214,18 +216,17 @@ function saleForm(data, act) {
     event.preventDefault();
     errors.clear();
     const n = Number(qty.value);
-    if (!customer.input.value.trim()) return errors.show("Informe o cliente.");
-    if (!product.input.value.trim()) return errors.show("Informe o produto.");
-    if (!Number.isInteger(n) || n < 1) return errors.show("Quantidade inválida.");
-    if (toNumber(price.value) == null) return errors.show("Informe o preço por unidade (ex.: 15,00).");
+    const me = forMe();
+    const problem = saleProblem(customer.input.value, product.input.value, n, me ? 0 : toNumber(price.value));
+    if (problem) return errors.show(problem);
     submit.disabled = true;
     try {
       await act.save("vendas", {
         cliente: customer.input.value,
         produto: product.input.value,
         quantidade: n,
-        preco_unitario: price.value,
-        frete: freight.value,
+        preco_unitario: me ? "" : price.value,
+        frete: me ? "" : freight.value,
         data: day.value || null,
         observacao: note.value,
       });
@@ -240,107 +241,28 @@ function saleForm(data, act) {
   return panel({ title: "Registrar venda", aside: "recebido por Pix", variant: "form" }, form);
 }
 
-/** Resumo ao vivo da venda: recebido, custo, lucro e quanto fica com você. */
-function saleSummary(p, n, received) {
+/** Primeiro problema da venda antes de enviar (o servidor confere de novo). */
+function saleProblem(customer, product, n, price) {
+  if (!customer.trim()) return "Informe o cliente.";
+  if (!product.trim()) return "Informe o produto.";
+  if (!Number.isInteger(n) || n < 1) return "Quantidade inválida.";
+  if (price == null) return "Informe o preço por unidade (ex.: 15,00).";
+  return null;
+}
+
+/** Resumo ao vivo da venda: recebido, custo e lucro (ou, se ficou com você, quanto sai do lucro). */
+function saleSummary(p, n, received, forMe) {
   const cost = p?.unit_cost != null ? p.unit_cost * n : null;
-  const costText =
-    cost != null
-      ? h("span", {}, "Custo ", h("b", {}, money(cost)), h("span", { class: "muted" }, ` (${money(p.unit_cost)}/un.)`))
-      : h("span", { class: "muted" }, "Produto sem pedido: custo desconhecido");
-  const profit = received != null && cost != null ? received - cost : null;
+  const perUnit = cost != null ? h("span", { class: "muted" }, ` (${money(p.unit_cost)}/un.)`) : null;
+  if (cost == null)
+    return [h("span", { class: "muted" }, p ? "Produto sem pedido: custo desconhecido" : "Escolha o produto")];
+  if (forMe) return [h("span", {}, "Fica com você · sai do lucro ", h("b", { class: "loss" }, money(cost)), perUnit)];
+  const profit = received != null ? received - cost : null;
   return [
     received != null ? h("span", {}, "Recebe ", h("b", {}, money(received))) : null,
-    costText,
+    h("span", {}, "Custo ", h("b", {}, money(cost)), perUnit),
     profit != null ? h("span", {}, "Lucro ", h("b", { class: profit < 0 ? "loss" : "pos" }, money(profit))) : null,
-    p?.ordered ? leftAfter(p, n) : null,
   ];
-}
-
-/** Quantas unidades do pedido ainda ficam sem destino depois deste registro. */
-function leftAfter(p, n) {
-  const left = p.on_hand - n;
-  return h("span", { class: left < 0 ? "loss" : "muted" }, `Sem destino depois: ${left} un.`);
-}
-
-function keepForm(data, act) {
-  const product = listInput(
-    "revenda-produtos-pra-mim",
-    data.products.map((p) => p.name),
-    { placeholder: "qual modelo ficou com você", value: onlyProduct(data) },
-  );
-  const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
-  const day = h("input", { type: "date", value: data.today }); // pode vir junto de um pedido com data futura
-  const note = h("input", { type: "text", placeholder: "opcional" });
-  const summary = preview();
-  const errors = errorBox();
-
-  function update() {
-    const p = data.products.find((x) => same(x.name, product.input.value));
-    const n = Math.max(1, Number(qty.value) || 1);
-    const cost = p?.unit_cost != null ? p.unit_cost * n : null;
-    summary.replaceChildren(
-      ...[
-        cost != null
-          ? h(
-              "span",
-              {},
-              "Sai do lucro ",
-              h("b", { class: "loss" }, money(cost)),
-              h("span", { class: "muted" }, ` (${money(p.unit_cost)}/un.)`),
-            )
-          : h(
-              "span",
-              { class: "muted" },
-              product.input.value.trim()
-                ? "Produto sem pedido: custo desconhecido"
-                : "Escolha o modelo para ver o custo",
-            ),
-        p?.ordered ? leftAfter(p, n) : null,
-      ].filter(Boolean),
-    );
-  }
-  product.input.addEventListener("change", update);
-  qty.addEventListener("input", update);
-
-  const submit = button("Salvar", null, { variant: "primary", type: "submit" });
-  const form = h(
-    "form",
-    {},
-    product.datalist,
-    formGrid(
-      [
-        field("Produto", product.input, { wide: true, hint: "do pedido de revenda; compra só sua vai em Gastos" }),
-        field("Quantidade", qty),
-        field("Data", day),
-        field("Observação", note),
-      ],
-      [button("Cancelar", () => act.set({ form: null })), submit],
-      summary,
-    ),
-    errors.box,
-  );
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    errors.clear();
-    const n = Number(qty.value);
-    if (!product.input.value.trim()) return errors.show("Informe o produto.");
-    if (!Number.isInteger(n) || n < 1) return errors.show("Quantidade inválida.");
-    submit.disabled = true;
-    try {
-      await act.save("pra-mim", {
-        produto: product.input.value,
-        quantidade: n,
-        data: day.value || null,
-        observacao: note.value,
-      });
-    } catch (error) {
-      errors.show(error.message);
-      submit.disabled = false;
-    }
-  });
-  update();
-  queueMicrotask(() => product.input.focus());
-  return panel({ title: "Fiquei com", aside: "unidades do pedido que ficaram para você", variant: "form" }, form);
 }
 
 /** Primeiro problema do pedido antes de enviar (o servidor confere de novo). */
@@ -525,12 +447,12 @@ function summarySection(data) {
   return page(
     tiles(
       tile({
-        label: "Sobrou no bolso",
-        value: h("span", { class: t.pocket < 0 ? "loss" : "" }, money(t.pocket)),
+        label: "Lucro até agora",
+        value: h("span", { class: t.profit < 0 ? "loss" : "" }, money(t.profit)),
         variant: "hero",
         foot: [
-          t.kept_cost ? `lucro das vendas ${money(t.profit)} − ${money(t.kept_cost)} pra você` : "",
-          !t.kept_cost && t.margin_pct != null ? `margem ${percent(t.margin_pct, 1)}` : "",
+          t.for_me_cost ? `já sem ${money(t.for_me_cost)} que ficou com você` : "",
+          !t.for_me_cost && t.margin_pct != null ? `margem ${percent(t.margin_pct, 1)}` : "",
           `${t.sales} venda(s)`,
         ]
           .filter(Boolean)
@@ -547,40 +469,32 @@ function summarySection(data) {
         foot: `${t.orders} pedido(s) · ${t.units_ordered} un. · ${money(t.freight_paid)} de frete`,
       }),
       tile({
-        label: "Ficou pra você",
-        value: `${t.kept_units} un.`,
-        foot: t.kept_units
-          ? `${money(t.kept_cost)} pelo custo, saiu do lucro`
-          : "use Fiquei com quando ficar com algum",
+        label: "Ficou com você",
+        value: `${t.for_me_units} un.`,
+        foot: t.for_me_units
+          ? `${money(t.for_me_cost)} pelo custo, já saiu do lucro`
+          : `registre como venda para "${data.self_name}"`,
       }),
     ),
     data.months.length
       ? panel(
-          { title: "Por mês", aside: "coluna = recebido; número = sobrou no bolso" },
+          { title: "Por mês", aside: "coluna = recebido; número = lucro" },
           columnsChart({ columns: columns(data), format: compact, labelSize: data.months.length > 12 ? 10 : 11.5 }),
           chips(
             chip(null, "Custo", { color: COLORS.cost }),
-            chip(null, "Pra você", { color: COLORS.kept }),
-            chip(null, "Sobrou no bolso", { color: COLORS.profit }),
+            t.for_me_units ? chip(null, "Ficou com você", { color: COLORS.forMe }) : null,
+            chip(null, "Lucro", { color: COLORS.profit }),
             chip(null, "Prejuízo", { color: COLORS.loss }),
           ),
         )
       : null,
     panel(
-      { title: "Produtos", aside: "sem destino = pedido − vendido − pra você" },
+      { title: "Produtos" },
       dataTable(
         [
           { title: "Produto", render: (p) => p.name },
           { title: "Pedido", num: true, render: (p) => p.ordered, muted: () => true },
           { title: "Vendido", num: true, render: (p) => p.sold, muted: () => true },
-          { title: "Pra você", num: true, render: (p) => p.kept, muted: () => true },
-          {
-            title: "Sem destino",
-            num: true,
-            strong: true,
-            render: (p) =>
-              p.on_hand ? h("span", { class: p.on_hand < 0 ? "loss" : "warn-text" }, String(p.on_hand)) : 0,
-          },
           { title: "Custo/un.", num: true, render: (p) => (p.unit_cost != null ? money(p.unit_cost) : "-") },
           { title: "Preço médio", num: true, render: (p) => (p.avg_price != null ? money(p.avg_price) : "-") },
         ],
@@ -628,26 +542,25 @@ function columns(data) {
   const current = data.today.slice(0, 7);
   const multiYear = new Set(data.months.map((m) => m.month.slice(0, 4))).size > 1;
   return data.months.map((m) => {
-    const cost = m.received - m.profit;
-    const pocket = m.profit - m.kept_cost;
+    const salesProfit = m.profit + m.for_me_cost; // lucro das vendas antes do que ficou com você
+    const cost = m.received - salesProfit;
     const lines = [
       `${competence(m.month)}: ${m.sales} venda(s)`,
       `Recebido ${money(m.received)}`,
-      `Lucro das vendas ${money(m.profit)}`,
-      m.kept_cost ? `Pra você −${money(m.kept_cost)}` : null,
-      `Sobrou no bolso ${money(pocket)}`,
+      m.for_me_cost ? `Ficou com você −${money(m.for_me_cost)}` : null,
+      `Lucro ${money(m.profit)}`,
       `Pedidos ${money(m.spent)}`,
     ];
     return {
       label: multiYear ? `${monthShort(m.month)}/${m.month.slice(2, 4)}` : monthShort(m.month),
       current: m.month === current,
-      valueLabel: m.sales || m.kept_cost ? compact(pocket) : "",
+      valueLabel: m.sales || m.for_me_cost ? compact(m.profit) : "",
       title: lines.filter(Boolean).join("\n"),
       segments: [
         { color: COLORS.cost, value: Math.min(cost, m.received) },
-        { color: COLORS.kept, value: Math.min(m.kept_cost, Math.max(m.profit, 0)) },
-        { color: COLORS.profit, value: Math.max(pocket, 0) },
-        { color: COLORS.loss, value: Math.max(-pocket, 0) },
+        { color: COLORS.forMe, value: Math.min(m.for_me_cost, Math.max(salesProfit, 0)) },
+        { color: COLORS.profit, value: Math.max(m.profit, 0) },
+        { color: COLORS.loss, value: Math.max(-m.profit, 0) },
       ],
     };
   });
@@ -664,7 +577,12 @@ function salesSection(data, act) {
         { title: "Cliente", render: (s) => [s.customer, s.note ? h("div", { class: "fine" }, s.note) : null] },
         { title: "Produto", render: (s) => s.product, muted: () => true },
         { title: "Qtd", num: true, render: (s) => s.quantity },
-        { title: "Preço/un.", num: true, render: (s) => money(s.unit_price), muted: () => true },
+        {
+          title: "Preço/un.",
+          num: true,
+          render: (s) => (s.for_me ? pill("ficou com você") : money(s.unit_price)),
+          muted: () => true,
+        },
         { title: "Frete", num: true, render: (s) => money(s.freight), muted: () => true },
         { title: "Recebido", num: true, render: (s) => money(s.received) },
         {
@@ -734,39 +652,6 @@ function ordersSection(data, act) {
   );
 }
 
-function keptSection(data, act) {
-  return panel(
-    { title: "Ficou pra você", aside: "unidades dos pedidos que não foram vendidas; o custo saiu do lucro" },
-    dataTable(
-      [
-        { title: "Data", render: (k) => dateBr(k.day) },
-        { title: "Produto", render: (k) => [k.product, k.note ? h("div", { class: "fine" }, k.note) : null] },
-        { title: "Qtd", num: true, render: (k) => k.quantity },
-        {
-          title: "Saiu do lucro",
-          num: true,
-          strong: true,
-          render: (k) => [
-            k.unknown_cost ? pill("sem custo", "warn") : null,
-            k.unknown_cost ? " " : null,
-            money(k.cost),
-          ],
-        },
-        {
-          title: "",
-          num: true,
-          render: (k) =>
-            button("Apagar", () => act.remove("pra-mim", k.id, `${k.quantity}x ${k.product} que ficou para você`), {
-              small: true,
-            }),
-        },
-      ],
-      data.kept,
-      { emptyText: "Nada ficou para você ainda. Use Fiquei com quando ficar com unidades de um pedido." },
-    ),
-  );
-}
-
 function howPanel() {
   return disclosure(
     { title: "Como é calculado" },
@@ -775,9 +660,8 @@ function howPanel() {
       ["Custo por unidade", "tudo que você pagou nos pedidos do produto (itens + parte do frete) ÷ unidades pedidas"],
       ["Recebido da venda", "preço por unidade × quantidade + frete cobrado"],
       ["Lucro da venda", "recebido − quantidade × custo por unidade"],
-      ["Fiquei com", "unidades de um pedido de revenda que ficaram para você; compra só sua vai em Gastos"],
-      ["Sobrou no bolso", "lucro das vendas − custo do que ficou para você"],
-      ["Sem destino", "pedido − vendido − pra você; deve ficar em 0 (você não guarda estoque)"],
+      ["Cliente “Eu”", "ficou com você: só a quantidade; preço e frete zero, o custo sai do lucro"],
+      ["Compra só sua", "não entra aqui (vai em Gastos)"],
       ["Onde fica", "data/revenda/revenda.json (fora do git)"],
     ]),
   );
