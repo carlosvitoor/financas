@@ -364,6 +364,41 @@
         "title": "ClassifyIn",
         "type": "object"
       },
+      "ClientFlagsIn": {
+        "properties": {
+          "aparte": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparte"
+          },
+          "chave": {
+            "title": "Chave",
+            "type": "string"
+          },
+          "depois": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depois"
+          }
+        },
+        "required": [
+          "chave"
+        ],
+        "title": "ClientFlagsIn",
+        "type": "object"
+      },
       "ClosingOut": {
         "properties": {
           "date": {
@@ -2217,6 +2252,164 @@
         "title": "OpenBillOut",
         "type": "object"
       },
+      "OrderClientsIn": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pix": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Pix",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "OrderClientsIn",
+        "type": "object"
+      },
+      "OrderNoteIn": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nota": {
+            "default": "",
+            "title": "Nota",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "OrderNoteIn",
+        "type": "object"
+      },
+      "OrderOut": {
+        "description": "Pedido ao fornecedor: 25 por unidade + 30 de frete; a sobra é o que não fecha.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SoldOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/SoldOut"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "closes": {
+            "title": "Closes",
+            "type": "boolean"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "for_me": {
+            "title": "For Me",
+            "type": "integer"
+          },
+          "freight": {
+            "title": "Freight",
+            "type": "number"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "parts": {
+            "default": [],
+            "items": {
+              "type": "number"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "remainder": {
+            "title": "Remainder",
+            "type": "number"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "supplier": {
+            "title": "Supplier",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "number"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "day",
+          "supplier",
+          "value",
+          "units",
+          "targets",
+          "kind",
+          "unit_price",
+          "freight",
+          "remainder",
+          "note",
+          "clients",
+          "source",
+          "closes",
+          "for_me",
+          "gap",
+          "candidates"
+        ],
+        "title": "OrderOut",
+        "type": "object"
+      },
       "PaceOut": {
         "properties": {
           "minutes_per_workday": {
@@ -2299,6 +2492,52 @@
           "value"
         ],
         "title": "PartOut",
+        "type": "object"
+      },
+      "PartyOut": {
+        "properties": {
+          "at_cost": {
+            "title": "At Cost",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "count",
+          "total",
+          "last_day",
+          "at_cost"
+        ],
+        "title": "PartyOut",
         "type": "object"
       },
       "PayerOut": {
@@ -2449,6 +2688,11 @@
             "title": "Amounts",
             "type": "array"
           },
+          "aside": {
+            "default": false,
+            "title": "Aside",
+            "type": "boolean"
+          },
           "category": {
             "title": "Category",
             "type": "string"
@@ -2461,6 +2705,22 @@
             "title": "Direction",
             "type": "string"
           },
+          "freight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freight"
+          },
+          "freight_rest": {
+            "default": false,
+            "title": "Freight Rest",
+            "type": "boolean"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -2469,6 +2729,11 @@
             "format": "date",
             "title": "Last Day",
             "type": "string"
+          },
+          "late": {
+            "default": false,
+            "title": "Late",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -2499,6 +2764,14 @@
           "total": {
             "title": "Total",
             "type": "number"
+          },
+          "unit_prices": {
+            "default": [],
+            "items": {
+              "type": "number"
+            },
+            "title": "Unit Prices",
+            "type": "array"
           }
         },
         "required": [
@@ -2647,6 +2920,29 @@
           "monthly"
         ],
         "title": "PlaceOut",
+        "type": "object"
+      },
+      "PriceIn": {
+        "properties": {
+          "chave": {
+            "title": "Chave",
+            "type": "string"
+          },
+          "frete": {
+            "default": "",
+            "title": "Frete",
+            "type": "string"
+          },
+          "unidade": {
+            "default": "",
+            "title": "Unidade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chave"
+        ],
+        "title": "PriceIn",
         "type": "object"
       },
       "ProductOut": {
@@ -2860,6 +3156,29 @@
         "title": "QueryIn",
         "type": "object"
       },
+      "ReadingIn": {
+        "properties": {
+          "frete": {
+            "default": "",
+            "title": "Frete",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "unidade": {
+            "default": "",
+            "title": "Unidade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ReadingIn",
+        "type": "object"
+      },
       "ReasonOut": {
         "properties": {
           "reason": {
@@ -3049,49 +3368,6 @@
         "title": "ResaleKeepOut",
         "type": "object"
       },
-      "ResaleMonthOut": {
-        "properties": {
-          "kept_cost": {
-            "title": "Kept Cost",
-            "type": "number"
-          },
-          "month": {
-            "title": "Month",
-            "type": "string"
-          },
-          "profit": {
-            "title": "Profit",
-            "type": "number"
-          },
-          "received": {
-            "title": "Received",
-            "type": "number"
-          },
-          "sales": {
-            "title": "Sales",
-            "type": "integer"
-          },
-          "spent": {
-            "title": "Spent",
-            "type": "number"
-          },
-          "units": {
-            "title": "Units",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "month",
-          "spent",
-          "received",
-          "profit",
-          "kept_cost",
-          "sales",
-          "units"
-        ],
-        "title": "ResaleMonthOut",
-        "type": "object"
-      },
       "ResaleOrderIn": {
         "properties": {
           "data": {
@@ -3231,6 +3507,71 @@
           "note"
         ],
         "title": "ResaleOrderOut",
+        "type": "object"
+      },
+      "ResaleOut": {
+        "description": "A revenda pelos Pix mapeados (provisório, base do novo Negócios).",
+        "properties": {
+          "at_cost": {
+            "title": "At Cost",
+            "type": "number"
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/PartyOut"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "margin_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Pct"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/pix__router__ResaleMonthOut"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "result": {
+            "title": "Result",
+            "type": "number"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "number"
+          },
+          "suppliers": {
+            "title": "Suppliers",
+            "type": "number"
+          },
+          "suppliers_list": {
+            "items": {
+              "$ref": "#/components/schemas/PartyOut"
+            },
+            "title": "Suppliers List",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sales",
+          "at_cost",
+          "suppliers",
+          "result",
+          "margin_pct",
+          "months",
+          "clients",
+          "suppliers_list"
+        ],
+        "title": "ResaleOut",
         "type": "object"
       },
       "ResaleProductOut": {
@@ -3450,7 +3791,7 @@
           },
           "months": {
             "items": {
-              "$ref": "#/components/schemas/ResaleMonthOut"
+              "$ref": "#/components/schemas/registro__schemas__ResaleMonthOut"
             },
             "title": "Months",
             "type": "array"
@@ -4078,55 +4419,6 @@
         "title": "SaleIn",
         "type": "object"
       },
-      "SaleOut": {
-        "properties": {
-          "cost": {
-            "title": "Cost",
-            "type": "number"
-          },
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "note": {
-            "title": "Note",
-            "type": "string"
-          },
-          "product": {
-            "title": "Product",
-            "type": "string"
-          },
-          "profit": {
-            "title": "Profit",
-            "type": "number"
-          },
-          "quantity": {
-            "title": "Quantity",
-            "type": "integer"
-          },
-          "received": {
-            "title": "Received",
-            "type": "number"
-          },
-          "row": {
-            "title": "Row",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "row",
-          "day",
-          "product",
-          "quantity",
-          "cost",
-          "received",
-          "profit",
-          "note"
-        ],
-        "title": "SaleOut",
-        "type": "object"
-      },
       "SavedOut": {
         "properties": {
           "message": {
@@ -4163,6 +4455,55 @@
           "value"
         ],
         "title": "SavingsIn",
+        "type": "object"
+      },
+      "SoldOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "fitted_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fitted To"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "day",
+          "value",
+          "options"
+        ],
+        "title": "SoldOut",
         "type": "object"
       },
       "StockItemOut": {
@@ -7251,8 +7592,125 @@
         "title": "SummaryOut",
         "type": "object"
       },
+      "pix__router__ResaleMonthOut": {
+        "properties": {
+          "at_cost": {
+            "title": "At Cost",
+            "type": "number"
+          },
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "number"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "number"
+          },
+          "sales_count": {
+            "title": "Sales Count",
+            "type": "integer"
+          },
+          "suppliers": {
+            "title": "Suppliers",
+            "type": "number"
+          }
+        },
+        "required": [
+          "month",
+          "sales",
+          "at_cost",
+          "suppliers",
+          "result",
+          "sales_count",
+          "clients"
+        ],
+        "title": "ResaleMonthOut",
+        "type": "object"
+      },
+      "pix__router__SaleOut": {
+        "description": "Pix de cliente com as quantidades que ele pode ser e a leitura que você deu (aba Quantidades).",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "reading_freight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Freight"
+          },
+          "reading_prices": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Reading Prices",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "name",
+          "day",
+          "value",
+          "options",
+          "reading_prices",
+          "reading_freight"
+        ],
+        "title": "SaleOut",
+        "type": "object"
+      },
       "pix__router__SummaryOut": {
         "properties": {
+          "order_freight": {
+            "title": "Order Freight",
+            "type": "number"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderOut"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
           "pending": {
             "title": "Pending",
             "type": "integer"
@@ -7282,6 +7740,16 @@
             "title": "Problems",
             "type": "array"
           },
+          "reading_freights": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Reading Freights",
+            "type": "array"
+          },
+          "resale": {
+            "$ref": "#/components/schemas/ResaleOut"
+          },
           "roles": {
             "additionalProperties": {
               "items": {
@@ -7292,9 +7760,12 @@
             "title": "Roles",
             "type": "object"
           },
-          "suggestions": {
-            "title": "Suggestions",
-            "type": "integer"
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/pix__router__SaleOut"
+            },
+            "title": "Sales",
+            "type": "array"
           },
           "to_check": {
             "title": "To Check",
@@ -7309,6 +7780,10 @@
             },
             "title": "Totals",
             "type": "object"
+          },
+          "unit_cost": {
+            "title": "Unit Cost",
+            "type": "number"
           }
         },
         "required": [
@@ -7319,10 +7794,58 @@
           "pending",
           "to_check",
           "people_pending",
-          "suggestions",
+          "resale",
+          "orders",
+          "sales",
+          "reading_freights",
+          "unit_cost",
+          "order_freight",
           "problems"
         ],
         "title": "SummaryOut",
+        "type": "object"
+      },
+      "registro__schemas__ResaleMonthOut": {
+        "properties": {
+          "kept_cost": {
+            "title": "Kept Cost",
+            "type": "number"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "profit": {
+            "title": "Profit",
+            "type": "number"
+          },
+          "received": {
+            "title": "Received",
+            "type": "number"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "integer"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "number"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "spent",
+          "received",
+          "profit",
+          "kept_cost",
+          "sales",
+          "units"
+        ],
+        "title": "ResaleMonthOut",
         "type": "object"
       },
       "salario__schemas__CategoryOut": {
@@ -7483,6 +8006,55 @@
         "title": "MonthOut",
         "type": "object"
       },
+      "vendas__schemas__SaleOut": {
+        "properties": {
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "profit": {
+            "title": "Profit",
+            "type": "number"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "number"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "day",
+          "product",
+          "quantity",
+          "cost",
+          "received",
+          "profit",
+          "note"
+        ],
+        "title": "SaleOut",
+        "type": "object"
+      },
       "vendas__schemas__SummaryOut": {
         "properties": {
           "best_month": {
@@ -7529,7 +8101,7 @@
           },
           "recent": {
             "items": {
-              "$ref": "#/components/schemas/SaleOut"
+              "$ref": "#/components/schemas/vendas__schemas__SaleOut"
             },
             "title": "Recent",
             "type": "array"
@@ -9255,9 +9827,20 @@
         ]
       }
     },
-    "/api/pix/aceitar-sugestoes": {
+    "/api/pix/cliente": {
       "post": {
-        "operationId": "accept_api_pix_aceitar_sugestoes_post",
+        "description": "Marcações do cliente: paga depois do pedido; à parte (fora do encaixe automático).",
+        "operationId": "set_client_flags_api_pix_cliente_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientFlagsIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -9268,9 +9851,19 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
-        "summary": "Accept",
+        "summary": "Set Client Flags",
         "tags": [
           "pix"
         ]
@@ -9360,6 +9953,132 @@
         ]
       }
     },
+    "/api/pix/pedido": {
+      "post": {
+        "description": "O que é a sobra de um pedido (o que não fecha em 25 por unidade + 30 de frete).",
+        "operationId": "set_order_note_api_pix_pedido_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Order Note",
+        "tags": [
+          "pix"
+        ]
+      }
+    },
+    "/api/pix/pedido-clientes": {
+      "post": {
+        "description": "Quem comprou deste pedido (os Pix de clientes que você marcou). Vazio volta para o automático.",
+        "operationId": "set_order_clients_api_pix_pedido_clientes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderClientsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Order Clients",
+        "tags": [
+          "pix"
+        ]
+      }
+    },
+    "/api/pix/preco": {
+      "post": {
+        "description": "Preços de um cliente (ex.: sempre 35 sem frete; ou \"25,30,35\"): a quantidade de cada Pix fica mais exata.",
+        "operationId": "set_price_api_pix_preco_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Price",
+        "tags": [
+          "pix"
+        ]
+      }
+    },
     "/api/pix/resumo": {
       "get": {
         "operationId": "summary_api_pix_resumo_get",
@@ -9376,6 +10095,48 @@
           }
         },
         "summary": "Summary",
+        "tags": [
+          "pix"
+        ]
+      }
+    },
+    "/api/pix/unidades": {
+      "post": {
+        "description": "A sua leitura de um Pix de cliente (preço por unidade + frete): vence o preço do cliente.",
+        "operationId": "set_reading_api_pix_unidades_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Reading",
         "tags": [
           "pix"
         ]
