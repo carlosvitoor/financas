@@ -694,7 +694,7 @@ def orders(
 def _whole_orders(sold: dict[str, Sold], orders_: list[Order]) -> dict[str, Order]:
     """Pix de cliente com o valor exato de um pedido perto: ele levou o pedido inteiro, a preço de custo.
 
-    Ex.: pedido de 330 (10 a 30 + 30 de frete) e o Gabriel paga 330 dois dias depois = as 10 unidades.
+    Ex.: pedido de 330 (10 a 30 + 30 de frete) e um cliente paga 330 dois dias depois = as 10 unidades.
     """
     out: dict[str, Order] = {}
     for order in orders_:
