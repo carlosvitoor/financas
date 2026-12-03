@@ -12,8 +12,8 @@ from financas.analise.api import ENTRADAS_SPEC as ENTRADAS
 from financas.analise.api import EXPLORAR_SPEC as EXPLORAR
 from financas.analise.api import EXTRATO_SPEC as EXTRATO
 from financas.analise.api import FLUXO_SPEC as FLUXO
-from financas.analise.api import NEGOCIOS_SPEC as NEGOCIOS
 from financas.analise.api import PATRIMONIO_SPEC as PATRIMONIO
+from financas.analise.api import PIX_SPEC as PIX
 from financas.core.modules import GROUPS, ModuleSpec
 from financas.gastos.api import CARTOES_SPEC as CARTOES
 from financas.gastos.api import CATEGORIAS_SPEC as CATEGORIAS
@@ -30,6 +30,7 @@ _ORDER = (
     FLUXO,
     EXPLORAR,
     EXTRATO,
+    PIX,
     ECONOMIA,
     CATEGORIAS,
     ENTRADAS,
@@ -37,7 +38,6 @@ _ORDER = (
     BANCO_HORAS,
     MERCADO_LIVRE,
     REVENDA,
-    NEGOCIOS,
     CARTOES,
     CONTA,
     FIXAS,

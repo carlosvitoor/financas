@@ -31,6 +31,7 @@ from financas.gastos.conta.api import (
     UNCATEGORIZED,
     Movement,
     Tag,
+    amount_key,
     group_of,
     load_account,
 )
@@ -64,6 +65,7 @@ __all__ = [
     "UNCATEGORIZED",
     "Movement",
     "Tag",
+    "amount_key",
     "card_rules",
     "categorize",
     "commitments",

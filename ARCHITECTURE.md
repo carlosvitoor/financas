@@ -42,7 +42,7 @@ financas/
 │   │   ├── api.py                # porta de entrada
 │   │   └── registro/             # pedidos aos fornecedores e vendas aos clientes (data/revenda/revenda.json)
 │   └── analise/                  # ANÁLISE: telas que juntam os assuntos (porta: analise/api.py)
-│       └── fluxo/ entradas/ extrato/ negocios/ economia/ patrimonio/ explorar/
+│       └── fluxo/ entradas/ extrato/ pix/ economia/ patrimonio/ explorar/
 ├── web/                          # front-end sem build
 │   ├── index.html                # casca com menu
 │   ├── assets/css, assets/js/core/   # utilitários compartilhados
@@ -54,8 +54,8 @@ financas/
 ## Assuntos isolados
 
 O sistema é dividido em **assuntos**: Trabalho, Gastos, Mercado Livre e Revenda. Cada um guarda só os próprios dados.
-A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Negócios, Onde economizar, Patrimônio, Monte sua visão) fica em `analise/` e usa os assuntos só pelas portas deles. `telas.py` junta as portas de todos e monta o menu.
-Conferências entre assuntos moram nela: salário do holerite x depósito na conta (Extrato explicado); Pix de compradores e fornecedores da atividade de vendas (Negócios, que lê só a conta).
+A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Mapear Pix, Onde economizar, Patrimônio, Monte sua visão) fica em `analise/` e usa os assuntos só pelas portas deles. `telas.py` junta as portas de todos e monta o menu.
+Conferências entre assuntos moram nela: salário do holerite x depósito na conta (Extrato explicado); o papel de cada pessoa dos Pix da conta, cliente, fornecedor, pessoal ou avulsa (Mapear Pix, provisória: base para refazer Negócios; papéis em data/conta/pix_papeis.json).
 `tests/sistema/test_architecture.py` garante a cada execução:
 
 1. a infraestrutura comum (`core`, `api`, `context`, `settings`) não conhece nenhum assunto nem a análise;

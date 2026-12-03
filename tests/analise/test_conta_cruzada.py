@@ -1,4 +1,4 @@
-"""Negócios e Extrato explicado sobre uma conta sintética: o que entra, o que sai e o saldo do período."""
+"""Extrato explicado sobre uma conta sintética: o que entra, o que sai e o saldo do período."""
 
 from datetime import date
 from decimal import Decimal as D
@@ -8,7 +8,6 @@ import pytest
 
 from financas.analise.extrato import service as extrato
 from financas.analise.extrato.service import UNEXPLAINED
-from financas.analise.negocios import service as negocios
 from financas.gastos.conta.analysis import Account
 from financas.gastos.conta.classify import classify
 from financas.gastos.conta.models import AccountStatement, Entry
@@ -37,7 +36,7 @@ ENTRIES = [
 
 @pytest.fixture
 def ctx(tmp_path, monkeypatch):
-    """Contexto cuja conta é a sintética acima (sem ler PDF), com um negócio cadastrado."""
+    """Contexto cuja conta é a sintética acima (sem ler PDF)."""
     entries = sorted(ENTRIES, key=lambda x: x.day)
     moves = classify(entries, RULES, HOLDER)
     statement = AccountStatement(
@@ -45,27 +44,8 @@ def ctx(tmp_path, monkeypatch):
     )
     loaded = SimpleNamespace(statements=[statement], entries=entries, problems=["aviso de leitura"])
     account = Account(moves, sorted({m.month for m in moves}), date(2026, 11, 30), [])
-    for module in (extrato, negocios):
-        monkeypatch.setattr(module, "load_account", lambda _ctx: (loaded, account))
-    (tmp_path / "negocios.json").write_text(
-        '[{"nome": "Revenda", "entrada": "Compradores", "saida": "Fornecedor"}]', encoding="utf-8"
-    )
+    monkeypatch.setattr(extrato, "load_account", lambda _ctx: (loaded, account))
     return SimpleNamespace(settings=SimpleNamespace(sources=SimpleNamespace(conta=tmp_path)))
-
-
-def test_business_report_from_the_account(ctx):
-    [report], problems = negocios.build(ctx, 2026)
-    assert problems == ["aviso de leitura"]
-    assert report.months == {"2026-10": (D("300.00"), D("120.00")), "2026-11": (D("200.00"), D("0"))}
-    assert [(p.name, p.count, p.total) for p in report.buyers] == [("Diego Exemplo Alves", 2, D("500.00"))]
-    assert [(p.name, p.total) for p in report.suppliers] == [("Maria Exemplo Souza", D("120.00"))]
-    assert [p.name for p in report.buyer_candidates] == ["Bruno Exemplo Lima"]
-    assert [p.name for p in report.supplier_candidates] == ["Carla Exemplo Nunes"]
-
-
-def test_business_report_without_statements(ctx, monkeypatch):
-    monkeypatch.setattr(negocios, "load_account", lambda _ctx: (SimpleNamespace(problems=["sem extrato"]), None))
-    assert negocios.build(ctx, 2026) == ([], ["sem extrato"])
 
 
 def test_statement_explained_for_the_year(ctx):

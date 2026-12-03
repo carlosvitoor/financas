@@ -33,7 +33,7 @@ def test_menu_lists_only_mercado_livre(client):
 
 def test_mercado_livre_works_and_other_subjects_are_absent(client):
     assert client.get("/api/mercado-livre/resumo").status_code == 200
-    for other in ("/api/salario/resumo", "/api/conta/resumo", "/api/negocios/resumo", "/api/fluxo/resumo"):
+    for other in ("/api/salario/resumo", "/api/conta/resumo", "/api/pix/resumo", "/api/fluxo/resumo"):
         assert client.get(other).status_code == 404, other
 
 

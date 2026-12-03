@@ -39,7 +39,7 @@ LINKS = {
     SALARY: "#/salario",
     SALES: "#/mercado-livre",
     CARDS: "#/cartoes",
-    "Negócios": "#/negocios",
+    "Negócios": "#/pix",
     SAVED: "#/conta/historico",
     RESCUED: "#/conta/historico",
     "Moradia": "#/fixas",
