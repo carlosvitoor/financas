@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from financas.core.errors import AppError
 from financas.core.money import parse_money
-from financas.revenda.registro.domain import Order, OrderItem, ResaleReport, Sale, build_report, name_key
+from financas.revenda.registro.domain import Keep, Order, OrderItem, ResaleReport, Sale, build_report, name_key
 from financas.revenda.registro.store import ResaleStore
 
 DEFAULT_SALE_FREIGHT = Decimal("10.00")  # frete que você cobra de todo cliente
@@ -110,6 +110,11 @@ class ResaleService:
             note.strip(),
         )
         return self.store.add_sale(sale)
+
+    def add_keep(self, product: str, quantity: int, day: date | None = None, note: str = "") -> Keep:
+        """Unidades de um pedido que ficaram para você. Data futura vale (vem junto com um pedido)."""
+        keep = Keep(0, self._day(day, future=True), _text(product, "produto"), _quantity(quantity), note.strip())
+        return self.store.add_keep(keep)
 
     def remove(self, kind: str, record_id: int) -> None:
         if not self.store.remove(kind, record_id):

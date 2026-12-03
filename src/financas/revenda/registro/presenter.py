@@ -7,6 +7,7 @@ from datetime import date
 from financas.revenda.registro.domain import ZERO, ResaleReport
 from financas.revenda.registro.schemas import (
     ResaleCustomerOut,
+    ResaleKeepOut,
     ResaleMonthOut,
     ResaleOrderItemOut,
     ResaleOrderOut,
@@ -24,6 +25,9 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
     profit = report.profit
     totals = ResaleTotalsOut(
         profit=float(profit),
+        kept_units=sum(k.keep.quantity for k in report.kept),
+        kept_cost=float(report.kept_cost),
+        pocket=float(report.pocket),
         received=float(received),
         freight_charged=float(sum((r.sale.freight for r in report.sales), ZERO)),
         sold_cost=float(sum((r.cost for r in report.sales), ZERO)),
@@ -34,7 +38,6 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
         spent=float(report.spent),
         freight_paid=float(sum((o.freight for o in report.orders), ZERO)),
         on_hand=sum(max(p.on_hand, 0) for p in report.products),
-        stock_value=float(sum((p.stock_value for p in report.products), ZERO)),
         cash=float(received - report.spent),
         margin_pct=float(profit / received * 100) if received else None,
     )
@@ -49,6 +52,7 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
                 spent=float(m.spent),
                 received=float(m.received),
                 profit=float(m.profit),
+                kept_cost=float(m.kept_cost),
                 sales=m.sales,
                 units=m.units,
             )
@@ -59,10 +63,10 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
                 name=p.name,
                 ordered=p.ordered,
                 sold=p.sold,
+                kept=p.kept,
                 on_hand=p.on_hand,
                 unit_cost=float(p.unit_cost) if p.unit_cost is not None else None,
                 avg_price=float(p.avg_price) if p.avg_price is not None else None,
-                stock_value=float(p.stock_value),
             )
             for p in report.products
         ],
@@ -124,5 +128,17 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
                 note=r.sale.note,
             )
             for r in report.sales
+        ],
+        kept=[
+            ResaleKeepOut(
+                id=k.keep.id,
+                day=k.keep.day,
+                product=k.keep.product,
+                quantity=k.keep.quantity,
+                cost=float(k.cost),
+                unknown_cost=k.unknown_cost,
+                note=k.keep.note,
+            )
+            for k in report.kept
         ],
     )
