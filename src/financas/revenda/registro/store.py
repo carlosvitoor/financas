@@ -1,4 +1,4 @@
-"""Pedidos e vendas da revenda, guardados em data/revenda/revenda.json (fora do git)."""
+"""Pedidos, vendas e o que ficou para você, guardados em data/revenda/revenda.json (fora do git)."""
 
 from __future__ import annotations
 
@@ -9,9 +9,10 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from financas.revenda.registro.domain import Order, OrderItem, Sale
+from financas.revenda.registro.domain import Keep, Order, OrderItem, Sale
 
 FILE_NAME = "revenda.json"
+KINDS = ("pedidos", "vendas", "pra_mim")
 
 
 class ResaleStore:
@@ -19,9 +20,10 @@ class ResaleStore:
         self._path = folder / FILE_NAME
 
     def _read(self) -> dict:
-        if not self._path.exists():
-            return {"proximo_id": 1, "pedidos": [], "vendas": []}
-        return json.loads(self._path.read_text(encoding="utf-8"))
+        data = json.loads(self._path.read_text(encoding="utf-8")) if self._path.exists() else {"proximo_id": 1}
+        for kind in KINDS:  # arquivo de antes de "pra_mim" existir
+            data.setdefault(kind, [])
+        return data
 
     def _write(self, data: dict) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -29,7 +31,7 @@ class ResaleStore:
         temp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(temp, self._path)
 
-    def load(self) -> tuple[list[Order], list[Sale]]:
+    def load(self) -> tuple[list[Order], list[Sale], list[Keep]]:
         data = self._read()
         orders = [
             Order(
@@ -59,7 +61,11 @@ class ResaleStore:
             )
             for s in data["vendas"]
         ]
-        return orders, sales
+        keeps = [
+            Keep(k["id"], date.fromisoformat(k["data"]), k["produto"], k["quantidade"], k.get("observacao", ""))
+            for k in data["pra_mim"]
+        ]
+        return orders, sales, keeps
 
     def add_order(self, order: Order) -> Order:
         data = self._read()
@@ -100,8 +106,24 @@ class ResaleStore:
         self._write(data)
         return saved
 
+    def add_keep(self, keep: Keep) -> Keep:
+        data = self._read()
+        saved = replace(keep, id=data["proximo_id"])
+        data["proximo_id"] += 1
+        data["pra_mim"].append(
+            {
+                "id": saved.id,
+                "data": saved.day.isoformat(),
+                "produto": saved.product,
+                "quantidade": saved.quantity,
+                "observacao": saved.note,
+            }
+        )
+        self._write(data)
+        return saved
+
     def remove(self, kind: str, record_id: int) -> bool:
-        """Apaga um pedido ("pedidos") ou uma venda ("vendas"). False se não existia."""
+        """Apaga um pedido ("pedidos"), venda ("vendas") ou "fiquei com" ("pra_mim"). False se não existia."""
         data = self._read()
         kept = [r for r in data[kind] if r["id"] != record_id]
         if len(kept) == len(data[kind]):

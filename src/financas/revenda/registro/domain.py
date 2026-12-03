@@ -6,7 +6,10 @@ Regras:
 - custo por unidade de um produto = tudo o que foi pago nos pedidos dele (itens + parte do frete) / unidades pedidas;
 - recebido de uma venda = preço por unidade x quantidade + frete cobrado do cliente;
 - lucro de uma venda = recebido - quantidade x custo por unidade do produto;
-- em mãos = unidades pedidas - unidades vendidas.
+- "fiquei com": unidades de um pedido que ficaram para você (pedidas junto ou pagas com o lucro);
+  o custo delas sai do lucro: sobrou no bolso = lucro das vendas - custo do que ficou para você;
+- sem destino = unidades pedidas - vendidas - que ficaram para você (você não guarda estoque:
+  sobra aqui é venda ou "fiquei com" que falta registrar).
 """
 
 from __future__ import annotations
@@ -80,11 +83,23 @@ class Sale:
         return self.unit_price * self.quantity + self.freight
 
 
+@dataclass(frozen=True)
+class Keep:
+    """Unidades de um pedido que ficaram para você (não vendidas): o custo sai do lucro."""
+
+    id: int
+    day: date
+    product: str
+    quantity: int
+    note: str = ""
+
+
 @dataclass
 class ProductLine:
     name: str
     ordered: int = 0
     sold: int = 0
+    kept: int = 0  # ficaram para você
     spent: Decimal = ZERO  # itens + frete dos pedidos
     received: Decimal = ZERO
     sold_value: Decimal = ZERO  # preço x quantidade das vendas, sem o frete
@@ -96,8 +111,14 @@ class ProductLine:
         return (self.sold_value / self.sold).quantize(CENT) if self.sold else None
 
     @property
+    def taken(self) -> int:
+        """Unidades que já saíram: vendidas ou que ficaram para você."""
+        return self.sold + self.kept
+
+    @property
     def on_hand(self) -> int:
-        return self.ordered - self.sold
+        """Sem destino: pedidas e ainda não vendidas nem marcadas como suas."""
+        return self.ordered - self.taken
 
     @property
     def unit_cost(self) -> Decimal | None:
@@ -109,16 +130,12 @@ class ProductLine:
         return (self.spent * quantity / self.ordered).quantize(CENT) if self.ordered else ZERO
 
     def cost_of_next(self, quantity: int) -> Decimal:
-        """Custo das próximas `quantity` unidades vendidas (depois das `sold` já vendidas).
+        """Custo das próximas `quantity` unidades (depois das que já saíram, vendidas ou suas).
 
-        É a diferença entre o custo acumulado depois e antes desta venda: os centavos arredondados
-        se compensam e vender tudo custa exatamente o que foi pago nos pedidos.
+        É a diferença entre o custo acumulado depois e antes delas: os centavos arredondados
+        se compensam e dar destino a tudo custa exatamente o que foi pago nos pedidos.
         """
-        return self.cost_of(self.sold + quantity) - self.cost_of(self.sold)
-
-    @property
-    def stock_value(self) -> Decimal:
-        return self.cost_of(max(self.on_hand, 0))
+        return self.cost_of(self.taken + quantity) - self.cost_of(self.taken)
 
 
 @dataclass
@@ -147,6 +164,7 @@ class MonthLine:
     spent: Decimal = ZERO  # pedidos do mês (itens + frete)
     received: Decimal = ZERO
     profit: Decimal = ZERO  # lucro das vendas do mês
+    kept_cost: Decimal = ZERO  # custo do que ficou para você no mês
     sales: int = 0
     units: int = 0
 
@@ -159,6 +177,13 @@ class SaleResult:
     unknown_cost: bool  # produto sem pedido: custo ainda desconhecido
 
 
+@dataclass(frozen=True)
+class KeepResult:
+    keep: Keep
+    cost: Decimal  # sai do lucro
+    unknown_cost: bool
+
+
 @dataclass
 class ResaleReport:
     orders: list[Order]
@@ -168,10 +193,21 @@ class ResaleReport:
     customers: list[CustomerLine]
     months: list[MonthLine]
     problems: list[str] = field(default_factory=list)
+    kept: list[KeepResult] = field(default_factory=list)
 
     @property
     def profit(self) -> Decimal:
+        """Lucro das vendas (antes de descontar o que ficou para você)."""
         return sum((s.profit for s in self.sales), ZERO)
+
+    @property
+    def kept_cost(self) -> Decimal:
+        return sum((k.cost for k in self.kept), ZERO)
+
+    @property
+    def pocket(self) -> Decimal:
+        """Sobrou no bolso: lucro das vendas - custo do que ficou para você."""
+        return self.profit - self.kept_cost
 
     @property
     def received(self) -> Decimal:
@@ -182,7 +218,32 @@ class ResaleReport:
         return sum((o.total for o in self.orders), ZERO)
 
 
-def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
+def _problems(products: list[ProductLine], sales: list[SaleResult], kept: list[KeepResult]) -> list[str]:
+    problems = []
+    for p in products:
+        if not p.ordered:
+            continue  # produto sem nenhum pedido tem aviso próprio, abaixo
+        if p.on_hand < 0:
+            problems.append(
+                f"{p.name}: {p.sold} vendido(s) e {p.kept} seu(s), mas só {p.ordered} pedido(s). "
+                "Registre o pedido que falta."
+                if p.kept
+                else f"{p.name}: {p.sold} vendido(s) e só {p.ordered} pedido(s). Registre o pedido que falta."
+            )
+        elif p.on_hand > 0:
+            problems.append(
+                f"{p.name}: {p.on_hand} un. pedida(s) ainda sem destino. "
+                "Registre a venda ou, se ficou para você, use Fiquei com."
+            )
+    unknown = sorted(
+        {r.sale.product for r in sales if r.unknown_cost} | {k.keep.product for k in kept if k.unknown_cost}
+    )
+    if unknown:
+        problems.append(f"Sem pedido registrado, o custo fica zerado e o lucro sai maior: {', '.join(unknown)}.")
+    return problems
+
+
+def build_report(orders: list[Order], sales: list[Sale], keeps: list[Keep] | None = None) -> ResaleReport:
     products: dict[str, ProductLine] = {}
     suppliers: dict[str, SupplierLine] = {}
     customers: dict[str, CustomerLine] = {}
@@ -205,10 +266,19 @@ def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
         s.last_order = o.day
         months[o.day.strftime("%Y-%m")].spent += o.total
 
-    results = []
-    for sale in sorted(sales, key=lambda x: (x.day, x.id)):
-        p = product(sale.product)
-        cost = p.cost_of_next(sale.quantity)  # antes de somar esta venda em p.sold
+    results: list[SaleResult] = []
+    kept: list[KeepResult] = []
+    # vendas e "fiquei com" na ordem em que aconteceram: o custo de cada uma é o das próximas unidades
+    events: list[Sale | Keep] = sorted([*sales, *(keeps or [])], key=lambda x: (x.day, x.id))
+    for event in events:
+        p = product(event.product)
+        cost = p.cost_of_next(event.quantity)  # antes de somar estas unidades em p.taken
+        if isinstance(event, Keep):
+            p.kept += event.quantity
+            kept.append(KeepResult(event, cost, not p.ordered))
+            months[event.day.strftime("%Y-%m")].kept_cost += cost
+            continue
+        sale = event
         p.sold += sale.quantity
         p.received += sale.received
         p.sold_value += sale.unit_price * sale.quantity
@@ -229,14 +299,6 @@ def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
 
     for month, line in months.items():
         line.month = month
-    problems = [
-        f"{p.name}: {p.sold} vendido(s) e só {p.ordered} pedido(s). Registre o pedido que falta."
-        for p in products.values()
-        if p.ordered and p.on_hand < 0  # produto sem nenhum pedido tem aviso próprio, abaixo
-    ]
-    unknown = sorted({r.sale.product for r in results if r.unknown_cost})
-    if unknown:
-        problems.append(f"Sem pedido registrado, o custo fica zerado e o lucro sai maior: {', '.join(unknown)}.")
     return ResaleReport(
         orders=sorted(orders, key=lambda x: (x.day, x.id), reverse=True),
         sales=sorted(results, key=lambda r: (r.sale.day, r.sale.id), reverse=True),
@@ -244,5 +306,6 @@ def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
         suppliers=sorted(suppliers.values(), key=lambda s: -s.spent),
         customers=sorted(customers.values(), key=lambda c: -c.received),
         months=[months[k] for k in sorted(months)],
-        problems=problems,
+        problems=_problems(list(products.values()), results, kept),
+        kept=sorted(kept, key=lambda k: (k.keep.day, k.keep.id), reverse=True),
     )

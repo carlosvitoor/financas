@@ -92,7 +92,7 @@ function tooltipContent(tip, title, keys = []) {
   rows.forEach((row, i) => {
     const line = html("div", "chart-tip-row");
     // "Nome: valor" ou "Nome R$ 10,00" / "Nome 12h"
-    const m = row.match(/^(.*?):\s+(.+)$/) ?? row.match(/^(.*?)\s+((?:R\$|[−+-]?\d).*)$/);
+    const m = row.match(/^(.*?):\s+(.+)$/) ?? row.match(/^(.*?)\s+([−+-]?(?:R\$|\d).*)$/);
     const key = keys[i];
     if (key) {
       const sw = html("span", "chart-tip-key");

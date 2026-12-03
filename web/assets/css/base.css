@@ -134,6 +134,9 @@ a {
 .loss {
   color: var(--danger);
 }
+.warn-text {
+  color: var(--warn);
+}
 .muted {
   color: var(--muted);
 }
