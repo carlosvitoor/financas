@@ -12,8 +12,9 @@ import os
 import re
 import threading
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from financas.core.errors import InvalidFileError
@@ -35,9 +36,26 @@ class Loaded:
 
 
 class AccountRepository:
-    def __init__(self, root: Path, cache: FileCache[AccountStatement]) -> None:
+    def __init__(self, root: Path, cache: FileCache[AccountStatement], since: date | None = None) -> None:
         self._root = root
         self._cache = cache
+        self._since = since  # lançamentos de antes disso não contam
+
+    def _cut(self, statement: AccountStatement) -> AccountStatement:
+        """Extrato que começa antes do começo: passa a abrir no começo, com o saldo daquele dia."""
+        if not self._since or statement.start >= self._since:
+            return statement
+        before = sum((e.amount for e in statement.entries if e.day < self._since), Decimal(0))
+        opening = statement.opening + before if statement.opening is not None else None
+        kept = [e for e in statement.entries if e.day >= self._since]
+        return replace(statement, start=self._since, opening=opening, entries=kept)
+
+    def _before_start(self, name: str) -> bool:
+        """Extrato com nome padrão que termina antes do começo: nem abre o PDF."""
+        if not self._since or not STANDARD.match(name):
+            return False
+        end = name.removesuffix(".pdf").split("_")[-1]
+        return (end if len(end) == len("2026-01-31") else end + "-31") < self._since.isoformat()
 
     def load(self) -> Loaded:
         loaded = Loaded()
@@ -47,8 +65,8 @@ class AccountRepository:
         with _LOCK:
             for folder in sorted(p for p in self._root.iterdir() if p.is_dir()):
                 for pdf in sorted(folder.glob("*.pdf")):
-                    if pdf.name.startswith("~$") or not pdf.exists():  # já renomeado nesta leitura
-                        continue
+                    if pdf.name.startswith("~$") or not pdf.exists() or self._before_start(pdf.name):
+                        continue  # temporário, já renomeado nesta leitura ou de antes do começo
                     try:
                         statement = self._cache.get(pdf, READERS.read)
                     except PermissionError:
@@ -68,6 +86,10 @@ class AccountRepository:
             loaded.entries.extend(e for e in s.entries if e.day not in claimed)
             claimed |= days | {e.day for e in s.entries}  # lançamento de fora do período (ex.: fim de semana) também
             loaded.problems.extend(s.problems)
+        if self._since:
+            loaded.entries = [e for e in loaded.entries if e.day >= self._since]
+            # extrato cortado no começo deixa de ser mês inteiro (não entra nas médias mensais)
+            newest_first = [self._cut(s) for s in newest_first if s.end >= self._since]
         loaded.entries.sort(key=lambda e: e.day)
         unique = {}
         for s in newest_first:

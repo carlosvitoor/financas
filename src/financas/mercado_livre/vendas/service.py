@@ -48,6 +48,7 @@ class State:
     sales: list[Sale]
     purchases: list[Purchase]
     problems: list[str] = field(default_factory=list)
+    history: list[Sale] = field(default_factory=list)  # todas as vendas (o estoque conta desde a primeira compra)
 
 
 def spec_for(kind: str) -> SheetSpec:
@@ -58,9 +59,10 @@ def spec_for(kind: str) -> SheetSpec:
 
 
 class MercadoLivreService:
-    def __init__(self, folder: Path, today: date) -> None:
+    def __init__(self, folder: Path, today: date, since: date | None = None) -> None:
         self._folder = folder
         self._today = today
+        self._since = since  # vendas de antes disso não contam (o estoque ainda conta)
 
     @property
     def today(self) -> date:
@@ -94,7 +96,9 @@ class MercadoLivreService:
     def state(self) -> State:
         sales_file, sales = self._read(SALES)
         stock_file, purchases = self._read(STOCK)
-        return State([sales_file, stock_file], sales.sales, purchases.purchases, sales.problems + purchases.problems)
+        kept = [s for s in sales.sales if not self._since or s.day >= self._since]
+        problems = sales.problems + purchases.problems
+        return State([sales_file, stock_file], kept, purchases.purchases, problems, sales.sales)
 
     # -- gravação pela tela -----------------------------------------------------------------
 
@@ -104,7 +108,7 @@ class MercadoLivreService:
         with _LOCK:
             current = self.state()
             try:
-                item = check_sale(stock(current.purchases, current.sales), product, quantity)
+                item = check_sale(stock(current.purchases, current.history), product, quantity)
             except StockError as error:
                 raise InvalidSaleError(str(error)) from None
             if day > self._today:
@@ -136,7 +140,7 @@ class MercadoLivreService:
         )
         with _LOCK:
             current = self.state()
-            known = {i.key: i.name for i in stock(current.purchases, current.sales)}
+            known = {i.key: i.name for i in stock(current.purchases, current.history)}
             name = known.get(product_key(name), name)  # usa a grafia que já existe no estoque
             purchase = Purchase(0, day or self._today, name, quantity, cost, expected, note.strip())
             self._append(STOCK, purchase)

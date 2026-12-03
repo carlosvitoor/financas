@@ -23,7 +23,7 @@ def get_service(ctx: AppContext = Depends(get_context)) -> ContaService:
     root = ctx.settings.sources.conta
     cache = ctx.file_cache("conta")  # cada PDF só é lido de novo se mudar
     return ContaService(
-        AccountRepository(root, cache),
+        AccountRepository(root, cache, ctx.settings.start),
         RuleStore(root / "regras.json"),
         CategoryStore(ctx.settings.sources.cartoes / "categorias.json"),
         date.today(),

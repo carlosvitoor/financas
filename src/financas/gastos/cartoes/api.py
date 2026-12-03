@@ -19,7 +19,7 @@ from financas.gastos.cartoes.repository import Loaded, StatementRepository
 
 def load_cards(ctx) -> Loaded:
     """Todas as faturas lidas (com os problemas de leitura)."""
-    return StatementRepository(ctx.settings.sources.cartoes, ctx.file_cache("cartoes")).load()
+    return StatementRepository(ctx.settings.sources.cartoes, ctx.file_cache("cartoes"), ctx.settings.start).load()
 
 
 def card_rules(ctx) -> dict:
