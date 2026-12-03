@@ -78,7 +78,7 @@ function draw(data, ctx) {
     alerts(...data.warnings.map((w) => alert(w, "warn"))),
     kpis(data, isCurrent),
     panel(
-      { title: "Entradas por mês", aside: isCurrent ? "colunas claras são previsão" : "" },
+      { title: "Entradas por mês", aside: isCurrent ? "hachuradas são previsão" : "" },
       columnsChart({ columns: columns(data, label), format: compact }),
       legend(data),
     ),

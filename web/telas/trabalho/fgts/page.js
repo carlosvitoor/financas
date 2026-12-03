@@ -64,7 +64,7 @@ function draw(data, ctx) {
     ),
     kpis(data),
     panel(
-      { title: "Depósitos por competência", aside: "8% de cada holerite · colunas claras são previsão" },
+      { title: "Depósitos por competência", aside: "8% de cada holerite · hachuradas são previsão" },
       columnsChart({ columns: columns(data), format: compact, labelSize: 10 }),
       chips(
         ...PARTS.filter(([id]) => data.deposits.some((d) => d.parts[id])).map(([id, label]) => chip(id, label)),
