@@ -192,9 +192,9 @@ def test_folha_of_vacation_month_counts_in_its_own_month():
 def test_basis_reproduces_a_regular_month():
     basis = build_basis(DOCS, 2026)
     assert basis.advance == D("3400.00")
-    assert basis.folha_net() == D(
-        "2891.78"
-    )  # igual à folha real de setembro (mediana dos outros descontos das 3 últimas)
+    # a folha real de setembro (2.891,78) menos a coparticipação de R$ 28: ela varia com o uso
+    # e só entra na folha prevista quando o extrato dela chega
+    assert basis.folha_net() == D("2919.78")
 
 
 def test_projection_until_december():

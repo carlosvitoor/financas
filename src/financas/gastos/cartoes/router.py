@@ -22,7 +22,10 @@ def get_service(ctx: AppContext = Depends(get_context)) -> CartoesService:
     # cache por processo: ler um PDF leva ~1s, então cada fatura só é lida de novo se mudar
     cache = ctx.file_cache("cartoes")
     return CartoesService(
-        StatementRepository(root, cache), CategoryStore(root / "categorias.json"), date.today(), ctx.taxonomy()
+        StatementRepository(root, cache, ctx.settings.start),
+        CategoryStore(root / "categorias.json"),
+        date.today(),
+        ctx.taxonomy(),
     )
 
 

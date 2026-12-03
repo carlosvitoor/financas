@@ -77,7 +77,7 @@ def load_account(ctx) -> tuple[Loaded, Account | None]:
     from financas.gastos.conta.store import RuleStore
 
     root = ctx.settings.sources.conta
-    loaded = AccountRepository(root, ctx.file_cache("conta")).load()
+    loaded = AccountRepository(root, ctx.file_cache("conta"), ctx.settings.start).load()
     if not loaded.statements:
         return loaded, None
     cartoes = ctx.settings.sources.cartoes

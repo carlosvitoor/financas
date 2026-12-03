@@ -267,7 +267,7 @@ def _payers(ctx, cartoes_root, card_cache) -> tuple[list[Payer], list[Parcel], D
         if salaries:
             salary_month = D(str(statistics.median(salaries.values()))).quantize(D("0.01"))
 
-    cards = StatementRepository(cartoes_root, card_cache).load()
+    cards = StatementRepository(cartoes_root, card_cache, ctx.settings.start).load()
     problems += cards.problems
     rules = CategoryStore(cartoes_root / "categorias.json").load()
     by_card = defaultdict(list)

@@ -250,11 +250,14 @@ def build_basis(docs: Sequence[Payslip], year: int) -> Basis | None:
 
 
 def _other_deductions(p: Payslip) -> Decimal:
-    """Descontos recorrentes da folha (refeição, contribuição, coparticipação, empréstimo...)."""
+    """Descontos recorrentes da folha (refeição, contribuição, empréstimo...).
+
+    A coparticipação médica fica de fora: varia com o uso e só entra quando o extrato dela chega.
+    """
     total = D(0)
     for line in p.lines:
         desc = _plain(line.description)
-        if any(k in desc for k in ("INSS", "I.N.S.S", "IRRF", "I.R.R.F", "ADIANTAMENTO", "FERIAS")):
+        if any(k in desc for k in ("INSS", "I.N.S.S", "IRRF", "I.R.R.F", "ADIANTAMENTO", "FERIAS", "COPART")):
             continue
         total += line.deduction
     return total

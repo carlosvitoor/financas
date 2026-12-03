@@ -12,8 +12,10 @@ from financas.analise.api import ENTRADAS_SPEC as ENTRADAS
 from financas.analise.api import EXPLORAR_SPEC as EXPLORAR
 from financas.analise.api import EXTRATO_SPEC as EXTRATO
 from financas.analise.api import FLUXO_SPEC as FLUXO
+from financas.analise.api import MES_SPEC as MES
 from financas.analise.api import NEGOCIOS_SPEC as NEGOCIOS
 from financas.analise.api import PATRIMONIO_SPEC as PATRIMONIO
+from financas.analise.api import PROXIMOS_SPEC as PROXIMOS
 from financas.core.modules import GROUPS, ModuleSpec
 from financas.gastos.api import CARTOES_SPEC as CARTOES
 from financas.gastos.api import CATEGORIAS_SPEC as CATEGORIAS
@@ -27,6 +29,8 @@ from financas.trabalho.api import SALARIO_SPEC as SALARIO
 
 # Ordem do menu: por grupo (GROUPS) e, dentro do grupo, a ordem desta lista.
 _ORDER = (
+    MES,
+    PROXIMOS,
     FLUXO,
     EXPLORAR,
     EXTRATO,
