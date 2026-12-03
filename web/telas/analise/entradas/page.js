@@ -108,7 +108,7 @@ function draw(data, ctx) {
       }),
     ),
     panel(
-      { title: "Entrada por mês", aside: isCurrent ? "colunas claras são previsão" : "" },
+      { title: "Entrada por mês", aside: isCurrent ? "hachuradas são previsão" : "" },
       columnsChart({ columns: columns(data), format: compact }),
       chips(
         ...data.sources.map((s) => chip(null, s.label, { color: color(s.id) })),

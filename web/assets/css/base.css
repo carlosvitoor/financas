@@ -137,10 +137,107 @@ a {
 .muted {
   color: var(--muted);
 }
+/* gráficos (charts.js): grade fina, colunas finas, tooltip ao passar o mouse */
+.chart-wrap {
+  position: relative;
+}
 svg.chart {
   width: 100%;
   height: auto;
   display: block;
+  overflow: visible;
+  font-family: var(--font);
+}
+.chart-axis,
+.chart-label {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-axis:not([fill]),
+.chart-label {
+  fill: var(--muted);
+}
+.chart-label-current {
+  fill: var(--text);
+  font-weight: 600;
+}
+.chart-value {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.chart-value:not([fill]) {
+  fill: var(--text-2);
+}
+.chart-mark {
+  transition: opacity 0.15s ease;
+}
+.chart-hover {
+  fill: var(--surface-2);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.chart-col.is-active .chart-hover {
+  opacity: 1;
+}
+.chart.is-hovering .chart-col:not(.is-active) .chart-mark {
+  opacity: 0.45;
+}
+.chart-hit {
+  cursor: default;
+  outline: none;
+}
+.chart-cross {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.chart-dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.chart-tip {
+  position: absolute;
+  z-index: 5;
+  min-width: 150px;
+  max-width: 280px;
+  padding: var(--s2) var(--s3);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r2);
+  box-shadow: 0 6px 20px rgb(15 18 23 / 0.12);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  pointer-events: none;
+}
+.chart-tip-head {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.chart-tip-total {
+  color: var(--text);
+  font-weight: 700;
+  font-size: var(--fs-lg);
+  margin-bottom: 2px;
+}
+.chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding-top: 3px;
+}
+.chart-tip-key {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  flex: none;
+}
+.chart-tip-name {
+  flex: 1;
+}
+.chart-tip-value {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- 3. Layout ----------------------------------------------------------- */
@@ -637,9 +734,9 @@ table.dt {
   flex: none;
   display: inline-block;
 }
+/* legenda de "previsto": a mesma hachura das colunas previstas */
 .dot--ghost {
-  background: transparent;
-  border: 1.5px dashed var(--muted);
+  background: repeating-linear-gradient(-45deg, var(--muted) 0 1.5px, transparent 1.5px 3.5px);
 }
 .pill {
   display: inline-block;

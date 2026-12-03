@@ -105,7 +105,7 @@ function draw(data, ctx) {
     panel(
       {
         title: "Mês a mês",
-        aside: "esquerda = entradas, direita = saídas · número = saldo do mês · claras são previsão",
+        aside: "esquerda = entradas, direita = saídas · número = saldo do mês · hachuradas são previsão",
       },
       columnsChart({
         columns: data.months.map((m) => {
