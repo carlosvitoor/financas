@@ -162,11 +162,16 @@ function roleCell(p, options, label, act) {
   );
 }
 
-/** Exceção por valor: cada valor da pessoa pode ter papel próprio ("igual à pessoa" = sem exceção). */
+/**
+ * Exceção por valor: cada valor da pessoa pode ter papel próprio ("igual à pessoa" = sem exceção).
+ * Recolhido; abre sozinho quando já há regra ou sugestão por valor (ex.: os R$ 280 da mãe).
+ */
 function amountRules(p, options, label, save) {
+  const open = p.amounts.some((a) => a.role || a.suggestion);
   return h(
-    "div",
-    { class: "fine" },
+    "details",
+    { class: "fine", open },
+    h("summary", {}, `Por valor (${p.amounts.length})`),
     ...p.amounts.map((a) => {
       const select = h(
         "select",
