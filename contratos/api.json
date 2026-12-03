@@ -2102,6 +2102,30 @@
         "title": "MovementOut",
         "type": "object"
       },
+      "NearOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "day"
+        ],
+        "title": "NearOut",
+        "type": "object"
+      },
       "OpenBillIn": {
         "properties": {
           "card": {
@@ -2450,10 +2474,6 @@
             "title": "Name",
             "type": "string"
           },
-          "pending": {
-            "title": "Pending",
-            "type": "integer"
-          },
           "role": {
             "anyOf": [
               {
@@ -2491,10 +2511,124 @@
           "category",
           "role",
           "suggestion",
-          "pending",
           "amounts"
         ],
         "title": "PersonOut",
+        "type": "object"
+      },
+      "PixOut": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "near": {
+            "items": {
+              "$ref": "#/components/schemas/NearOut"
+            },
+            "title": "Near",
+            "type": "array"
+          },
+          "person_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Role"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "resale_amount": {
+            "title": "Resale Amount",
+            "type": "boolean"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "day",
+          "direction",
+          "key",
+          "name",
+          "value",
+          "category",
+          "person_role",
+          "role",
+          "source",
+          "reason",
+          "resale_amount",
+          "near"
+        ],
+        "title": "PixOut",
+        "type": "object"
+      },
+      "PixRoleIn": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "papel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Papel"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "PixRoleIn",
         "type": "object"
       },
       "PlaceOut": {
@@ -7130,9 +7264,16 @@
             "title": "People",
             "type": "array"
           },
-          "pix": {
-            "title": "Pix",
+          "people_pending": {
+            "title": "People Pending",
             "type": "integer"
+          },
+          "pix": {
+            "items": {
+              "$ref": "#/components/schemas/PixOut"
+            },
+            "title": "Pix",
+            "type": "array"
           },
           "problems": {
             "items": {
@@ -7155,6 +7296,10 @@
             "title": "Suggestions",
             "type": "integer"
           },
+          "to_check": {
+            "title": "To Check",
+            "type": "integer"
+          },
           "totals": {
             "additionalProperties": {
               "additionalProperties": {
@@ -7169,9 +7314,11 @@
         "required": [
           "roles",
           "people",
-          "totals",
           "pix",
+          "totals",
           "pending",
+          "to_check",
+          "people_pending",
           "suggestions",
           "problems"
         ],
@@ -9129,8 +9276,51 @@
         ]
       }
     },
+    "/api/pix/lancamento": {
+      "post": {
+        "description": "Papel de um Pix só (vence o da pessoa).",
+        "operationId": "set_pix_role_api_pix_lancamento_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PixRoleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Pix Role",
+        "tags": [
+          "pix"
+        ]
+      }
+    },
     "/api/pix/papel": {
       "post": {
+        "description": "Quem é a pessoa (padrão para os Pix dela).",
         "operationId": "set_role_api_pix_papel_post",
         "requestBody": {
           "content": {
