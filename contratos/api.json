@@ -1,6 +1,88 @@
 {
   "components": {
     "schemas": {
+      "AheadOut": {
+        "properties": {
+          "card_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Average"
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/InsightOut"
+            },
+            "title": "Insights",
+            "type": "array"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/proximos__router__MonthOut"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "owed": {
+            "title": "Owed",
+            "type": "number"
+          },
+          "parcels": {
+            "items": {
+              "$ref": "#/components/schemas/proximos__router__ParcelOut"
+            },
+            "title": "Parcels",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "today",
+          "months",
+          "card_average",
+          "owed",
+          "parcels",
+          "insights",
+          "warnings"
+        ],
+        "title": "AheadOut",
+        "type": "object"
+      },
+      "BalanceDayOut": {
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "number"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "balance"
+        ],
+        "title": "BalanceDayOut",
+        "type": "object"
+      },
       "BestMonthOut": {
         "properties": {
           "month": {
@@ -787,40 +869,6 @@
           "detail"
         ],
         "title": "EntryOut",
-        "type": "object"
-      },
-      "EventOut": {
-        "properties": {
-          "amount": {
-            "title": "Amount",
-            "type": "number"
-          },
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "day",
-          "label",
-          "amount",
-          "kind",
-          "detail"
-        ],
-        "title": "EventOut",
         "type": "object"
       },
       "FgtsOut": {
@@ -2257,54 +2305,6 @@
           "sample_days"
         ],
         "title": "PaceOut",
-        "type": "object"
-      },
-      "ParcelOut": {
-        "properties": {
-          "amount": {
-            "title": "Amount",
-            "type": "number"
-          },
-          "current": {
-            "title": "Current",
-            "type": "integer"
-          },
-          "ends": {
-            "title": "Ends",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "origin": {
-            "title": "Origin",
-            "type": "string"
-          },
-          "remaining": {
-            "title": "Remaining",
-            "type": "integer"
-          },
-          "remaining_total": {
-            "title": "Remaining Total",
-            "type": "number"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "origin",
-          "current",
-          "total",
-          "amount",
-          "remaining",
-          "remaining_total",
-          "ends"
-        ],
-        "title": "ParcelOut",
         "type": "object"
       },
       "PartOut": {
@@ -6411,6 +6411,54 @@
         "title": "GroupOut",
         "type": "object"
       },
+      "fixas__router__ParcelOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "ends": {
+            "title": "Ends",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "remaining_total": {
+            "title": "Remaining Total",
+            "type": "number"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "origin",
+          "current",
+          "total",
+          "amount",
+          "remaining",
+          "remaining_total",
+          "ends"
+        ],
+        "title": "ParcelOut",
+        "type": "object"
+      },
       "fixas__router__SummaryOut": {
         "properties": {
           "by_category": {
@@ -6468,7 +6516,7 @@
           },
           "parcels": {
             "items": {
-              "$ref": "#/components/schemas/ParcelOut"
+              "$ref": "#/components/schemas/fixas__router__ParcelOut"
             },
             "title": "Parcels",
             "type": "array"
@@ -6781,6 +6829,212 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "mes__router__EventOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "bill": {
+            "title": "Bill",
+            "type": "boolean"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "direction",
+          "label",
+          "amount",
+          "kind",
+          "status",
+          "detail",
+          "bill"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
+      "mes__router__MonthOut": {
+        "properties": {
+          "balance": {
+            "items": {
+              "$ref": "#/components/schemas/BalanceDayOut"
+            },
+            "title": "Balance",
+            "type": "array"
+          },
+          "came_in": {
+            "title": "Came In",
+            "type": "number"
+          },
+          "card_subscriptions": {
+            "title": "Card Subscriptions",
+            "type": "integer"
+          },
+          "end_balance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Balance"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/mes__router__EventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/InsightOut"
+            },
+            "title": "Insights",
+            "type": "array"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest"
+          },
+          "lowest_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Day"
+          },
+          "start_balance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Balance"
+          },
+          "statement_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Until"
+          },
+          "to_come_in": {
+            "title": "To Come In",
+            "type": "number"
+          },
+          "to_go_out": {
+            "title": "To Go Out",
+            "type": "number"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "today_balance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Today Balance"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "went_out": {
+            "title": "Went Out",
+            "type": "number"
+          }
+        },
+        "required": [
+          "today",
+          "first",
+          "last",
+          "statement_until",
+          "start_balance",
+          "today_balance",
+          "end_balance",
+          "lowest",
+          "lowest_day",
+          "came_in",
+          "went_out",
+          "to_come_in",
+          "to_go_out",
+          "events",
+          "balance",
+          "card_subscriptions",
+          "insights",
+          "warnings"
+        ],
+        "title": "MonthOut",
+        "type": "object"
+      },
       "negocios__router__MonthOut": {
         "properties": {
           "cost": {
@@ -6842,7 +7096,7 @@
         "properties": {
           "bill_list": {
             "items": {
-              "$ref": "#/components/schemas/EventOut"
+              "$ref": "#/components/schemas/patrimonio__router__EventOut"
             },
             "title": "Bill List",
             "type": "array"
@@ -6870,7 +7124,7 @@
           },
           "extras": {
             "items": {
-              "$ref": "#/components/schemas/EventOut"
+              "$ref": "#/components/schemas/patrimonio__router__EventOut"
             },
             "title": "Extras",
             "type": "array"
@@ -6905,7 +7159,7 @@
           },
           "salary": {
             "items": {
-              "$ref": "#/components/schemas/EventOut"
+              "$ref": "#/components/schemas/patrimonio__router__EventOut"
             },
             "title": "Salary",
             "type": "array"
@@ -6929,7 +7183,7 @@
           },
           "withdrawals": {
             "items": {
-              "$ref": "#/components/schemas/EventOut"
+              "$ref": "#/components/schemas/patrimonio__router__EventOut"
             },
             "title": "Withdrawals",
             "type": "array"
@@ -6958,6 +7212,40 @@
           "withdrawals"
         ],
         "title": "CycleOut",
+        "type": "object"
+      },
+      "patrimonio__router__EventOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "label",
+          "amount",
+          "kind",
+          "detail"
+        ],
+        "title": "EventOut",
         "type": "object"
       },
       "patrimonio__router__SummaryOut": {
@@ -7125,6 +7413,105 @@
           "problems"
         ],
         "title": "SummaryOut",
+        "type": "object"
+      },
+      "proximos__router__MonthOut": {
+        "properties": {
+          "cards": {
+            "title": "Cards",
+            "type": "number"
+          },
+          "committed": {
+            "title": "Committed",
+            "type": "number"
+          },
+          "ending": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ending",
+            "type": "array"
+          },
+          "extra": {
+            "title": "Extra",
+            "type": "number"
+          },
+          "fixed": {
+            "title": "Fixed",
+            "type": "number"
+          },
+          "free": {
+            "title": "Free",
+            "type": "number"
+          },
+          "installments": {
+            "title": "Installments",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "salary": {
+            "title": "Salary",
+            "type": "number"
+          }
+        },
+        "required": [
+          "month",
+          "salary",
+          "extra",
+          "fixed",
+          "cards",
+          "installments",
+          "ending",
+          "committed",
+          "free"
+        ],
+        "title": "MonthOut",
+        "type": "object"
+      },
+      "proximos__router__ParcelOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "ends": {
+            "title": "Ends",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "remaining_total": {
+            "title": "Remaining Total",
+            "type": "number"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "origin",
+          "current",
+          "total",
+          "amount",
+          "remaining_total",
+          "ends"
+        ],
+        "title": "ParcelOut",
         "type": "object"
       },
       "salario__schemas__CategoryOut": {
@@ -8928,6 +9315,27 @@
         ]
       }
     },
+    "/api/mes/resumo": {
+      "get": {
+        "operationId": "summary_api_mes_resumo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/mes__router__MonthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Summary",
+        "tags": [
+          "mes"
+        ]
+      }
+    },
     "/api/modules": {
       "get": {
         "description": "As telas que este app serve (o sistema todo, ou só um assunto rodando sozinho).",
@@ -9103,6 +9511,27 @@
         "summary": "Summary",
         "tags": [
           "patrimonio"
+        ]
+      }
+    },
+    "/api/proximos/resumo": {
+      "get": {
+        "operationId": "summary_api_proximos_resumo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AheadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Summary",
+        "tags": [
+          "proximos"
         ]
       }
     },

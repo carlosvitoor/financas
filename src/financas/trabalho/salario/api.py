@@ -11,6 +11,7 @@ from financas.trabalho.salario.domain import (
     thirteenth_plan,
 )
 from financas.trabalho.salario.presenter import present_salary
+from financas.trabalho.salario.router import build_service as salary_service_with
 from financas.trabalho.salario.router import get_service as salary_service
 
 __all__ = [
@@ -22,6 +23,7 @@ __all__ = [
     "build_basis",
     "present_salary",
     "salary_service",
+    "salary_service_with",
     "sum_lines",
     "thirteenth_plan",
 ]

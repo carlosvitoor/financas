@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date
 
 from financas.core.calendar import BrazilCalendar
 from financas.core.errors import AppError, MissingDataError
-from financas.trabalho.holerites.api import PayslipRepository
+from financas.trabalho.holerites.api import Copay, PayslipRepository
 from financas.trabalho.salario.domain import (
+    PAYROLL,
     BankPayment,
+    Entry,
     SalaryReport,
     actual_entries,
     build_basis,
@@ -22,7 +25,7 @@ from financas.trabalho.salario.domain import (
 
 
 class SalarioService:
-    def __init__(  # noqa: PLR0913
+    def __init__(  # noqa: PLR0913 - as peças vêm prontas do router
         self,
         payslips: PayslipRepository,
         calendar: BrazilCalendar,
@@ -30,7 +33,9 @@ class SalarioService:
         today: date,
         december_payday: int = 30,
         since: date | None = None,
+        copays: Callable[[], Sequence[Copay]] = list,
     ) -> None:
+        self._copays = copays  # coparticipação médica: sai da folha da mesma competência
         self._payslips = payslips
         self._calendar = calendar
         self._bank_payments = bank_payments
@@ -40,6 +45,21 @@ class SalarioService:
         # sendo a base do cálculo (13º, férias e médias dependem do ano inteiro).
         self._since = since
 
+    def _minus_copays(self, entries: list[Entry]) -> list[Entry]:
+        """Folha prevista menos a coparticipação médica da mesma competência (o holerite real já traz o desconto)."""
+        by_month = {c.competence: c for c in self._copays()}
+        out = []
+        for e in entries:
+            copay = by_month.get(f"{e.day:%Y-%m}")
+            if e.projected and e.label == PAYROLL and copay:
+                month = f"{copay.competence[5:]}/{copay.competence[:4]}"
+                value = f"{copay.total:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+                detail = f"{e.detail}; menos a coparticipação médica de {month} (R$ {value})"
+                out.append(replace(e, net=e.net - copay.total, detail=detail))
+                continue
+            out.append(e)
+        return out
+
     def years(self) -> list[int]:
         docs = self._payslips.documents()
         years = {cash_day(p, self._calendar, self._december_payday).year for p in docs}
@@ -47,11 +67,12 @@ class SalarioService:
 
     def report(self, year: int | None = None) -> SalaryReport:
         report = self._report(year)
+        report.entries = self._minus_copays(report.entries)
         if self._since:
             report.entries = [e for e in report.entries if e.day >= self._since]
         return report
 
-    def _report(self, year: int | None) -> SalaryReport:
+    def _report(self, year: int | None = None) -> SalaryReport:
         docs = self._payslips.documents()
         if not docs:
             raise MissingDataError("Nenhum holerite encontrado. Coloque os PDFs na pasta de holerites.")
@@ -84,7 +105,8 @@ class SalarioService:
         report.thirteenth_note = note
         report.assumptions = [
             "Folhas previstas: salário-base atual, INSS do último holerite, IR pela tabela vigente e a mediana "
-            "dos outros descontos das três últimas folhas.",
+            "dos outros descontos das três últimas folhas (sem a coparticipação médica, que só entra pelo "
+            "extrato dela, na folha da mesma competência).",
             "Banco de horas previsto: pagamentos que o módulo Banco de horas calcula no seu ritmo recente.",
             "13º: a média de variáveis (banco de horas, DSR, adicional noturno) segue a regra das médias "
             "de férias do seu recibo; a empresa pode arredondar diferente.",
