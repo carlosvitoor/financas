@@ -68,7 +68,7 @@ def present_summary(state: State, year: int | None, today) -> SummaryOut:
     months = by_month(sales, year)
     with_sales = [m for m in months if m.totals.sales]
     best = max(with_sales, key=lambda m: m.totals.profit, default=None)
-    items = stock(state.purchases, all_sales) if state.purchases else []
+    items = stock(state.purchases, state.history) if state.purchases else []
     profits = [i.expected_profit for i in items if i.expected_profit is not None and i.available > 0]
     return SummaryOut(
         today=today,
