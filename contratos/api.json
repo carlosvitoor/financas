@@ -1,6 +1,48 @@
 {
   "components": {
     "schemas": {
+      "AmountOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "count",
+          "role",
+          "suggestion"
+        ],
+        "title": "AmountOut",
+        "type": "object"
+      },
       "BestMonthOut": {
         "properties": {
           "month": {
@@ -35,96 +77,6 @@
           "saldo"
         ],
         "title": "BestWorstOut",
-        "type": "object"
-      },
-      "BusinessOut": {
-        "properties": {
-          "buyer_candidates": {
-            "items": {
-              "$ref": "#/components/schemas/PartyOut"
-            },
-            "title": "Buyer Candidates",
-            "type": "array"
-          },
-          "buyers": {
-            "items": {
-              "$ref": "#/components/schemas/PartyOut"
-            },
-            "title": "Buyers",
-            "type": "array"
-          },
-          "cost": {
-            "title": "Cost",
-            "type": "number"
-          },
-          "cost_category": {
-            "title": "Cost Category",
-            "type": "string"
-          },
-          "income": {
-            "title": "Income",
-            "type": "number"
-          },
-          "income_category": {
-            "title": "Income Category",
-            "type": "string"
-          },
-          "margin": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Margin"
-          },
-          "months": {
-            "items": {
-              "$ref": "#/components/schemas/negocios__router__MonthOut"
-            },
-            "title": "Months",
-            "type": "array"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "result": {
-            "title": "Result",
-            "type": "number"
-          },
-          "supplier_candidates": {
-            "items": {
-              "$ref": "#/components/schemas/PartyOut"
-            },
-            "title": "Supplier Candidates",
-            "type": "array"
-          },
-          "suppliers": {
-            "items": {
-              "$ref": "#/components/schemas/PartyOut"
-            },
-            "title": "Suppliers",
-            "type": "array"
-          }
-        },
-        "required": [
-          "name",
-          "income_category",
-          "cost_category",
-          "income",
-          "cost",
-          "result",
-          "margin",
-          "months",
-          "buyers",
-          "suppliers",
-          "buyer_candidates",
-          "supplier_candidates"
-        ],
-        "title": "BusinessOut",
         "type": "object"
       },
       "CandidateOut": {
@@ -2325,50 +2277,6 @@
         "title": "PartOut",
         "type": "object"
       },
-      "PartyOut": {
-        "properties": {
-          "category": {
-            "title": "Category",
-            "type": "string"
-          },
-          "count": {
-            "title": "Count",
-            "type": "integer"
-          },
-          "direction": {
-            "title": "Direction",
-            "type": "string"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "last_day": {
-            "format": "date",
-            "title": "Last Day",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "total": {
-            "title": "Total",
-            "type": "number"
-          }
-        },
-        "required": [
-          "key",
-          "name",
-          "direction",
-          "count",
-          "total",
-          "last_day",
-          "category"
-        ],
-        "title": "PartyOut",
-        "type": "object"
-      },
       "PayerOut": {
         "properties": {
           "id": {
@@ -2506,6 +2414,87 @@
           "absent_days"
         ],
         "title": "PeriodOut",
+        "type": "object"
+      },
+      "PersonOut": {
+        "properties": {
+          "amounts": {
+            "items": {
+              "$ref": "#/components/schemas/AmountOut"
+            },
+            "title": "Amounts",
+            "type": "array"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "direction",
+          "count",
+          "total",
+          "last_day",
+          "category",
+          "role",
+          "suggestion",
+          "pending",
+          "amounts"
+        ],
+        "title": "PersonOut",
         "type": "object"
       },
       "PlaceOut": {
@@ -3586,6 +3575,64 @@
           "saved_in_period"
         ],
         "title": "ReserveOut",
+        "type": "object"
+      },
+      "RoleIn": {
+        "properties": {
+          "chave": {
+            "title": "Chave",
+            "type": "string"
+          },
+          "direcao": {
+            "title": "Direcao",
+            "type": "string"
+          },
+          "papel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Papel"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          }
+        },
+        "required": [
+          "direcao",
+          "chave"
+        ],
+        "title": "RoleIn",
+        "type": "object"
+      },
+      "RoleOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "RoleOut",
         "type": "object"
       },
       "RowOut": {
@@ -6781,63 +6828,6 @@
         "title": "SourceOut",
         "type": "object"
       },
-      "negocios__router__MonthOut": {
-        "properties": {
-          "cost": {
-            "title": "Cost",
-            "type": "number"
-          },
-          "income": {
-            "title": "Income",
-            "type": "number"
-          },
-          "month": {
-            "title": "Month",
-            "type": "string"
-          },
-          "result": {
-            "title": "Result",
-            "type": "number"
-          }
-        },
-        "required": [
-          "month",
-          "income",
-          "cost",
-          "result"
-        ],
-        "title": "MonthOut",
-        "type": "object"
-      },
-      "negocios__router__SummaryOut": {
-        "properties": {
-          "businesses": {
-            "items": {
-              "$ref": "#/components/schemas/BusinessOut"
-            },
-            "title": "Businesses",
-            "type": "array"
-          },
-          "problems": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Problems",
-            "type": "array"
-          },
-          "year": {
-            "title": "Year",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "year",
-          "businesses",
-          "problems"
-        ],
-        "title": "SummaryOut",
-        "type": "object"
-      },
       "patrimonio__router__CycleOut": {
         "properties": {
           "bill_list": {
@@ -7122,6 +7112,67 @@
           "open_bills",
           "cycles",
           "withdraw_total",
+          "problems"
+        ],
+        "title": "SummaryOut",
+        "type": "object"
+      },
+      "pix__router__SummaryOut": {
+        "properties": {
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "pix": {
+            "title": "Pix",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "roles": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/RoleOut"
+              },
+              "type": "array"
+            },
+            "title": "Roles",
+            "type": "object"
+          },
+          "suggestions": {
+            "title": "Suggestions",
+            "type": "integer"
+          },
+          "totals": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "title": "Totals",
+            "type": "object"
+          }
+        },
+        "required": [
+          "roles",
+          "people",
+          "totals",
+          "pix",
+          "pending",
+          "suggestions",
           "problems"
         ],
         "title": "SummaryOut",
@@ -8954,55 +9005,6 @@
         ]
       }
     },
-    "/api/negocios/resumo": {
-      "get": {
-        "operationId": "summary_api_negocios_resumo_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "ano",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Ano"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/negocios__router__SummaryOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Summary",
-        "tags": [
-          "negocios"
-        ]
-      }
-    },
     "/api/patrimonio/cofrinho": {
       "post": {
         "operationId": "savings_api_patrimonio_cofrinho_post",
@@ -9103,6 +9105,89 @@
         "summary": "Summary",
         "tags": [
           "patrimonio"
+        ]
+      }
+    },
+    "/api/pix/aceitar-sugestoes": {
+      "post": {
+        "operationId": "accept_api_pix_aceitar_sugestoes_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Accept",
+        "tags": [
+          "pix"
+        ]
+      }
+    },
+    "/api/pix/papel": {
+      "post": {
+        "operationId": "set_role_api_pix_papel_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Role",
+        "tags": [
+          "pix"
+        ]
+      }
+    },
+    "/api/pix/resumo": {
+      "get": {
+        "operationId": "summary_api_pix_resumo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pix__router__SummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Summary",
+        "tags": [
+          "pix"
         ]
       }
     },
