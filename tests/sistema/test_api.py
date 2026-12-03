@@ -11,6 +11,13 @@ from financas.settings import Settings
 def test_modules_and_sources(tmp_path):
     client = make_client(tmp_path)
     assert client.get("/api/modules").json() == [
+        {"id": "mes", "title": "Mês atual", "group": "Visão geral", "page": "/telas/analise/mes/page.js"},
+        {
+            "id": "proximos",
+            "title": "Próximos meses",
+            "group": "Visão geral",
+            "page": "/telas/analise/proximos/page.js",
+        },
         {"id": "fluxo", "title": "Entradas x Saídas", "group": "Visão geral", "page": "/telas/analise/fluxo/page.js"},
         {
             "id": "explorar",
