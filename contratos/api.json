@@ -2887,10 +2887,6 @@
       },
       "ResaleOrderIn": {
         "properties": {
-          "custo_unitario": {
-            "title": "Custo Unitario",
-            "type": "string"
-          },
           "data": {
             "anyOf": [
               {
@@ -2912,9 +2908,30 @@
             "title": "Frete",
             "type": "string"
           },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleOrderItemIn"
+            },
+            "title": "Itens",
+            "type": "array"
+          },
           "observacao": {
             "default": "",
             "title": "Observacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fornecedor",
+          "itens"
+        ],
+        "title": "ResaleOrderIn",
+        "type": "object"
+      },
+      "ResaleOrderItemIn": {
+        "properties": {
+          "custo_unitario": {
+            "title": "Custo Unitario",
             "type": "string"
           },
           "produto": {
@@ -2928,11 +2945,33 @@
           }
         },
         "required": [
-          "fornecedor",
           "produto",
           "custo_unitario"
         ],
-        "title": "ResaleOrderIn",
+        "title": "ResaleOrderItemIn",
+        "type": "object"
+      },
+      "ResaleOrderItemOut": {
+        "properties": {
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "unit_cost": {
+            "title": "Unit Cost",
+            "type": "number"
+          }
+        },
+        "required": [
+          "product",
+          "quantity",
+          "unit_cost"
+        ],
+        "title": "ResaleOrderItemOut",
         "type": "object"
       },
       "ResaleOrderOut": {
@@ -2950,17 +2989,16 @@
             "title": "Id",
             "type": "integer"
           },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleOrderItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
           "note": {
             "title": "Note",
             "type": "string"
-          },
-          "product": {
-            "title": "Product",
-            "type": "string"
-          },
-          "quantity": {
-            "title": "Quantity",
-            "type": "integer"
           },
           "supplier": {
             "title": "Supplier",
@@ -2970,18 +3008,17 @@
             "title": "Total",
             "type": "number"
           },
-          "unit_cost": {
-            "title": "Unit Cost",
-            "type": "number"
+          "units": {
+            "title": "Units",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "day",
           "supplier",
-          "product",
-          "quantity",
-          "unit_cost",
+          "items",
+          "units",
           "freight",
           "total",
           "note"
