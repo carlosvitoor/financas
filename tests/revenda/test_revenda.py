@@ -11,7 +11,7 @@ from conftest import make_client
 from financas.app import create_app
 from financas.revenda import __main__ as entry
 from financas.revenda.api import SPECS
-from financas.revenda.registro.domain import Order, OrderItem, Sale, build_report
+from financas.revenda.registro.domain import Order, OrderItem, Sale, build_report, customer_name
 from financas.revenda.registro.service import InvalidRecordError, RecordNotFoundError, ResaleService
 from financas.revenda.registro.store import ResaleStore
 from financas.settings import Settings
@@ -143,24 +143,27 @@ def test_units_for_me_come_out_of_the_profit():
 
 @pytest.fixture
 def service(tmp_path):
-    return ResaleService(ResaleStore(tmp_path / "revenda"), TODAY)
+    s = ResaleService(ResaleStore(tmp_path / "revenda"), TODAY)
+    for name in ("Loja Exemplo", "Loja"):  # o pedido só aceita fornecedor cadastrado
+        s.save_supplier(name, freight_min="0", freight_max="100")
+    return s
 
 
 def test_records_are_saved_with_their_own_ids(service, tmp_path):
     o = service.add_order(" Loja  Exemplo ", [("Chaveiro 3D", 10, "6,00")], "20,00", date(2026, 11, 1), " lote 1 ")
     s = service.add_sale("Ana Exemplo", "Chaveiro 3D", 2, "R$ 15,00")
-    assert (o.id, o.supplier, o.note) == (1, "Loja Exemplo", "lote 1")
-    assert (s.id, s.day, s.freight, s.received) == (2, TODAY, D("10.00"), D("40.00"))  # frete padrão de R$ 10
+    assert (o.id, o.supplier, o.note) == (3, "Loja Exemplo", "lote 1")  # ids 1 e 2: os fornecedores
+    assert (s.id, s.day, s.freight, s.received) == (4, TODAY, D("10.00"), D("40.00"))  # frete padrão de R$ 10
     assert service.add_sale("Bruno Exemplo", "Chaveiro 3D", 1, "15", "0").freight == D("0.00")
     orders, sales = service.store.load()
-    assert [x.id for x in orders] == [1]
-    assert [x.id for x in sales] == [2, 3]
-    assert json.loads((tmp_path / "revenda" / "revenda.json").read_text(encoding="utf-8"))["proximo_id"] == 4
+    assert [x.id for x in orders] == [3]
+    assert [x.id for x in sales] == [4, 5]
+    assert json.loads((tmp_path / "revenda" / "revenda.json").read_text(encoding="utf-8"))["proximo_id"] == 6
 
-    service.remove("vendas", 2)
-    assert [x.id for x in service.store.load()[1]] == [3]
+    service.remove("vendas", 4)
+    assert [x.id for x in service.store.load()[1]] == [5]
     with pytest.raises(RecordNotFoundError):
-        service.remove("vendas", 2)
+        service.remove("vendas", 4)
 
 
 def test_old_one_product_orders_are_still_read(tmp_path):
@@ -196,7 +199,8 @@ def test_old_one_product_orders_are_still_read(tmp_path):
         (("Loja", [("Chaveiro", 0, "6")], "0"), "A quantidade deve ser maior que zero."),
         (("Loja", [("Chaveiro", 1, "seis")], "0"), "Valor de custo por unidade inválido. Use, por exemplo, 12,50."),
         (("Loja", [("Chaveiro", 1, "6")], "-1"), "O frete não pode ser negativo."),
-        (("Loja", [("Chaveiro", 1, "6"), ("chaveiro ", 2, "6")], "0"), "O mesmo produto aparece duas vezes"),
+        (("Loja", [("Chaveiro", 1, "6"), ("chaveiro ", 2, "6")], "0"), "O mesmo custo aparece duas vezes"),
+        (("Sem Cadastro", [("Chaveiro", 1, "6")], "0"), "Sem Cadastro não está no cadastro"),
     ],
 )
 def test_invalid_orders_are_refused(service, args, message):
@@ -238,6 +242,7 @@ def test_selling_everything_costs_exactly_what_was_paid():
 
 def test_api_registers_orders_and_sales_and_summarizes(tmp_path):
     client = make_client(tmp_path)
+    client.post("/api/revenda/fornecedores", json={"nome": "Loja Exemplo", "frete_min": "0", "frete_max": "50"})
     empty = client.get("/api/revenda/resumo").json()
     assert (empty["totals"]["orders"], empty["totals"]["sales"], empty["default_freight"]) == (0, 0, 10.0)
 
@@ -250,7 +255,7 @@ def test_api_registers_orders_and_sales_and_summarizes(tmp_path):
             "data": "2026-11-01",
         },
     )
-    assert saved.json() == {"message": "Pedido registrado: 10x Chaveiro 3D de Loja Exemplo, total R$ 80,00."}
+    assert saved.json() == {"message": "Pedido registrado: 10x Chaveiro 3D a R$ 6,00 de Loja Exemplo, total R$ 80,00."}
     saved = client.post(
         "/api/revenda/vendas",
         json={
@@ -302,6 +307,120 @@ def test_api_registers_orders_and_sales_and_summarizes(tmp_path):
     order_id = body["orders"][0]["id"]
     assert client.delete(f"/api/revenda/pedidos/{order_id}").json() == {"message": "Pedido apagado."}
     assert client.get("/api/revenda/resumo").json()["totals"]["orders"] == 0
+
+
+@pytest.mark.parametrize(
+    ("typed", "saved"),
+    [
+        ("MARIA SOUZA DE ALMEIDA", "Maria Almeida"),
+        ("  pedro  augusto da silva ", "Pedro Silva"),
+        ("Ana Exemplo", "Ana Exemplo"),
+        ("bruno", "Bruno"),
+        ("eu", "Eu"),
+    ],
+)
+def test_customer_is_saved_with_first_and_last_name(typed, saved):
+    assert customer_name(typed) == saved
+
+
+def test_order_follows_the_supplier_rule(service):
+    """Loja Tabela: R$ 25 ou R$ 30 por chaveiro, frete R$ 30, mínimo 10; o tipo de chaveiro não importa."""
+    service.save_supplier("Loja Tabela", "25; 30", "30", "", 10)
+    o = service.add_order(" loja tabela ", [("", 10, "30")], "30", date(2026, 11, 1))
+    assert (o.supplier, o.items[0].product, o.total) == ("Loja Tabela", "Chaveiro", D("330.00"))
+    with pytest.raises(
+        InvalidRecordError, match=r"Loja Tabela cobra R\$ 25,00 ou R\$ 30,00 por unidade, não R\$ 40,00\."
+    ):
+        service.add_order("Loja Tabela", [("", 10, "40")], "30")
+    with pytest.raises(InvalidRecordError, match=r"O frete de Loja Tabela é R\$ 30,00, não R\$ 20,00\."):
+        service.add_order("Loja Tabela", [("", 10, "25")], "20")
+    with pytest.raises(InvalidRecordError, match=r"O pedido mínimo de Loja Tabela é 10 un\. \(este tem 9\)\."):
+        service.add_order("Loja Tabela", [("", 9, "30")], "30")
+    # o mesmo chaveiro com custos diferentes no mesmo pedido (ex.: 20 a 40 + 21 a 25)
+    service.save_supplier("Loja Livre", "", "30", "40")
+    mixed = service.add_order("Loja Livre", [("", 20, "40"), ("", 21, "25")], "35")
+    assert (mixed.units, mixed.total) == (41, D("1360.00"))
+
+
+def test_api_edits_orders_and_sales(tmp_path):
+    client = make_client(tmp_path)
+    client.post("/api/revenda/fornecedores", json={"nome": "Loja", "frete_min": "0", "frete_max": "50"})
+    order = {"fornecedor": "Loja", "itens": [{"quantidade": 10, "custo_unitario": "6"}], "data": "2026-11-01"}
+    client.post("/api/revenda/pedidos", json=order)
+    client.post(
+        "/api/revenda/vendas",
+        json={"cliente": "ANA MARIA EXEMPLO", "quantidade": 2, "preco_unitario": "15", "data": "2026-11-02"},
+    )
+    body = client.get("/api/revenda/resumo").json()
+    assert (body["product"], body["sales"][0]["customer"], body["sales"][0]["product"]) == (
+        "Chaveiro",
+        "Ana Exemplo",
+        "Chaveiro",
+    )
+
+    order_id, sale_id = body["orders"][0]["id"], body["sales"][0]["id"]
+    edited = client.put(f"/api/revenda/pedidos/{order_id}", json={**order, "frete": "10"})
+    assert edited.json() == {"message": "Pedido alterado: 10x Chaveiro a R$ 6,00 de Loja, total R$ 70,00."}
+    sale = {"cliente": "Ana Exemplo", "quantidade": 3, "preco_unitario": "15", "frete": "0", "data": "2026-11-02"}
+    assert client.put(f"/api/revenda/vendas/{sale_id}", json=sale).json() == {
+        "message": "Venda alterada: 3x Chaveiro para Ana Exemplo, recebido R$ 45,00."
+    }
+    after = client.get("/api/revenda/resumo").json()
+    assert ([o["id"] for o in after["orders"]], after["orders"][0]["total"]) == ([order_id], 70.0)  # o mesmo id
+    assert ([s["id"] for s in after["sales"]], after["sales"][0]["quantity"]) == ([sale_id], 3)
+    assert client.put("/api/revenda/vendas/999", json=sale).status_code == 404
+
+
+def test_supplier_registry_create_edit_rename_and_remove(tmp_path):
+    """Cadastro de fornecedores: como cobra; renomear muda os pedidos dele; apagar não mexe nos pedidos."""
+    client = make_client(tmp_path)
+    ResaleStore(tmp_path / "revenda").add_order(
+        Order(0, date(2026, 11, 1), "Provisório", (OrderItem("Chaveiro", 1, D("6")),), D("0"))
+    )  # pedido antigo, de antes do cadastro
+    unregistered = client.get("/api/revenda/resumo").json()["registry"]
+    assert [(s["id"], s["name"], s["orders"]) for s in unregistered] == [(0, "Provisório", 1)]  # para cadastrar
+
+    saved = client.post(
+        "/api/revenda/fornecedores",
+        json={"nome": "Provisório", "custos_unitarios": "25; 30,50; 25", "frete_min": "30", "minimo": 10},
+    )
+    assert saved.json() == {"message": "Fornecedor Provisório cadastrado."}
+    [s] = client.get("/api/revenda/resumo").json()["registry"]
+    assert (s["unit_costs"], s["freight_min"], s["freight_max"], s["min_units"], s["orders"]) == (
+        [25.0, 30.5],
+        30.0,
+        30.0,  # vazio = frete fixo
+        10,
+        1,
+    )
+
+    renamed = client.post(
+        "/api/revenda/fornecedores",
+        json={
+            "id": s["id"],
+            "nome": "Loja Exemplo",
+            "frete_min": "30",
+            "frete_max": "40",
+            "nomes_pix": "loja  exemplo; LOJA",
+        },
+    )
+    assert renamed.json() == {"message": "Fornecedor salvo: Provisório agora é Loja Exemplo, também nos pedidos."}
+    body = client.get("/api/revenda/resumo").json()
+    assert body["orders"][0]["supplier"] == "Loja Exemplo"
+    assert (body["registry"][0]["pix_names"], body["registry"][0]["freight_max"]) == (["LOJA EXEMPLO", "LOJA"], 40.0)
+
+    other = client.post("/api/revenda/fornecedores", json={"nome": "Outra"}).json()
+    assert other == {"message": "Fornecedor Outra cadastrado."}
+    clash = client.post("/api/revenda/fornecedores", json={"id": s["id"], "nome": " outra "})
+    assert clash.status_code == 422
+    wrong = client.post("/api/revenda/fornecedores", json={"nome": "X", "frete_min": "40", "frete_max": "30"})
+    assert wrong.json()["error"]["message"] == "O frete máximo não pode ser menor que o mínimo."
+    assert client.post("/api/revenda/fornecedores", json={"id": 999, "nome": "Y"}).status_code == 404
+
+    assert client.delete(f"/api/revenda/fornecedores/{s['id']}").status_code == 200
+    after = client.get("/api/revenda/resumo").json()
+    assert [(r["id"] == 0, r["name"]) for r in after["registry"]] == [(False, "Outra"), (True, "Loja Exemplo")]
+    assert after["totals"]["orders"] == 1  # o pedido continua
 
 
 def test_api_refuses_invalid_input(tmp_path):

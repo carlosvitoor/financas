@@ -21,11 +21,24 @@ from decimal import Decimal
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
 SELF = "Eu"  # cliente que é você mesmo: ficou com as unidades, o custo sai do lucro
+PRODUCT = "Chaveiro"  # o produto: o tipo de chaveiro não importa, só quanto ele custou
+PARTICLES = {"de", "da", "do", "das", "dos", "e"}
 
 
 def name_key(name: str) -> str:
     """Mesmo produto/pessoa escrito com maiúsculas ou espaços diferentes."""
     return " ".join(name.split()).casefold()
+
+
+def customer_name(raw: str) -> str:
+    """Nome e sobrenome, como na linha do Pix: "MARIA SOUZA DE ALMEIDA" -> "Maria Almeida"."""
+    words = [w for w in raw.split() if w.casefold() not in PARTICLES] or raw.split()
+    if not words:
+        return ""
+    if is_self(words[0]) and len(words) == 1:
+        return SELF
+    picked = words[:1] + words[-1:] if len(words) > 1 else words
+    return " ".join(w[:1].upper() + w[1:].lower() for w in picked)
 
 
 def is_self(customer: str) -> bool:
@@ -67,6 +80,20 @@ class Order:
     def freight_share(self, item: OrderItem) -> Decimal:
         """Parte do frete deste item, pela quantidade de unidades (sem arredondar)."""
         return self.freight * item.quantity / self.units if self.units else ZERO
+
+
+@dataclass(frozen=True)
+class Supplier:
+    """Fornecedor cadastrado: como ele cobra (para conferir os pedidos e ler os Pix pagos a ele)."""
+
+    id: int
+    name: str
+    unit_costs: tuple[Decimal, ...] = ()  # preços por unidade que ele cobra (ex.: 25 e 30)
+    freight_min: Decimal = ZERO  # frete que ele cobra por pedido: de ... a ...
+    freight_max: Decimal = ZERO
+    min_units: int = 0  # pedido mínimo em unidades (0 = sem mínimo)
+    pix_names: tuple[str, ...] = ()  # nomes que aparecem no extrato quando você paga (pode ser mais de um)
+    note: str = ""  # a regra em palavras (ex.: "20+ a R$ 25; 10 a 19 a R$ 30")
 
 
 @dataclass(frozen=True)
