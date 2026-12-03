@@ -22,19 +22,23 @@ from financas.trabalho.salario.domain import (
 
 
 class SalarioService:
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         payslips: PayslipRepository,
         calendar: BrazilCalendar,
         bank_payments: Callable[[], Sequence[BankPayment]],
         today: date,
         december_payday: int = 30,
+        since: date | None = None,
     ) -> None:
         self._payslips = payslips
         self._calendar = calendar
         self._bank_payments = bank_payments
         self._today = today
         self._december_payday = december_payday
+        # Começo dos dados: os pagamentos de antes não aparecem, mas todos os holerites continuam
+        # sendo a base do cálculo (13º, férias e médias dependem do ano inteiro).
+        self._since = since
 
     def years(self) -> list[int]:
         docs = self._payslips.documents()
@@ -42,6 +46,12 @@ class SalarioService:
         return sorted(years | {self._today.year})
 
     def report(self, year: int | None = None) -> SalaryReport:
+        report = self._report(year)
+        if self._since:
+            report.entries = [e for e in report.entries if e.day >= self._since]
+        return report
+
+    def _report(self, year: int | None) -> SalaryReport:
         docs = self._payslips.documents()
         if not docs:
             raise MissingDataError("Nenhum holerite encontrado. Coloque os PDFs na pasta de holerites.")

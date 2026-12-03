@@ -21,9 +21,7 @@ def payslip_repository(ctx: AppContext) -> PayslipRepository:
     return ctx.singleton(
         "trabalho.holerites",
         lambda: PayslipRepository(
-            ctx.sources["payslips"],
-            FileCache(ctx.settings.sources.processed / "cache" / "holerites"),
-            ctx.settings.start,
+            ctx.sources["payslips"], FileCache(ctx.settings.sources.processed / "cache" / "holerites")
         ),
     )
 
