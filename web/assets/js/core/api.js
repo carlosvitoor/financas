@@ -26,6 +26,8 @@ export const get = (path) => request(path);
 /** Envia um objeto como JSON. */
 export const post = (path, data) =>
   request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+export const put = (path, data) =>
+  request(path, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
 
 /** Envia um arquivo como corpo da requisição; o nome original vai no cabeçalho X-Filename. */
 export const send = (path, file) =>

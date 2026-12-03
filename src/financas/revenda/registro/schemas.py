@@ -45,6 +45,23 @@ class ResaleSupplierOut(BaseModel):
     last_order: dt.date | None
 
 
+class ResaleSupplierProfileOut(BaseModel):
+    """Fornecedor do cadastro, com os números dos pedidos dele (id 0 = aparece em pedidos, sem cadastro)."""
+
+    id: int
+    name: str
+    unit_costs: list[float]
+    freight_min: float
+    freight_max: float
+    min_units: int
+    pix_names: list[str]
+    note: str
+    orders: int
+    units: int
+    spent: float
+    last_order: dt.date | None
+
+
 class ResaleCustomerOut(BaseModel):
     name: str
     sales: int
@@ -101,18 +118,20 @@ class ResaleSummaryOut(BaseModel):
     today: dt.date
     default_freight: float  # frete que já vem preenchido na venda
     self_name: str  # cliente que é você mesmo ("Eu")
+    product: str  # o produto dos pedidos e vendas novos ("Chaveiro")
     problems: list[str]
     totals: ResaleTotalsOut
     months: list[ResaleMonthOut]
     products: list[ResaleProductOut]
     suppliers: list[ResaleSupplierOut]
+    registry: list[ResaleSupplierProfileOut]  # cadastro de fornecedores (+ os que só aparecem em pedidos)
     customers: list[ResaleCustomerOut]
     orders: list[ResaleOrderOut]
     sales: list[ResaleSaleOut]
 
 
 class ResaleOrderItemIn(BaseModel):
-    produto: str
+    produto: str = "Chaveiro"  # o tipo não importa, só o custo
     quantidade: int = 1
     custo_unitario: str
 
@@ -127,11 +146,22 @@ class ResaleOrderIn(BaseModel):
 
 class ResaleSaleIn(BaseModel):
     cliente: str
-    produto: str
+    produto: str = "Chaveiro"
     quantidade: int = 1
     preco_unitario: str = ""  # cliente "Eu" não precisa (fica zero)
     frete: str | None = None  # vazio: o frete padrão (R$ 10); cliente "Eu": zero
     data: dt.date | None = None
+    observacao: str = ""
+
+
+class ResaleSupplierIn(BaseModel):
+    id: int = 0  # 0 = novo
+    nome: str
+    custos_unitarios: str = ""  # separados por ";" (ex.: "25; 30")
+    frete_min: str = ""
+    frete_max: str = ""  # vazio = igual ao mínimo
+    minimo: int = 0  # pedido mínimo em unidades
+    nomes_pix: str = ""  # nomes no extrato, separados por ";"
     observacao: str = ""
 
 

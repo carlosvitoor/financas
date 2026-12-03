@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from financas.revenda.registro.domain import SELF, ZERO, ResaleReport
+from financas.revenda.registro.domain import PRODUCT, SELF, ZERO, ResaleReport, Supplier, name_key
 from financas.revenda.registro.schemas import (
     ResaleCustomerOut,
     ResaleMonthOut,
@@ -14,12 +14,55 @@ from financas.revenda.registro.schemas import (
     ResaleSaleOut,
     ResaleSummaryOut,
     ResaleSupplierOut,
+    ResaleSupplierProfileOut,
     ResaleTotalsOut,
 )
 from financas.revenda.registro.service import DEFAULT_SALE_FREIGHT
 
 
-def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
+def _registry(report: ResaleReport, suppliers: list[Supplier]) -> list[ResaleSupplierProfileOut]:
+    """Cadastro + números dos pedidos; quem só aparece em pedidos entra com id 0 (para cadastrar)."""
+    stats = {name_key(s.name): s for s in report.suppliers}
+    out = []
+    for s in suppliers:
+        line = stats.pop(name_key(s.name), None)
+        out.append(
+            ResaleSupplierProfileOut(
+                id=s.id,
+                name=s.name,
+                unit_costs=[float(c) for c in s.unit_costs],
+                freight_min=float(s.freight_min),
+                freight_max=float(s.freight_max),
+                min_units=s.min_units,
+                pix_names=list(s.pix_names),
+                note=s.note,
+                orders=line.orders if line else 0,
+                units=line.units if line else 0,
+                spent=float(line.spent) if line else 0.0,
+                last_order=line.last_order if line else None,
+            )
+        )
+    out.extend(
+        ResaleSupplierProfileOut(
+            id=0,
+            name=line.name,
+            unit_costs=[],
+            freight_min=0,
+            freight_max=0,
+            min_units=0,
+            pix_names=[],
+            note="",
+            orders=line.orders,
+            units=line.units,
+            spent=float(line.spent),
+            last_order=line.last_order,
+        )
+        for line in stats.values()
+    )
+    return out
+
+
+def present(report: ResaleReport, today: date, suppliers: list[Supplier] | None = None) -> ResaleSummaryOut:
     received = report.received
     profit = report.profit
     to_customers = [r for r in report.sales if not r.sale.for_me]
@@ -45,6 +88,7 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
         today=today,
         default_freight=float(DEFAULT_SALE_FREIGHT),
         self_name=SELF,
+        product=PRODUCT,
         problems=report.problems,
         totals=totals,
         months=[
@@ -82,6 +126,7 @@ def present(report: ResaleReport, today: date) -> ResaleSummaryOut:
             )
             for s in report.suppliers
         ],
+        registry=_registry(report, suppliers or []),
         customers=[
             ResaleCustomerOut(
                 name=c.name,
