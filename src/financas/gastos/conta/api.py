@@ -1,7 +1,17 @@
 """Porta de entrada do módulo Conta corrente: o que os outros módulos podem usar (o resto é interno)."""
 
 from financas.gastos.conta.analysis import Account, load_account
-from financas.gastos.conta.classify import ENTRADA, IGNORE, OTHER_CARD, PEOPLE, SAIDA, UNCATEGORIZED, Movement, Tag
+from financas.gastos.conta.classify import (
+    ENTRADA,
+    IGNORE,
+    OTHER_CARD,
+    PEOPLE,
+    SAIDA,
+    UNCATEGORIZED,
+    Movement,
+    Tag,
+    amount_key,
+)
 from financas.gastos.conta.groups import CARDS, RESCUED, SALARY, SALES, SAVED, group_of
 from financas.gastos.conta.store import RuleStore
 
@@ -21,6 +31,7 @@ __all__ = [
     "Movement",
     "RuleStore",
     "Tag",
+    "amount_key",
     "group_of",
     "load_account",
 ]

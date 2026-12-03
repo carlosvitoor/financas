@@ -24,6 +24,7 @@ def test_modules_and_sources(tmp_path):
             "group": "Visão geral",
             "page": "/telas/analise/extrato/page.js",
         },
+        {"id": "pix", "title": "Mapear Pix", "group": "Visão geral", "page": "/telas/analise/pix/page.js"},
         {
             "id": "economia",
             "title": "Onde economizar",
@@ -46,7 +47,6 @@ def test_modules_and_sources(tmp_path):
             "page": "/telas/mercado_livre/mercado-livre/page.js",
         },
         {"id": "revenda", "title": "Revenda", "group": "Entradas", "page": "/telas/revenda/revenda/page.js"},
-        {"id": "negocios", "title": "Negócios", "group": "Entradas", "page": "/telas/analise/negocios/page.js"},
         {"id": "cartoes", "title": "Cartões", "group": "Saídas", "page": "/telas/gastos/cartoes/page.js"},
         {"id": "conta", "title": "Conta corrente", "group": "Saídas", "page": "/telas/gastos/conta/page.js"},
         {"id": "fixas", "title": "Despesas fixas", "group": "Saídas", "page": "/telas/gastos/fixas/page.js"},

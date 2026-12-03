@@ -17,6 +17,7 @@ Suas escolhas (meta, reserva) ficam em store.py; necessidade x desejo e o orçam
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
@@ -170,23 +171,31 @@ def _current_fixed_income(moves, today: date, window: int = 3) -> list[Line]:
     return out
 
 
+def _load_businesses(root) -> list[tuple[str, str, str]]:
+    """(nome, categoria de entrada, categoria de saída) de data/conta/negocios.json.
+
+    A tela Negócios saiu para ser refeita a partir do mapa de Pix; até lá, esta leitura fica aqui.
+    """
+    path = root / "negocios.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    return [(b["nome"], b["entrada"], b["saida"]) for b in data]
+
+
 def _businesses(ctx, moves, period: list[Spend], recent: list[str], r: Decimal) -> list[Line]:
     """Resultado por mês de cada negócio: o que entrou dos clientes menos o que saiu para fornecedor/estoque."""
-    from financas.analise.negocios.api import load_businesses
-
     lines = []
-    for b in load_businesses(ctx.settings.sources.conta):
+    for name, income_category, cost_category in _load_businesses(ctx.settings.sources.conta):
         income = sum(
             (
                 m.value
                 for m in moves
-                if m.month in recent and m.counted and m.category == b.income_category and m.entry.amount > 0
+                if m.month in recent and m.counted and m.category == income_category and m.entry.amount > 0
             ),
             D(0),
         )
-        cost = sum((s.amount for s in period if s.category == b.cost_category), D(0))
+        cost = sum((s.amount for s in period if s.category == cost_category), D(0))
         if income or cost:
-            lines.append(Line(b.name, (income - cost) / r, f"recebido {_brl(income / r)} − pago {_brl(cost / r)}"))
+            lines.append(Line(name, (income - cost) / r, f"recebido {_brl(income / r)} − pago {_brl(cost / r)}"))
     sales = sum((m.value for m in moves if m.month in recent and m.tag is Tag.OWN_SALES and m.entry.amount > 0), D(0))
     ml_costs = ctx.preferences().custos_mercado_livre  # estoque: compra do fornecedor + IOF + imposto de importação
     stock = sum((s.amount for s in period if s.category in ml_costs), D(0))
