@@ -8,6 +8,7 @@ from datetime import date
 
 from financas.core.calendar import BrazilCalendar
 from financas.core.errors import AppError, MissingDataError
+from financas.core.money import brl_number
 from financas.trabalho.holerites.api import Copay, PayslipRepository
 from financas.trabalho.salario.domain import (
     PAYROLL,
@@ -53,7 +54,7 @@ class SalarioService:
             copay = by_month.get(f"{e.day:%Y-%m}")
             if e.projected and e.label == PAYROLL and copay:
                 month = f"{copay.competence[5:]}/{copay.competence[:4]}"
-                value = f"{copay.total:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+                value = brl_number(copay.total)
                 detail = f"{e.detail}; menos a coparticipação médica de {month} (R$ {value})"
                 out.append(replace(e, net=e.net - copay.total, detail=detail))
                 continue

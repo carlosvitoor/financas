@@ -149,7 +149,7 @@ def test_endpoints(tmp_path):
         "records": 2,
         "problems": ["vendas.xlsx, linha 4: falta o valor recebido. A linha foi ignorada."],
     }
-    assert (tmp_path / "mercado-livre" / "vendas.anterior.xlsx").exists()
+    assert sorted(p.name for p in (tmp_path / "mercado-livre").iterdir() if p.suffix == ".xlsx") == ["vendas.xlsx"]
 
     body = client.get("/api/mercado-livre/resumo?ano=2025").json()
     assert body["year"] == 2025

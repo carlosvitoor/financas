@@ -6,10 +6,9 @@ Fica em data/cartoes/categorias.json.
 
 from __future__ import annotations
 
-import json
-import os
-import threading
 from pathlib import Path
+
+from financas.core.jsonfile import JsonFile
 
 UNCATEGORIZED = "Sem categoria"
 DEFAULT_CATEGORIES = (
@@ -52,7 +51,6 @@ BANK_MAP = {
     "IOF": "IOF e taxas",
     "iof": "IOF e taxas",
 }
-_LOCK = threading.Lock()
 
 
 def from_bank(bank_category: str | None) -> str | None:
@@ -61,14 +59,11 @@ def from_bank(bank_category: str | None) -> str | None:
 
 class CategoryStore:
     def __init__(self, path: Path) -> None:
-        self._path = path
+        self._file = JsonFile(path)
 
     def load(self) -> dict[str, str]:
         """estabelecimento -> categoria escolhida por você."""
-        if not self._path.exists():
-            return {}
-        data = json.loads(self._path.read_text(encoding="utf-8"))
-        return dict(data.get("merchants", {}))
+        return dict(self._file.read(dict).get("merchants", {}))
 
     def custom(self) -> list[str]:
         """Categorias que você criou além das padrão."""
@@ -76,18 +71,16 @@ class CategoryStore:
 
     def save(self, merchant: str, category: str | None) -> None:
         """Grava (ou remove, com None) a categoria de um estabelecimento, de forma atômica."""
-        with _LOCK:
-            rules = self.load()
+
+        def change(data: dict) -> dict:
+            rules = dict(data.get("merchants", {}))
             if category:
                 rules[merchant] = category
             else:
                 rules.pop(merchant, None)
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            temp = self._path.with_suffix(".tmp")
-            temp.write_text(
-                json.dumps({"merchants": dict(sorted(rules.items()))}, ensure_ascii=False, indent=1), encoding="utf-8"
-            )
-            os.replace(temp, self._path)
+            return {"merchants": dict(sorted(rules.items()))}
+
+        self._file.update(change, dict)
 
 
 # Quando o banco não diz a categoria (o Nubank nunca diz), o nome do estabelecimento ajuda.

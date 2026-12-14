@@ -16,7 +16,7 @@ export const pageHead = ({ eyebrow, title, sub, actions = [] }) =>
       "div",
       {},
       eyebrow && h("div", { class: "eyebrow" }, eyebrow),
-      h("h1", {}, title),
+      title && h("h1", {}, title),
       sub && h("p", { class: "page-sub" }, sub),
     ),
     actions.length ? h("div", { class: "actions" }, ...actions) : null,
@@ -361,3 +361,117 @@ export function groupedSelect(
   select.addEventListener("change", () => onChange(select.value));
   return select;
 }
+
+// ---- controles compartilhados ------------------------------------------------------------
+
+/** Linha de controles lado a lado (campo + botão, filtros...), com espaço e alinhamento padrão. */
+export const inline = (...children) => h("div", { class: "inline" }, ...children.flat());
+
+/**
+ * Campo de valor em reais (aceita "1.234,56"). Enter chama onEnter.
+ * size: "md" (padrão, 9rem) | "sm" (5rem, para porcentagem e números curtos).
+ */
+export function moneyInput({ value = null, placeholder = "0,00", label, size = "md", onEnter } = {}) {
+  const input = h("input", {
+    class: `input--${size}`,
+    type: "text",
+    inputmode: "decimal",
+    placeholder,
+    value: value == null ? "" : String(value).replace(".", ","),
+    "aria-label": label ?? placeholder,
+  });
+  if (onEnter) input.addEventListener("keydown", (e) => e.key === "Enter" && onEnter(input.value.trim()));
+  return input;
+}
+
+/**
+ * Barra fixa ‹ mês › Hoje: fica sempre no mesmo lugar ao passar de um mês para o outro.
+ * months: ["AAAA-MM", ...]; label(mês) -> texto; home: o mês de "Hoje".
+ */
+export function monthNav({ months, month, home, label, onGo }) {
+  const i = months.indexOf(month);
+  const prev = button("‹", () => onGo(months[i - 1]), { small: true });
+  const next = button("›", () => onGo(months[i + 1]), { small: true });
+  const today = button("Hoje", () => onGo(home), { small: true });
+  prev.disabled = i <= 0;
+  next.disabled = i < 0 || i >= months.length - 1;
+  today.disabled = month === home || !months.includes(home);
+  prev.setAttribute("aria-label", "Mês anterior");
+  next.setAttribute("aria-label", "Próximo mês");
+  return h("div", { class: "month-nav" }, prev, h("b", { class: "month-nav-label" }, label(month)), next, today);
+}
+
+/**
+ * Botão que pede confirmação na própria tela (sem caixa do navegador):
+ * o clique troca o botão por "pergunta? Sim / Não".
+ */
+export function confirmButton(label, question, onConfirm, { small = true } = {}) {
+  const holder = h("span", { class: "confirm" });
+  const ask = () => {
+    const yes = button("Sim", () => onConfirm(), { small: true, variant: "danger" });
+    const no = button("Não", () => holder.replaceChildren(start), { small: true });
+    holder.replaceChildren(h("span", { class: "confirm-question" }, question), yes, no);
+    no.focus();
+  };
+  const start = button(label, ask, { small });
+  holder.append(start);
+  return holder;
+}
+
+/**
+ * Campo de texto que aparece no lugar, com Salvar (ex.: nome de uma categoria nova).
+ * Substitui window.prompt; Esc cancela e volta ao elemento de antes.
+ */
+export function inlinePrompt(replacing, { placeholder, onSave, onCancel }) {
+  const input = h("input", { type: "text", placeholder, "aria-label": placeholder });
+  const save = button("Salvar", () => input.value.trim() && onSave(input.value.trim()), { small: true });
+  const box = inline(input, save);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") save.click();
+    if (e.key === "Escape") {
+      box.replaceWith(replacing);
+      onCancel?.();
+    }
+  });
+  replacing.replaceWith(box);
+  input.focus();
+  return box;
+}
+
+/**
+ * Respostas guardadas por chave (mês, filtro...): trocar de mês não espera o servidor nem pisca.
+ * fetch(chave) -> Promise. Uma falha não fica guardada. clear() depois de salvar algo.
+ */
+export function cached(fetch) {
+  const store = new Map();
+  return {
+    get(key) {
+      if (!store.has(key)) {
+        const request = fetch(key);
+        request.catch(() => store.delete(key));
+        store.set(key, request);
+      }
+      return store.get(key);
+    },
+    warm(key) {
+      this.get(key).catch(() => {});
+    },
+    clear: () => store.clear(),
+  };
+}
+
+/**
+ * Lista simples (no lugar de tabela): uma linha por item, com nome, detalhe pequeno, valor e ações.
+ * items: [{ title, sub?, value?, tag?, actions?: [nós], extra?: nó (abre embaixo da linha) }]
+ */
+function listRow(i) {
+  const title = h("div", { class: "list-title" }, i.title, i.tag ? " " : null, i.tag);
+  const main = h("div", { class: "list-main" }, title, i.sub ? h("div", { class: "list-sub" }, i.sub) : null);
+  const actions = i.actions?.length ? h("div", { class: "list-actions" }, ...i.actions) : null;
+  const value = i.value == null ? null : h("b", { class: "list-value num" }, i.value);
+  const extra = i.extra ? h("div", { class: "list-extra" }, i.extra) : null;
+  return h("div", { class: "list-row" }, main, actions, value, extra);
+}
+
+export const list = (items, { emptyText = "Nada a mostrar." } = {}) =>
+  items.length ? h("div", { class: "list" }, ...items.map(listRow)) : empty(emptyText);

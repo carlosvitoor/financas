@@ -1,11 +1,14 @@
-"""Planilhas do Mercado Livre: vendas.xlsx e estoque.xlsx, com as MESMAS colunas.
+"""Planilhas do Mercado Livre: vendas.xlsx e estoque.xlsx.
 
-Data | Produto | Quantidade | Custo | Recebido | Lucro (fórmula) | Observação
-- Estoque: cada linha é uma compra/entrada. Recebido = quanto você espera receber do ML
-  por esse lote (opcional); Lucro = o lucro previsto.
-- Vendas: cada linha é uma venda. Recebido = o que caiu, já sem tarifas; Lucro = o real.
-Custo e Recebido são sempre o total da linha. O estoque disponível é calculado: comprado - vendido.
-Como as colunas são iguais, o tipo vem do nome da aba (Vendas/Estoque) ou do nome do arquivo.
+Estoque: Data | Produto | Quantidade | Custo | Frete | Imposto | Recebido | Lucro (fórmula) | Observação
+- Cada linha é um produto de uma importação. Frete e imposto são a parte da linha no frete e no imposto
+  da importação (a tela divide ao cadastrar). Recebido = quanto espera receber do ML (opcional).
+  Importação = número que o sistema dá a cada importação (linhas com o mesmo número vieram juntas).
+Vendas: Data | Produto | Quantidade | Custo | Recebido | Lucro (fórmula) | Observação | Recebimento
+- Cada linha é uma venda. Recebido = o que caiu, já sem tarifas; Recebimento = dia em que o dinheiro
+  libera (em branco = o dia da venda).
+Valores são sempre o total da linha. O estoque disponível é calculado: comprado - vendido.
+O tipo vem do nome da aba (Vendas/Estoque) ou do nome do arquivo.
 """
 
 from __future__ import annotations
@@ -46,20 +49,27 @@ class SheetSpec:
         return next(i for i, c in enumerate(self.columns, start=1) if c.field == name)
 
 
-_COLUMNS = (
-    Column("day", "Data", 13, "dd/mm/yyyy"),
-    Column("product", "Produto", 38, "@"),
-    Column("quantity", "Quantidade", 12, "0"),
-    Column("cost", "Custo (R$)", 14, MONEY),
-    Column("received", "Recebido (R$)", 15, MONEY),
-    Column("profit", "Lucro (R$)", 14, MONEY + ';[Red]-"R$" #,##0.00'),
-    Column("note", "Observação", 32, "@"),
-)
+_DAY = Column("day", "Data", 13, "dd/mm/yyyy")
+_PRODUCT = Column("product", "Produto", 38, "@")
+_QUANTITY = Column("quantity", "Quantidade", 12, "0")
+_COST = Column("cost", "Custo (R$)", 14, MONEY)
+_RECEIVED = Column("received", "Recebido (R$)", 15, MONEY)
+_PROFIT = Column("profit", "Lucro (R$)", 14, MONEY + ';[Red]-"R$" #,##0.00')
+_NOTE = Column("note", "Observação", 32, "@")
 SALES = SheetSpec(
     kind="vendas",
     sheet_name="Vendas",
     file_name="vendas.xlsx",
-    columns=_COLUMNS,
+    columns=(
+        _DAY,
+        _PRODUCT,
+        _QUANTITY,
+        _COST,
+        _RECEIVED,
+        _PROFIT,
+        _NOTE,
+        Column("release", "Recebimento", 13, "dd/mm/yyyy"),
+    ),
     required=("day", "product", "cost", "received"),
     help=(
         ("Uma linha por venda.", ""),
@@ -70,22 +80,48 @@ SALES = SheetSpec(
         ("Recebido (R$)", "Quanto você recebeu de verdade, já sem tarifa e frete do Mercado Livre."),
         ("Lucro (R$)", "Calculado sozinho (Recebido - Custo)."),
         ("Observação", "Opcional."),
+        ("Recebimento", "Dia em que o dinheiro libera no Mercado Pago. Em branco: o dia da venda."),
     ),
 )
 STOCK = SheetSpec(
     kind="estoque",
     sheet_name="Estoque",
     file_name="estoque.xlsx",
-    columns=_COLUMNS,
+    columns=(
+        _DAY,
+        _PRODUCT,
+        _QUANTITY,
+        _COST,
+        Column("freight", "Frete (R$)", 13, MONEY),
+        Column("tax", "Imposto (R$)", 13, MONEY),
+        _RECEIVED,
+        _PROFIT,
+        _NOTE,
+        Column("order", "Importação", 12, "0"),
+        Column("personal", "Pessoal", 10, "@"),
+        Column("old", "Antigo", 10, "@"),
+    ),
     required=("product", "quantity", "cost"),
     help=(
-        ("Uma linha por compra (entrada no estoque).", ""),
-        ("Data", "Dia em que o produto entrou (ex.: 02/11/2026)."),
+        ("Uma linha por produto de uma importação (entrada no estoque).", ""),
+        ("Data", "Dia da compra (ex.: 30/10/2026). Linhas com a mesma data são a mesma importação."),
         ("Produto", "Nome do produto. Use o mesmo nome nas vendas."),
         ("Quantidade", "Unidades que entraram."),
-        ("Custo (R$)", "Quanto você pagou no total da linha (preço unitário x quantidade)."),
+        ("Custo (R$)", "Quanto você pagou pelo produto no total da linha (preço unitário x quantidade)."),
+        (
+            "Frete (R$)",
+            "A parte desta linha no frete da importação, dividido por unidade. A tela divide sozinha ao cadastrar.",
+        ),
+        ("Imposto (R$)", "A parte desta linha no imposto da importação. A tela divide sozinha ao cadastrar."),
         ("Recebido (R$)", "Opcional: quanto espera receber do ML por esse lote, já sem tarifas (total da linha)."),
-        ("Lucro (R$)", "Calculado sozinho: o lucro previsto desse lote."),
+        ("Lucro (R$)", "Calculado sozinho: o lucro previsto desse lote (recebido - custo - frete - imposto)."),
+        ("Importação", "Número da importação, dado pelo sistema. Linhas com o mesmo número vieram na mesma caixa."),
+        ("Pessoal", "sim = item seu, não é para venda: divide frete e imposto, mas fica fora do estoque."),
+        (
+            "Antigo",
+            "sim = estoque antigo, já pago: o custo fica só anotado e conta como zero (não é investimento; "
+            "a venda dele é lucro inteiro).",
+        ),
         ("Observação", "Opcional (fornecedor, lote...)."),
         ("", ""),
         ("Estoque disponível", "Calculado pelo sistema: tudo que entrou menos tudo que foi vendido."),
@@ -103,6 +139,13 @@ _ALIASES = (
     ("recebido", "received"),
     ("valor recebido", "received"),
     ("observacao", "note"),
+    ("frete", "freight"),
+    ("imposto", "tax"),
+    ("recebimento", "release"),
+    ("liberacao", "release"),
+    ("importacao", "order"),
+    ("pessoal", "personal"),
+    ("antigo", "old"),
 )
 _LABELS = {
     "day": "a data",
@@ -122,10 +165,20 @@ class Purchase:
     cost: Decimal  # total da linha
     received: Decimal | None = None  # quanto espera receber do ML pelo lote (opcional)
     note: str = ""
+    freight: Decimal = Decimal(0)  # parte da linha no frete da importação
+    tax: Decimal = Decimal(0)  # parte da linha no imposto da importação
+    order: int | None = None  # número da importação (dado pelo sistema)
+    personal: bool = False  # item seu: divide frete e imposto da importação, mas não entra no estoque
+    old: bool = False  # estoque antigo, já pago: o custo é só anotação e conta como zero
+
+    @property
+    def full_cost(self) -> Decimal:
+        """Custo da linha com frete e imposto (zero no estoque antigo: não é investimento)."""
+        return Decimal(0) if self.old else self.cost + self.freight + self.tax
 
     @property
     def profit(self) -> Decimal | None:
-        return self.received - self.cost if self.received is not None else None
+        return self.received - self.full_cost if self.received is not None else None
 
 
 @dataclass(frozen=True)
@@ -137,6 +190,11 @@ class Sale:
     cost: Decimal  # total da linha
     received: Decimal  # total da linha, já sem tarifas
     note: str = ""
+    release: date | None = None  # dia em que o dinheiro libera (None = o dia da venda)
+
+    @property
+    def paid_on(self) -> date:
+        return self.release or self.day
 
     @property
     def profit(self) -> Decimal:
@@ -234,8 +292,10 @@ def build_template(spec: SheetSpec = SALES) -> bytes:
 def _write_formulas(sheet, spec: SheetSpec, row: int) -> None:
     from openpyxl.styles import Font
 
-    cost, received = (sheet.cell(row=1, column=spec.col(f)).column_letter for f in ("cost", "received"))
-    formula = f'=IF(OR({cost}{row}="",{received}{row}=""),"",{received}{row}-{cost}{row})'
+    letter = lambda f: sheet.cell(row=1, column=spec.col(f)).column_letter  # noqa: E731
+    cost, received = letter("cost"), letter("received")
+    extras = "".join(f"-N({letter(f)}{row})" for f in ("freight", "tax") if any(c.field == f for c in spec.columns))
+    formula = f'=IF(OR({cost}{row}="",{received}{row}=""),"",{received}{row}-{cost}{row}{extras})'
     sheet.cell(row=row, column=spec.col("profit"), value=formula).font = Font(color="1D8A4F")
 
 
@@ -289,7 +349,7 @@ def _kind_hint(text: str) -> SheetSpec | None:
 def detect(content: bytes | Path, file_name: str = "") -> tuple[SheetSpec, SheetData]:
     """Descobre se é a planilha de vendas ou de estoque (nome da aba ou do arquivo) e já lê.
 
-    As duas têm as mesmas colunas, então as colunas só servem para achar o cabeçalho.
+    As colunas obrigatórias são as mesmas nas duas, então elas só servem para achar o cabeçalho.
     """
     book = _open(content)
     try:
@@ -340,8 +400,24 @@ def _read_rows(spec: SheetSpec, rows: list[tuple], columns: dict[str, int], firs
     data = SheetData()
     get = lambda row, f: row[columns[f]] if f in columns and columns[f] < len(row) else None  # noqa: E731
     for number, row in enumerate(rows, start=first_row):
-        values = {f: get(row, f) for f in ("day", "product", "quantity", "cost", "received", "note")}
-        if all(v in (None, "") for k, v in values.items() if k != "quantity"):
+        values = {
+            f: get(row, f)
+            for f in (
+                "day",
+                "product",
+                "quantity",
+                "cost",
+                "received",
+                "note",
+                "freight",
+                "tax",
+                "release",
+                "order",
+                "personal",
+                "old",
+            )
+        }
+        if all(v in (None, "") for k, v in values.items() if k not in ("quantity", "personal", "old")):
             continue  # linha vazia (inclui as do modelo, que só têm fórmula)
         missing = [_LABELS[f] for f in spec.required if values[f] in (None, "")]
         if missing:
@@ -361,15 +437,28 @@ def _read_rows(spec: SheetSpec, rows: list[tuple], columns: dict[str, int], firs
                 "note": str(values["note"] or "").strip(),
             }
             if spec is SALES:
-                record = Sale(day=_date(values["day"]), received=parse_money(values["received"]), **common)
-                negative = record.cost < 0 or record.received < 0
-            else:
-                record = Purchase(
-                    day=_date(values["day"]) if values["day"] not in (None, "") else None,
-                    received=parse_money(values["received"]) if values["received"] not in (None, "") else None,
+                record = Sale(
+                    day=_date(values["day"]),
+                    received=parse_money(values["received"]),
+                    release=_date(values["release"]) if values["release"] not in (None, "") else None,
                     **common,
                 )
-                negative = record.cost < 0 or (record.received is not None and record.received < 0)
+                negative = record.cost < 0 or record.received < 0
+            else:
+                money = lambda f, v=values: parse_money(v[f]) if v[f] not in (None, "") else None  # noqa: E731
+                record = Purchase(
+                    day=_date(values["day"]) if values["day"] not in (None, "") else None,
+                    received=money("received"),
+                    freight=money("freight") or Decimal(0),
+                    tax=money("tax") or Decimal(0),
+                    order=int(Decimal(str(values["order"]))) if values["order"] not in (None, "") else None,
+                    personal=_norm(values["personal"]) in ("sim", "s", "x", "pessoal", "true", "1"),
+                    old=_norm(values["old"]) in ("sim", "s", "x", "antigo", "true", "1"),
+                    **common,
+                )
+                negative = min(record.cost, record.freight, record.tax) < 0 or (
+                    record.received is not None and record.received < 0
+                )
         except (ValueError, ArithmeticError) as error:
             data.problems.append(f"{spec.file_name}, linha {number}: {error}. A linha foi ignorada.")
             continue
@@ -386,32 +475,87 @@ def _read_rows(spec: SheetSpec, rows: list[tuple], columns: dict[str, int], firs
 
 
 def append_record(path: Path, spec: SheetSpec, record: Sale | Purchase) -> int:
-    """Grava a linha na primeira linha vazia da planilha (mantém formatação e fórmulas).
+    return append_records(path, spec, [record])[0]
 
-    Devolve o número da linha. Levanta PermissionError se o Excel estiver com o arquivo aberto.
+
+def append_records(path: Path, spec: SheetSpec, records: list[Sale] | list[Purchase]) -> list[int]:
+    """Grava as linhas a partir da primeira vazia da planilha (mantém formatação e fórmulas), num só salvamento.
+
+    Acha as colunas pelo cabeçalho; numa planilha antiga, as colunas novas (Frete, Imposto, Recebimento)
+    entram no fim. Devolve os números das linhas. Levanta PermissionError se o Excel estiver com o arquivo aberto.
     """
     from openpyxl import load_workbook
 
     book = load_workbook(path)
     sheet = book[spec.sheet_name] if spec.sheet_name in book.sheetnames else book.worksheets[0]
-    product_col = spec.col("product")
+    header = {_field(c.value): c.column for c in sheet[1] if _field(c.value)}
+    for column in spec.columns:
+        if column.field != "profit" and column.field not in header:
+            index = sheet.max_column + 1
+            cell = sheet.cell(row=1, column=index, value=column.title)
+            sheet.column_dimensions[cell.column_letter].width = column.width
+            header[column.field] = index
+    formats = {c.field: c.number_format for c in spec.columns}
     row = 2
-    while sheet.cell(row=row, column=product_col).value not in (None, ""):
+    while sheet.cell(row=row, column=header["product"]).value not in (None, ""):
         row += 1
+    rows = []
+    for record in records:
+        for name, value in _values(record).items():
+            sheet.cell(row=row, column=header[name], value=value).number_format = formats[name]
+        if row > TEMPLATE_ROWS + 1:
+            _write_formulas(sheet, spec, row)
+        rows.append(row)
+        row += 1
+    temp = path.with_name(f"~$gravando-{path.name}")
+    book.save(temp)
+    temp.replace(path)
+    return rows
+
+
+def update_cells(path: Path, spec: SheetSpec, changes: dict[int, dict[str, object]]) -> None:
+    """Troca valores de linhas que já existem ({linha: {campo: valor}}), achando as colunas pelo cabeçalho.
+
+    Numa planilha antiga, a coluna que faltar (ex.: Imposto) entra no fim. PermissionError se estiver aberta.
+    """
+    from openpyxl import load_workbook
+
+    book = load_workbook(path)
+    sheet = book[spec.sheet_name] if spec.sheet_name in book.sheetnames else book.worksheets[0]
+    header = {_field(c.value): c.column for c in sheet[1] if _field(c.value)}
+    formats = {c.field: c.number_format for c in spec.columns}
+    for fields in changes.values():
+        for name in fields:
+            if name not in header:
+                column = next(c for c in spec.columns if c.field == name)
+                index = sheet.max_column + 1
+                cell = sheet.cell(row=1, column=index, value=column.title)
+                sheet.column_dimensions[cell.column_letter].width = column.width
+                header[name] = index
+    for row, fields in changes.items():
+        for name, value in fields.items():
+            sheet.cell(row=row, column=header[name], value=value).number_format = formats[name]
+    temp = path.with_name(f"~$gravando-{path.name}")
+    book.save(temp)
+    temp.replace(path)
+
+
+def _values(record: Sale | Purchase) -> dict:
+    money = lambda v: float(v) if v is not None else None  # noqa: E731
     values = {
         "day": record.day,
         "product": record.product,
         "quantity": record.quantity,
         "cost": float(record.cost),
-        "received": float(record.received) if record.received is not None else None,
+        "received": money(record.received),
         "note": record.note or None,
     }
-    for name, value in values.items():
-        cell = sheet.cell(row=row, column=spec.col(name), value=value)
-        cell.number_format = spec.columns[spec.col(name) - 1].number_format
-    if row > TEMPLATE_ROWS + 1:
-        _write_formulas(sheet, spec, row)
-    temp = path.with_name(f"~$gravando-{path.name}")
-    book.save(temp)
-    temp.replace(path)
-    return row
+    if isinstance(record, Sale):
+        values["release"] = record.release
+    else:
+        values["freight"] = money(record.freight) if record.freight else None
+        values["tax"] = money(record.tax) if record.tax else None
+        values["order"] = record.order
+        values["personal"] = "sim" if record.personal else None
+        values["old"] = "sim" if record.old else None
+    return values

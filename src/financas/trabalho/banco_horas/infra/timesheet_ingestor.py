@@ -8,6 +8,7 @@ import uuid
 from dataclasses import dataclass, field, replace
 from datetime import date
 
+from financas.core.documents import put_in_place
 from financas.core.errors import InvalidFileError, SourceUnavailableError
 from financas.core.filecache import FileCache
 from financas.core.sources import FolderSource, SourceFile
@@ -88,7 +89,7 @@ class TimesheetIngestor:
                 identical = find_identical(temp, root, stem)
                 target = identical or free_path(root, stem)
                 if not identical:
-                    os.replace(temp, target)
+                    put_in_place(temp, target)
                 return AddedTimesheet(target.name, min(days), max(days), len(days), duplicate=identical is not None)
             finally:
                 temp.unlink(missing_ok=True)

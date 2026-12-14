@@ -1,4 +1,4 @@
-"""Módulo Cartões: faturas de cartão de crédito, insights, assinaturas e parcelas."""
+"""Módulo Cartões: gestão das faturas: negócio x pessoal, teto, onde cortar e compromissos."""
 
 from financas.core.modules import ModuleSpec
 from financas.gastos.cartoes.router import router

@@ -1,7 +1,7 @@
 """Pré-carregamento: deixa todas as telas calculadas antes de você clicar.
 
 Roda numa linha de execução em segundo plano, ao lado do servidor. Ao abrir o sistema, pede o resumo
-de cada tela e cada fonte de "Monte sua visão" ao próprio servidor (que guarda as respostas). Depois,
+de cada tela ao próprio servidor (que guarda as respostas). Depois,
 a cada poucos segundos, confere se algum arquivo de dados mudou (ou o dia virou) e, se sim, recalcula
 tudo de novo, para a próxima abertura de tela já sair pronta.
 """
@@ -29,11 +29,7 @@ def _get(url: str, timeout: float = 120):
 def warm(base: str) -> int:
     """Pede todas as telas ao servidor. Devolve quantas responderam."""
     done = 0
-    paths = [f"/api/{m['id']}/resumo" for m in _get(f"{base}/api/modules") if m["id"] != "explorar"]
-    try:
-        paths += [f"/api/explorar/fontes/{s['id']}" for s in _get(f"{base}/api/explorar/fontes")]
-    except (urllib.error.URLError, OSError):
-        pass
+    paths = [f"/api/{m['id']}/resumo" for m in _get(f"{base}/api/modules")]
     for path in paths:
         try:
             _get(base + path)

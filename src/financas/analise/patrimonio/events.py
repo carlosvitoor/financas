@@ -6,7 +6,6 @@ Cada função devolve eventos datados (`Event`); o cálculo do caixa fica em cyc
 from __future__ import annotations
 
 import statistics
-from calendar import monthrange
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -15,8 +14,13 @@ from decimal import Decimal
 from financas.analise.patrimonio.cycles import Event, Pay
 from financas.analise.patrimonio.store import Saved
 from financas.core.errors import AppError
+from financas.core.money import brl
+from financas.core.months import clamp, month_start
 from financas.core.payroll import payday
+from financas.core.preferences import WEEKDAYS
 from financas.trabalho.api import ADVANCE, PAYROLL
+
+NEAR_DAYS = 3
 
 D = Decimal
 
@@ -31,15 +35,6 @@ class OpenBill:
     informed: Saved  # parcial informado por você (vale até a fatura fechar)
 
 
-def add_months(d: date, n: int) -> date:
-    index = d.year * 12 + d.month - 1 + n
-    return date(index // 12, index % 12 + 1, 1)
-
-
-def _clamp(year: int, month: int, day: int) -> date:
-    return date(year, month, min(day, monthrange(year, month)[1]))
-
-
 def _business_before(d: date, calendar) -> date:
     while not calendar.is_business_day(d):
         d -= timedelta(days=1)
@@ -52,8 +47,28 @@ def _pay(entry) -> Pay:
     return Pay.ADVANCE if entry.label == ADVANCE else Pay.PAYROLL
 
 
+def merge_announced(projected: list[Event], announced: list[Event]) -> list[Event]:
+    """O que o banco anuncia toma o lugar do previsto: o do mesmo dia (até 3 dias de diferença), senão a folha do mês."""
+    out = list(projected)
+    merged = []
+    for a in announced:
+        near = [e for e in out if abs((e.day - a.day).days) <= NEAR_DAYS]
+        same = near or [
+            e for e in out if (e.day.year, e.day.month) == (a.day.year, a.day.month) and e.pay is Pay.PAYROLL
+        ]
+        if same:
+            hit = min(same, key=lambda e: abs((e.day - a.day).days))
+            out.remove(hit)
+            merged.append(
+                Event(a.day, hit.label, a.amount, a.kind, "anunciado pelo banco como lançamento futuro", hit.pay)
+            )
+        else:
+            merged.append(a)
+    return out + merged
+
+
 def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list[Event]:
-    from financas.analise.extrato.api import salary_statement
+    from financas.analise.conferencia.api import salary_statement
     from financas.trabalho.api import present_salary
     from financas.trabalho.api import salary_service as get_service
 
@@ -70,12 +85,10 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
         ]
     except AppError:
         pass
-    announced_months = {(a.day.year, a.day.month) for a in announced}
-    out = [e for e in out if not ((e.day.year, e.day.month) in announced_months and e.pay is Pay.PAYROLL)]
-    out += announced
+    out = merge_announced(out, announced)
 
     # depois do que os holerites preveem: o salário de um mês normal, nos dias de sempre
-    from financas.analise.economia.api import normal_salary
+    from financas.analise.conferencia.api import normal_salary
 
     normal = normal_salary(ctx, after.year)
     if normal:
@@ -87,7 +100,7 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
         ]
         advance = advances[-1] if advances else total * D("0.54")
         covered = {(e.day.year, e.day.month) for e in out}
-        month = add_months(after, 1)
+        month = month_start(after, 1)
         while month <= until:
             if (month.year, month.month) not in covered:
                 adv_day = _business_before(date(month.year, month.month, 15), ctx.calendar)
@@ -96,7 +109,7 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
                     Event(adv_day, ADVANCE, advance, "salário", "valor do mês normal", Pay.ADVANCE),
                     Event(pay_day, PAYROLL, total - advance, "salário", "valor do mês normal", Pay.PAYROLL),
                 ]
-            month = add_months(month, 1)
+            month = month_start(month, 1)
     return [e for e in out if after < e.day <= until]
 
 
@@ -120,11 +133,13 @@ def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tu
 
     fixed_by_card: dict[str, Decimal] = defaultdict(Decimal)
     fixed_names: dict[str, list[str]] = defaultdict(list)
+    fixed_days: dict[str, list[tuple[int, Decimal]]] = defaultdict(list)  # (dia em que costuma cobrar, valor)
     for item in fixed_build(ctx, after).items:
         latest = item.payers[0][2] if item.payers else ""
         if not item.hidden and latest.startswith("Cartão "):
             fixed_by_card[latest.removeprefix("Cartão ")] += item.monthly
             fixed_names[latest.removeprefix("Cartão ")].append(f"{item.name} {item.monthly:.2f}")
+            fixed_days[latest.removeprefix("Cartão ")].append((item.last_day.day, item.monthly))
     out, opened = [], []
     for card, statements in by_card.items():
         last = statements[-1]
@@ -145,7 +160,7 @@ def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tu
         gap = (last.due - last.closing).days if last.closing else None
         for i, row in enumerate(plan):
             y, m = int(row["competence"][:4]), int(row["competence"][5:])
-            due = _clamp(y, m, last.due.day)
+            due = clamp(y, m, last.due.day)
             closing = due - timedelta(days=gap) if gap is not None else None
             subs = fixed_by_card.get(last.bank, D(0))
             certain = row["installments"] + subs
@@ -163,18 +178,26 @@ def card_events(ctx, after: date, until: date, informed: dict[str, Saved]) -> tu
             mine = informed.get(card)
             if i == 0:  # a fatura aberta agora: dá para informar quanto já está nela
                 opened.append(OpenBill(card, last.bank, due, closing, certain, mine or Saved()))
-                if (
-                    mine
-                    and mine.value is not None
-                    and mine.day
-                    and mine.day > (last.closing or last.due)
-                    and mine.value > certain
-                ):
-                    value = mine.value
-                    detail = f"aberta: você informou {mine.value:.2f} em {mine.day:%d/%m}; compras até o fechamento somam a isso"
+                if mine and mine.value is not None and mine.day and mine.day > (last.closing or last.due):
+                    # você disse quanto já está nela: soma só o que ainda vai cobrar até fechar
+                    to_come = charges_between(fixed_days.get(last.bank, []), mine.day, closing or due)
+                    value = mine.value + row["installments"] + to_come
+                    opened[-1] = OpenBill(card, last.bank, due, closing, value, mine)
+                    detail = f"você pagou o que tinha: {brl(mine.value)} nela em {mine.day:%d/%m}, mais {brl(to_come)} de cobranças fixas que caem até fechar"
             if value > 0:
                 out.append(Event(due, f"{name} · vence {due:%d/%m}", -value, "fatura", detail))
     return out, opened
+
+
+def charges_between(charges: list[tuple[int, Decimal]], after: date, until: date) -> Decimal:
+    """Cobranças mensais (dia do mês, valor) que caem depois de `after` até `until`."""
+    total = D(0)
+    day = after + timedelta(days=1)
+    while day <= until:
+        last = clamp(day.year, day.month, 31).day
+        total += sum((v for d, v in charges if min(d, last) == day.day), D(0))
+        day += timedelta(days=1)
+    return total
 
 
 def fixed_bill_events(ctx, account, after: date, until: date, today: date) -> list[Event]:
@@ -200,30 +223,54 @@ def fixed_bill_events(ctx, account, after: date, until: date, today: date) -> li
             continue
         typical = int(statistics.median(d.day for d in days[-3:]))
         paid_months = {(d.year, d.month) for d in days}
-        if item.name in weekly:  # o Pix paga as sessões semanais desde o Pix anterior
-            price, prev = weekly[item.name], days[-1]
-            month = add_months(prev, 1)
-            while month <= until:
-                due = _clamp(month.year, month.month, typical)
-                sessions = round((due - prev).days / 7)
+        if item.schedule:  # sessões semanais: o mesmo cálculo das Despesas fixas (sessões do mês x preço)
+            price, prev = weekly.get(item.name), days[-1]
+            for due, sessions, value in item.schedule:
                 if after < due <= until:
-                    out.append(
-                        Event(
-                            due,
-                            item.name,
-                            -price * sessions,
-                            "conta fixa",
-                            f"{sessions} sessões x {price:.2f} desde o Pix de {prev:%d/%m} (uma por semana); costuma pagar por volta do dia {typical}",
-                        )
-                    )
-                prev, month = due, add_months(month, 1)
+                    weekday = WEEKDAYS[ctx.preferences().session_weekday(item.name) or 0]
+                    detail = f"{sessions} sessões x {brl(price or 0)}: as {weekday}s desde o Pix de {prev:%d/%m}; costuma pagar por volta do dia {typical}"
+                    if price and value != price * sessions:
+                        detail = "valor da cobrança que você informou"
+                    out.append(Event(due, item.name, -value, "conta fixa", detail))
+                prev = due
             continue
         month = date(after.year, after.month, 1)
         while month <= until:
-            due = _clamp(month.year, month.month, typical)
+            due = clamp(month.year, month.month, typical)
             if after < due <= until and (due.year, due.month) not in paid_months:
                 out.append(
                     Event(due, item.name, -item.monthly, "conta fixa", f"costuma sair por volta do dia {typical}")
                 )
-            month = add_months(month, 1)
+            month = month_start(month, 1)
+    return out
+
+
+def extra_income_events(ctx, after: date, until: date) -> list[Event]:
+    """Extras certos que os holerites do ano ainda não preveem: hora extra já batida que cai no ano seguinte
+    e vendas do Mercado Livre já feitas, no dia em que o dinheiro libera. Voltam para o cofrinho."""
+    from financas.mercado_livre.api import sale_releases
+    from financas.trabalho.api import bank_hours_service, salary_service_with
+
+    out: list[Event] = []
+    try:
+        basis = salary_service_with(ctx, bank_projection=False).report(after.year).basis
+        payments = bank_hours_service(ctx, projection=False).report().payments
+    except AppError:
+        basis, payments = None, []
+    for pay in payments:
+        # o ano dos holerites (after.year) já traz a hora extra dele em salary_events
+        if basis and pay.pay_date.year > after.year and after < pay.pay_date <= until and pay.gross > 0:
+            net = basis.folha_net(D(pay.gross)) - basis.folha_net()  # o que a hora extra soma, já sem IR/INSS
+            out.append(
+                Event(pay.pay_date, "Hora extra (banco de horas)", net, "salário", "horas já batidas", Pay.EXTRA)
+            )
+    try:
+        releases = sale_releases(ctx)
+    except AppError:
+        releases = []
+    out += [
+        Event(r.day, "Mercado Livre", r.amount, "mercado livre", f"{r.label} · libera no Mercado Pago", Pay.EXTRA)
+        for r in releases
+        if after < r.day <= until
+    ]
     return out

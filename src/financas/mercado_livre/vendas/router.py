@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import date
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Request
@@ -10,10 +9,12 @@ from starlette.concurrency import run_in_threadpool
 from financas.api.deps import get_context
 from financas.context import AppContext
 from financas.core.errors import InvalidFileError
+from financas.core.money import brl_number
 from financas.mercado_livre.vendas.presenter import present_summary
-from financas.mercado_livre.vendas.schemas import PurchaseIn, SaleIn, SavedOut, SummaryOut, UploadOut
+from financas.mercado_livre.vendas.schemas import ImportIn, SaleIn, SavedOut, SummaryOut, TaxIn, UploadOut
 from financas.mercado_livre.vendas.service import MercadoLivreService, spec_for
 from financas.mercado_livre.vendas.sheet import build_template
+from financas.mercado_livre.vendas.sources import sales_service
 
 router = APIRouter(prefix="/api/mercado-livre", tags=["mercado-livre"])
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -21,11 +22,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def get_service(ctx: AppContext = Depends(get_context)) -> MercadoLivreService:
-    return MercadoLivreService(ctx.settings.sources.mercado_livre, date.today(), ctx.settings.start)
-
-
-def _br(value) -> str:
-    return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return sales_service(ctx)
 
 
 @router.get("/resumo", response_model=SummaryOut)
@@ -44,18 +41,33 @@ def summary(ano: str | None = None, service: MercadoLivreService = Depends(get_s
 
 @router.post("/vendas", response_model=SavedOut)
 def add_sale(body: SaleIn, service: MercadoLivreService = Depends(get_service)) -> SavedOut:
-    sale = service.add_sale(body.produto, body.quantidade, body.recebido, body.data, body.observacao)
+    sale = service.add_sale(body.produto, body.quantidade, body.recebido, body.data, body.observacao, body.recebimento)
+    release = f" O dinheiro libera em {sale.paid_on:%d/%m/%Y}." if sale.release else ""
     return SavedOut(
-        message=f"Venda registrada: {sale.quantity}x {sale.product}, lucro de R$ {_br(sale.profit)}. Saiu do estoque."
+        message=f"Venda registrada: {sale.quantity}x {sale.product}, lucro de R$ {brl_number(sale.profit)}. "
+        f"Saiu do estoque.{release}"
     )
 
 
 @router.post("/estoque", response_model=SavedOut)
-def add_purchase(body: PurchaseIn, service: MercadoLivreService = Depends(get_service)) -> SavedOut:
-    p = service.add_purchase(
-        body.produto, body.quantidade, body.custo_unitario, body.recebido_unitario, body.data, body.observacao
+def add_import(body: ImportIn, service: MercadoLivreService = Depends(get_service)) -> SavedOut:
+    items = [i.model_dump() for i in body.itens]
+    lines = service.add_import(items, body.frete, body.imposto, body.data, body.observacao)
+    units = sum(p.quantity for p in lines)
+    total = sum(p.full_cost for p in lines)
+    return SavedOut(
+        message=f"Importação registrada: {len(lines)} produto(s), {units} unidade(s), custo total R$ {brl_number(total)} "
+        "(com frete e imposto). Entrou no estoque."
     )
-    return SavedOut(message=f"Entrada registrada: {p.quantity}x {p.product} (custo total R$ {_br(p.cost)}).")
+
+
+@router.post("/imposto", response_model=SavedOut)
+def add_tax(body: TaxIn, service: MercadoLivreService = Depends(get_service)) -> SavedOut:
+    items, amount = service.add_tax(body.importacao, body.valor)
+    return SavedOut(
+        message=f"Imposto de R$ {brl_number(amount)} lançado na importação #{body.importacao} "
+        f"({len(items)} produto(s)). O custo médio já inclui."
+    )
 
 
 @router.get("/planilha")

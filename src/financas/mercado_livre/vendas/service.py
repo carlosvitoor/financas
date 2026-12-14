@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import os
 import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+from financas.core.documents import put_in_place
 from financas.core.errors import InvalidFileError
 from financas.core.money import parse_money
-from financas.mercado_livre.vendas.domain import StockError, check_sale, product_key, stock
+from financas.mercado_livre.vendas.domain import StockError, check_sale, imports, product_key, split, stock
 from financas.mercado_livre.vendas.sheet import (
     SALES,
     SPECS,
@@ -21,10 +21,11 @@ from financas.mercado_livre.vendas.sheet import (
     SheetData,
     SheetError,
     SheetSpec,
-    append_record,
+    append_records,
     build_template,
     detect,
     read_sheet,
+    update_cells,
 )
 
 _LOCK = threading.Lock()  # uma gravação por vez nas planilhas
@@ -40,6 +41,14 @@ class FileState:
     path: Path
     exists: bool
     modified: datetime | None
+
+
+@dataclass(frozen=True)
+class Release:
+    day: date  # dia em que o dinheiro libera no Mercado Pago
+    label: str  # "1x Produto"
+    amount: Decimal  # recebido, já sem tarifas
+    sold_on: date
 
 
 @dataclass
@@ -100,10 +109,29 @@ class MercadoLivreService:
         problems = sales.problems + purchases.problems
         return State([sales_file, stock_file], kept, purchases.purchases, problems, sales.sales)
 
+    def releases(self) -> list[Release]:
+        """Dinheiro de cada venda no dia em que libera no Mercado Pago (o que as outras telas usam)."""
+        return [
+            Release(s.paid_on, f"{s.quantity}x {s.product}", s.received, s.day)
+            for s in self.state().sales
+            if s.received > 0
+        ]
+
     # -- gravação pela tela -----------------------------------------------------------------
 
-    def add_sale(self, product: str, quantity: int, received: str, day: date | None = None, note: str = "") -> Sale:
-        """Registra a venda de um produto do estoque. O custo vem do custo médio de compra."""
+    def add_sale(
+        self,
+        product: str,
+        quantity: int,
+        received: str,
+        day: date | None = None,
+        note: str = "",
+        release: date | None = None,
+    ) -> Sale:
+        """Registra a venda de um produto do estoque. O custo vem do custo médio (com frete e imposto).
+
+        release: dia em que o dinheiro libera no Mercado Pago (pode ser depois de hoje).
+        """
         day = day or self._today
         with _LOCK:
             current = self.state()
@@ -113,43 +141,130 @@ class MercadoLivreService:
                 raise InvalidSaleError(str(error)) from None
             if day > self._today:
                 raise InvalidSaleError("A data da venda não pode ser no futuro.")
+            if release and release < day:
+                raise InvalidSaleError("O dinheiro não pode liberar antes da venda.")
             value = self._money(received, "recebido")
             cost = ((item.unit_cost or Decimal(0)) * quantity).quantize(Decimal("0.01"))
-            sale = Sale(0, day, item.name, quantity, cost, value, note.strip())
+            sale = Sale(0, day, item.name, quantity, cost, value, note.strip(), release if release != day else None)
             self._append(SALES, sale)
             return sale
 
-    def add_purchase(
-        self,
-        product: str,
-        quantity: int,
-        unit_cost: str,
-        unit_expected: str | None = None,
-        day: date | None = None,
-        note: str = "",
-    ) -> Purchase:
-        """Entrada no estoque: custo e recebido previstos são unitários na tela, totais na planilha."""
-        name = " ".join(product.split())
-        if not name:
-            raise InvalidSaleError("Informe o produto.")
-        if quantity <= 0:
-            raise InvalidSaleError("A quantidade deve ser maior que zero.")
-        cost = self._money(unit_cost, "custo") * quantity
-        expected = (
-            self._money(unit_expected, "recebido previsto") * quantity if unit_expected not in (None, "") else None
-        )
+    def add_import(
+        self, items: list[dict], freight: str | None = None, tax: str | None = None,
+        day: date | None = None, note: str = "",
+    ) -> list[Purchase]:  # fmt: skip
+        """Importação: os produtos entram no estoque, cada um com a sua parte do frete e do imposto.
+
+        Frete: por unidade (é cobrado por peso/volume, não por valor). Imposto: proporcional ao valor pago,
+        como a Receita cobra (se todos custaram R$ 0, dividido igual por linha).
+
+        items: [{produto, quantidade, custo_unitario, recebido_unitario?}], valores unitários.
+        """
+        if not items:
+            raise InvalidSaleError("Inclua pelo menos um produto na importação.")
+        day = day or self._today
+        if day > self._today:
+            raise InvalidSaleError("A data da compra não pode ser no futuro.")
+        freight_total = self._money(freight, "frete") if freight not in (None, "") else Decimal(0)
+        tax_total = self._money(tax, "imposto") if tax not in (None, "") else Decimal(0)
+        lines = []
+        for n, item in enumerate(items, start=1):
+            name = " ".join(str(item.get("produto") or "").split())
+            quantity = int(item.get("quantidade") or 0)
+            if not name:
+                raise InvalidSaleError(f"Produto {n}: informe o nome.")
+            if quantity <= 0:
+                raise InvalidSaleError(f"{name}: a quantidade deve ser maior que zero.")
+            cost = self._money(item.get("custo_unitario") or "0", f"custo de {name}") * quantity
+            expected = item.get("recebido_unitario")
+            received = self._money(expected, "recebido previsto") * quantity if expected not in (None, "") else None
+            lines.append((name, quantity, cost, received, bool(item.get("pessoal"))))
+        if all(personal for *_, personal in lines):
+            raise InvalidSaleError("A importação precisa de pelo menos um produto para venda.")
+        freights = split(freight_total, [Decimal(line[1]) for line in lines])  # por unidade
+        taxes = split(tax_total, [line[2] for line in lines])  # pelo valor
+        with _LOCK:
+            current = self.state()
+            number = self._number_old_imports(current.purchases)
+            known = {i.key: i.name for i in stock(current.purchases, current.history)}
+            purchases = [
+                Purchase(
+                    0,
+                    day,
+                    name if personal else known.get(product_key(name), name),
+                    quantity,
+                    cost,
+                    None if personal else received,
+                    note.strip(),
+                    f,
+                    t,
+                    number,
+                    personal,
+                )
+                for (name, quantity, cost, received, personal), f, t in zip(lines, freights, taxes, strict=True)
+            ]
+            self._append_many(STOCK, purchases)
+            return purchases
+
+    def add_old_stock(self, items: list[tuple[str, int, str]]) -> list[Purchase]:
+        """Estoque antigo, já pago: (produto, quantidade, custo unitário). Entra no estoque com custo zero;
+        o custo fica só anotado. Sem data e sem importação."""
+        lines = []
+        for raw, quantity, unit in items:
+            name = " ".join(str(raw).split())
+            if not name or quantity <= 0:
+                raise InvalidSaleError(f"Estoque antigo: confira o produto {name!r} e a quantidade.")
+            lines.append((name, quantity, self._money(unit, f"custo de {name}") * quantity))
         with _LOCK:
             current = self.state()
             known = {i.key: i.name for i in stock(current.purchases, current.history)}
-            name = known.get(product_key(name), name)  # usa a grafia que já existe no estoque
-            purchase = Purchase(0, day or self._today, name, quantity, cost, expected, note.strip())
-            self._append(STOCK, purchase)
-            return purchase
+            purchases = [
+                Purchase(0, None, known.get(product_key(name), name), quantity, cost, old=True)
+                for name, quantity, cost in lines
+            ]
+            self._append_many(STOCK, purchases)
+            return purchases
+
+    def _number_old_imports(self, purchases: list[Purchase]) -> int:
+        """Dá número às importações antigas (sem número: agrupadas pelo dia) e devolve o próximo número."""
+        last = max((p.order for p in purchases if p.order is not None), default=0)
+        changes: dict[int, dict[str, object]] = {}
+        for imp in sorted((i for i in imports(purchases) if i.id is None), key=lambda i: i.day or date.min):
+            last += 1
+            changes.update({p.row: {"order": last} for p in imp.items})
+        if changes:
+            self._update(changes)
+        return last + 1
+
+    def _update(self, changes: dict[int, dict[str, object]]) -> None:
+        try:
+            update_cells(self.path(STOCK), STOCK, changes)
+        except PermissionError:
+            raise InvalidSaleError(
+                f"A planilha {STOCK.file_name} está aberta no Excel. Feche o arquivo e tente de novo."
+            ) from None
+
+    def add_tax(self, number: int, value: str) -> tuple[list[Purchase], Decimal]:
+        """Imposto que chegou depois da compra: soma ao imposto da importação (pelo número), dividido entre
+        os produtos dela pela mesma regra da importação (proporcional ao valor pago; tudo zero = igual)."""
+        amount = self._money(value, "imposto")
+        if not amount:
+            raise InvalidSaleError("Informe quanto pagou de imposto (ex.: 146,51).")
+        with _LOCK:
+            items = [p for p in self.state().purchases if p.order == number]
+            if not items:
+                raise InvalidSaleError(f"Não há a importação #{number}.")
+            parts = split(amount, [p.cost for p in items])
+            self._update({p.row: {"tax": float(p.tax + part)} for p, part in zip(items, parts, strict=True)})
+            return items, amount
 
     def _append(self, spec: SheetSpec, record) -> None:
+        self._append_many(spec, [record])
+
+    def _append_many(self, spec: SheetSpec, records: list) -> None:
         path = self.ensure_sheet(spec)
         try:
-            append_record(path, spec, record)
+            append_records(path, spec, records)
         except PermissionError:
             raise InvalidSaleError(
                 f"A planilha {spec.file_name} está aberta no Excel. Feche o arquivo e tente de novo."
@@ -168,7 +283,7 @@ class MercadoLivreService:
     # -- envio de planilha ------------------------------------------------------------------
 
     def replace(self, content: bytes, kind: str | None = None, file_name: str = "") -> tuple[SheetSpec, SheetData]:
-        """Valida e troca a planilha; a anterior fica como <nome>.anterior.xlsx."""
+        """Valida e troca a planilha (fica só a mais nova)."""
         try:
             if kind:
                 spec = spec_for(kind)
@@ -183,9 +298,7 @@ class MercadoLivreService:
         with _LOCK:
             temp.write_bytes(content)
             try:
-                if path.exists():
-                    os.replace(path, path.with_name(path.stem + ".anterior.xlsx"))
-                os.replace(temp, path)
+                put_in_place(temp, path)
             except PermissionError:
                 temp.unlink(missing_ok=True)
                 raise InvalidFileError(

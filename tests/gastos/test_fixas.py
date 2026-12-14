@@ -2,7 +2,8 @@ from datetime import date
 from decimal import Decimal as D
 
 from financas.gastos.fixas.router import present
-from financas.gastos.fixas.service import Fixed, FixedReport, FixedStore, Parcel, catalog
+from financas.gastos.fixas.service import Fixed, FixedReport, Parcel, catalog
+from financas.gastos.fixas.store import FixedStore
 
 
 def test_catalog_knows_common_fixed_expenses():
@@ -23,11 +24,14 @@ def test_store_groups_renames_and_hides(tmp_path):
     store.hide("conta:IMOBILIARIA EXEMPLO", True)
     store.group("conta:IMOBILIARIA EXEMPLO", "Aluguel")  # juntar volta a contar
     store.group("conta:CLINICA EXEMPLO PSICOLOGIA", "Terapia")
+    store._save({**store.load(), "valores": {"Terapia": {"2026-12": "510.00"}}})
     store.rename("Terapia", "Psicóloga", ["conta:CLINICA EXEMPLO PSICOLOGIA"])
     data = store.load()
     assert data == {
         "grupos": {"conta:IMOBILIARIA EXEMPLO": "Aluguel", "conta:CLINICA EXEMPLO PSICOLOGIA": "Psicóloga"},
         "nao_fixas": [],
+        "valores": {"Psicóloga": {"2026-12": "510.00"}},  # o valor informado acompanha o nome novo
+        "mensal": {},
     }
 
 

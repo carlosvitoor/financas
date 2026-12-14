@@ -1,6 +1,8 @@
 /**
- * Visão geral · Mês atual (/api/mes): só o que é deste mês, contado pela data de hoje.
- * O que passou da data conta como feito (estimado) até o extrato chegar; o resto é previsto.
+ * Visão geral · Mês a mês (/api/mes?mes=AAAA-MM): um mês de cada vez, passando com ‹ ›.
+ * Mês atual: o que passou da data conta como feito (estimado) até o extrato chegar; o resto é previsto.
+ * Mês que já passou: o que aconteceu, com o saldo dia a dia (a "foto" do mês).
+ * Mês que ainda vai chegar: só o que já está contratado, sem saldo (compras novas no cartão não se sabem).
  * Clicar num dia do calendário só troca o detalhe ao lado (a tela não recarrega).
  */
 
@@ -9,15 +11,14 @@ import { money } from "/assets/js/core/format.js";
 import {
   alert,
   alerts,
-  button,
+  cached,
   disclosure,
-  insights,
+  monthNav,
   page,
   pageHead,
   panel,
   pill,
   screen,
-  stamp,
   tile,
   tiles,
 } from "/assets/js/core/ui.js";
@@ -49,32 +50,69 @@ const weekday = (iso) => WEEK[new Date(`${iso}T12:00:00`).getDay()].toLowerCase(
 const signed = (e) => (e.direction === "entrada" ? `+${money(e.amount)}` : `−${money(e.amount)}`);
 const tone = (value) => (value < 0 ? "loss" : "");
 
-export async function mount(root, { get }) {
+export async function mount(root, { get, path = [] }) {
+  const ui = { month: /^\d{4}-\d{2}$/.test(path[0] ?? "") ? path[0] : null }; // #/mes/AAAA-MM abre direto no mês
+  // mês -> resposta: trocar de mês não espera o servidor nem pisca
+  const cache = cached((month) => get(`/api/mes/resumo${month ? `?mes=${month}` : ""}`));
+  const fetchMonth = (month) => cache.get(month ?? "");
+  const prefetch = (data) => {
+    const i = data.months.indexOf(data.month);
+    for (const m of [data.months[i - 1], data.months[i + 1]]) if (m) cache.warm(m);
+  };
+  const go = async (month) => {
+    ui.month = month;
+    history.replaceState(null, "", `#/mes/${month}`); // o link continua apontando para o mês aberto
+    view.refresh(await fetchMonth(month));
+  };
+  const reload = () => {
+    cache.clear();
+    view.refresh();
+  };
   const view = screen(root, {
-    load: () => get("/api/mes/resumo"),
-    draw: (data) => draw(data, () => view.refresh()),
+    load: () => fetchMonth(ui.month),
+    draw: (data) => {
+      prefetch(data);
+      return draw(data, reload, go);
+    },
     auto: false, // recarregar sozinho jogaria a página para o topo
   });
   await view.refresh();
   return view;
 }
 
-function draw(data, refresh) {
-  const balance = new Map(data.balance.map((b) => [b.day, b.balance]));
-  const month = `${MONTHS[Number(data.first.slice(5, 7)) - 1]} de ${data.first.slice(0, 4)}`;
+const monthName = (key) => `${MONTHS[Number(key.slice(5, 7)) - 1]} de ${key.slice(0, 4)}`;
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+
+function subtitle(data) {
+  const current = data.today.slice(0, 7);
+  if (data.future) {
+    return "Mês que ainda vai chegar: só o que já está contratado (salário, contas fixas, parcelas e assinaturas). Compras novas no cartão ainda não entram.";
+  }
+  if (data.month < current) return "Mês fechado: o que entrou e saiu, pelo extrato.";
   const stale = data.statement_until && data.statement_until < data.today;
+  return stale
+    ? `Hoje, ${ddmm(data.today)}. O extrato vai até ${ddmm(data.statement_until)}: o que venceu depois disso conta como pago pela data, até o extrato chegar.`
+    : `Hoje, ${ddmm(data.today)}.`;
+}
+
+function draw(data, _refresh, go) {
+  const balance = new Map(data.balance.map((b) => [b.day, b.balance]));
+  const current = data.today.slice(0, 7);
   return page(
+    monthNav({
+      months: data.months,
+      month: data.month,
+      home: data.today.slice(0, 7),
+      label: (m) => capital(monthName(m)),
+      onGo: go,
+    }),
     pageHead({
-      eyebrow: "Mês atual",
-      title: month[0].toUpperCase() + month.slice(1),
-      sub: stale
-        ? `Hoje, ${ddmm(data.today)}. O extrato vai até ${ddmm(data.statement_until)}: o que venceu depois disso conta como pago pela data, até o extrato chegar.`
-        : `Hoje, ${ddmm(data.today)}.`,
-      actions: [stamp(), button("Atualizar", refresh)],
+      title: "",
+      sub: subtitle(data),
+      actions: [],
     }),
     alerts(...data.warnings.map((w) => alert(w, "warn"))),
-    summaryTiles(data),
-    data.insights.length ? panel({ title: "Para ficar de olho" }, insights(data.insights)) : null,
+    data.future ? futureTiles(data) : data.month < current ? pastTiles(data) : summaryTiles(data),
     monthPanel(data, balance),
     billsPanel(data),
   );
@@ -87,37 +125,76 @@ function namesOf(events) {
   return names.length > 3 ? `${names.slice(0, 3).join(" · ")} e mais ${names.length - 3}` : names.join(" · ");
 }
 
+/** Primeiro dia, de hoje em diante, em que falta dinheiro na conta (o resgate tem que cair antes). */
+const _firstRed = (data) => data.balance.find((b) => b.day >= data.today && b.balance < 0)?.day ?? data.lowest_day;
+
+/** Mês que ainda vai chegar: sem saldo; só o que já se sabe que entra e sai. */
+function futureTiles(data) {
+  const ins = data.events.filter((e) => e.direction === "entrada");
+  const outs = data.events.filter((e) => e.direction === "saida");
+  const bills = outs.filter((e) => e.kind === "fatura");
+  const card = bills.reduce((sum, e) => sum + e.amount, 0);
+  const free = data.to_come_in - data.to_go_out;
+  return tiles(
+    tile({
+      label: "Sobra do que já está contratado",
+      value: h("span", { class: tone(free) }, money(free)),
+      variant: "hero",
+      foot: "o que entra menos o que já se sabe que vai sair",
+    }),
+    tile({
+      label: "Entra no mês",
+      value: h("span", { class: "pos" }, money(data.to_come_in)),
+      foot: ins.length ? namesOf(ins) : "nada previsto",
+    }),
+    tile({
+      label: "Contas fixas",
+      value: h("span", { class: "loss" }, money(data.to_go_out - card)),
+      foot: outs.length > bills.length ? namesOf(outs.filter((e) => e.kind !== "fatura")) : "nada previsto",
+    }),
+    tile({
+      label: "Cartão já comprometido",
+      value: h("span", { class: "loss" }, money(card)),
+      foot: bills.length ? "parcelas já compradas e assinaturas" : "nada no cartão",
+    }),
+  );
+}
+
+/** Mês que já passou: a foto do mês, do saldo do começo ao do fim. */
+function pastTiles(data) {
+  const net = data.came_in - data.went_out;
+  return tiles(
+    tile({
+      label: `Saldo em ${ddmm(data.last)}`,
+      value: data.end_balance == null ? "-" : h("span", { class: tone(data.end_balance) }, money(data.end_balance)),
+      variant: "hero",
+      foot: data.start_balance == null ? "sem extrato da conta" : `começou o mês com ${money(data.start_balance)}`,
+    }),
+    tile({ label: "Entrou", value: h("span", { class: "pos" }, money(data.came_in)) }),
+    tile({ label: "Saiu", value: h("span", { class: "loss" }, money(data.went_out)) }),
+    tile({
+      label: "Resultado do mês",
+      value: h("span", { class: tone(net) }, money(net)),
+      foot: net < 0 ? "saiu mais do que entrou" : "entrou mais do que saiu",
+    }),
+  );
+}
+
 function summaryTiles(data) {
   const coming = (dir) => data.events.filter((e) => e.direction === dir && !HAPPENED.includes(e.status));
   const incoming = coming("entrada");
   const outgoing = coming("saida");
   return tiles(
     tile({
-      label: "Saldo hoje",
-      value: data.today_balance == null ? "-" : h("span", {}, money(data.today_balance)),
+      label: "Ainda sai até o fim do mês",
+      value: money(data.to_go_out),
       variant: "hero",
-      foot:
-        data.start_balance == null
-          ? "sem extrato da conta"
-          : `começou o mês com ${money(data.start_balance)} · já entrou ${money(data.came_in)}, já saiu ${money(data.went_out)}`,
+      foot: outgoing.length ? namesOf(outgoing) : "nada mais para pagar",
     }),
     tile({
       label: "Ainda entra até o fim do mês",
       value: h("span", { class: "pos" }, money(data.to_come_in)),
       foot: incoming.length ? namesOf(incoming) : "nada previsto",
-    }),
-    tile({
-      label: "Ainda sai até o fim do mês",
-      value: h("span", { class: "loss" }, money(data.to_go_out)),
-      foot: outgoing.length ? namesOf(outgoing) : "nada previsto",
-    }),
-    tile({
-      label: `Saldo em ${ddmm(data.last)}`,
-      value: data.end_balance == null ? "-" : h("span", { class: tone(data.end_balance) }, money(data.end_balance)),
-      foot:
-        data.lowest != null && data.lowest < 0
-          ? `pior dia ${ddmm(data.lowest_day)}: ${money(data.lowest)}`
-          : "sem dia negativo daqui para frente",
     }),
   );
 }
@@ -137,9 +214,12 @@ function monthPanel(data, balance) {
   const days = eventsByDay(data);
   const detail = h("div", { class: "day-detail" });
   const cells = new Map();
+  const relevant = (iso) => (days.get(iso) ?? []).some((e) => e.bill || isPay(e));
   const open = (iso) => {
     for (const [d, cell] of cells) cell.classList.toggle("cal-day--open", d === iso);
-    detail.replaceChildren(...dayDetail(iso, days.get(iso) ?? [], balance.get(iso), data));
+    const nodes = iso ? dayDetail(iso, days.get(iso) ?? [], balance.get(iso), data).filter(Boolean) : [];
+    detail.replaceChildren(...nodes);
+    detail.hidden = nodes.length === 0;
   };
   const first = new Date(`${data.first}T12:00:00`);
   const lastDay = Number(data.last.slice(8, 10));
@@ -148,13 +228,17 @@ function monthPanel(data, balance) {
   for (let n = 1; n <= lastDay; n++) {
     const iso = `${data.first.slice(0, 8)}${String(n).padStart(2, "0")}`;
     const cell = dayCell(n, iso, days.get(iso) ?? [], balance.get(iso), data);
-    cell.addEventListener("click", () => open(iso));
-    cells.set(iso, cell);
+    if (relevant(iso)) {
+      cell.addEventListener("click", () => open(iso));
+      cells.set(iso, cell);
+    } else {
+      cell.disabled = true; // nada vence nem cai na conta: não há o que abrir
+    }
     grid.push(cell);
   }
-  open(data.today >= data.first && data.today <= data.last ? data.today : data.first);
+  open([...cells.keys()].find((d) => d >= data.today) ?? null);
   return panel(
-    { title: "Contas no calendário", aside: "clique num dia para ver o que vence nele" },
+    { title: "Contas no calendário", aside: "clique num dia marcado para ver o que vence nele" },
     h(
       "div",
       { class: "month-layout" },
@@ -165,7 +249,9 @@ function monthPanel(data, balance) {
         h(
           "p",
           { class: "fine" },
-          "Em cada dia, as contas que vencem nele: riscada já foi paga (ou passou da data). Fundo rosado: a conta corrente fica negativa nesse dia.",
+          data.future
+            ? "Em cada dia, as contas que vencem nele e o que cai na conta. Sem saldo: compras novas no cartão ainda não se sabem."
+            : "Em cada dia, as contas que vencem nele: riscada já foi paga (ou passou da data). Fundo rosado (de hoje em diante): sem resgatar do cofrinho, falta dinheiro na conta nesse dia.",
         ),
       ),
       detail,
@@ -175,7 +261,13 @@ function monthPanel(data, balance) {
 
 const MAX_IN_CELL = 2;
 const isPay = (e) => e.direction === "entrada" && (e.kind !== "conta" || /sal[aá]rio/i.test(e.label));
-const PAY_NAMES = { 13: "13º salário", banco_horas: "Hora extra", plr: "PLR", ferias: "Férias" };
+const PAY_NAMES = {
+  13: "13º salário",
+  banco_horas: "Hora extra",
+  plr: "PLR",
+  ferias: "Férias",
+  mercado_livre: "Mercado Livre",
+};
 /** Nome curto do que cai na conta: adiantamento, pagamento (folha), 13º, PLR, férias, hora extra. */
 const payName = (e) => {
   if (PAY_NAMES[e.kind]) return PAY_NAMES[e.kind];
@@ -191,7 +283,7 @@ function dayCell(n, iso, items, bal, data) {
     "cal-day",
     iso === data.today ? "cal-day--today" : "",
     iso < data.today ? "cal-day--past" : "",
-    bal != null && bal < 0 ? "cal-day--red" : "",
+    iso >= data.today && bal != null && bal < 0 ? "cal-day--red" : "",
   ];
   return h(
     "button",
@@ -242,9 +334,7 @@ function dayDetail(iso, items, bal, data) {
   const next = data.events.filter((e) => e.bill && e.day > iso && !HAPPENED.includes(e.status)).slice(0, 3);
   return [
     head,
-    bills.length
-      ? h("ul", { class: "day-list" }, ...bills.map(eventRow))
-      : h("p", { class: "empty" }, "Nenhuma conta vence neste dia."),
+    bills.length ? h("ul", { class: "day-list" }, ...bills.map(eventRow)) : null,
     pay.length
       ? h(
           "p",

@@ -10,9 +10,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
-import pdfplumber
-
 from financas.core.money import parse_money
+from financas.core.readers import pdf_text
 from financas.core.sources import FolderSource
 
 MARK = "coparticipa"  # no nome do arquivo ou no texto
@@ -28,8 +27,7 @@ class Copay:
 
 
 def read_copay(path: Path) -> Copay | None:
-    with pdfplumber.open(path) as pdf:
-        text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+    text = pdf_text(path)
     if MARK not in text.casefold():
         return None
     month = COMPETENCE.search(text)

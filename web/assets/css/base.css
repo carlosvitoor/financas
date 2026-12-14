@@ -128,6 +128,34 @@ a {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* campos: o mesmo visual em qualquer lugar (formulário, tabela, painel) */
+input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]),
+select,
+textarea {
+  font: inherit;
+  font-size: var(--fs-md);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r1);
+  padding: 5px 10px;
+  min-height: 32px;
+  max-width: 100%;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.input--md {
+  width: 9rem;
+}
+.input--sm {
+  width: 5rem;
+}
 .pos {
   color: var(--ok);
 }
@@ -275,7 +303,7 @@ svg.chart {
   height: 28px;
   border-radius: 8px;
   background: #2f5fd8;
-  color: #fff;
+  color: #fff; /* fundo azul nos dois temas: letra branca sempre */
   font-size: 0.9rem;
 }
 nav {
@@ -400,9 +428,6 @@ main {
   flex: 1 1 380px;
   min-width: 0;
 }
-.page-head > .actions {
-  flex: none;
-}
 .eyebrow {
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -421,6 +446,9 @@ main {
   gap: var(--s2);
   align-items: center;
   flex-wrap: wrap;
+}
+.page-head > .actions {
+  flex: none;
 }
 .stamp {
   color: var(--muted);
@@ -568,7 +596,7 @@ button:disabled {
 .tile--hero {
   background: linear-gradient(135deg, #2f5fd8, #5b3fd1);
   border: 0;
-  color: #fff;
+  color: #fff; /* o fundo é azul nos dois temas: o número fica branco sempre */
 }
 .tile--hero .tile-label,
 .tile--hero .tile-foot {
@@ -576,12 +604,6 @@ button:disabled {
 }
 .tile--hero .pos {
   color: #fff;
-}
-.tile--hero .progress {
-  background: rgb(255 255 255 / 22%);
-}
-.tile--hero .progress > span {
-  background: #fff;
 }
 
 /* painel e painel recolhível */
@@ -786,6 +808,12 @@ table.dt {
   height: 100%;
   background: var(--c, var(--primary));
 }
+.tile--hero .progress {
+  background: rgb(255 255 255 / 22%);
+}
+.tile--hero .progress > span {
+  background: #fff;
+}
 .progress > span.ghost {
   opacity: 0.35;
 }
@@ -809,12 +837,6 @@ table.dt {
 }
 .rows li > span:first-child {
   color: var(--text-2);
-}
-.rows li > b {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-align: right;
 }
 .fine {
   color: var(--muted);
@@ -1022,6 +1044,12 @@ ul.fine {
 .form-preview b {
   font-variant-numeric: tabular-nums;
 }
+.rows li > b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
 .field[hidden] {
   display: none;
 }
@@ -1133,6 +1161,13 @@ ul.fine {
 .cal-day:focus-visible {
   border-color: var(--border-strong);
 }
+.cal-day:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+.cal-day:disabled:hover {
+  border-color: var(--border);
+}
 .cal-day--blank {
   border: 0;
   background: none;
@@ -1188,7 +1223,18 @@ ul.fine {
   color: var(--muted);
 }
 
-/* Mês atual: calendário à esquerda, o dia aberto à direita; embaixo, as contas do mês. */
+/* Mês a mês: barra ‹ mês › Hoje sempre no mesmo lugar. */
+.month-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.month-nav-label {
+  min-width: 11rem;
+  text-align: center;
+}
+
+/* Mês a mês: calendário à esquerda, o dia aberto à direita; embaixo, as contas do mês. */
 .month-layout {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -1427,4 +1473,255 @@ ul.fine {
   font-size: var(--fs-sm);
   color: var(--text-2);
   margin-bottom: var(--s3);
+}
+
+/* Cartões: gestão (para onde foi, teto, compromissos) — barras em vez de tabelas. */
+.spent-list,
+.commit-list {
+  display: grid;
+  gap: 2px;
+}
+.spent-row,
+.commit-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) 1fr 7.5rem 3rem;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r2);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.spent-row {
+  cursor: pointer;
+}
+.spent-row:hover,
+.spent-row--open {
+  background: var(--surface-2);
+}
+.spent-row > .num,
+.commit-row > .num {
+  text-align: right;
+}
+.spent-row--delta {
+  grid-template-columns: minmax(9rem, 14rem) 1fr 7.5rem minmax(7.5rem, 13rem);
+}
+.entry-action {
+  margin-left: var(--s2);
+}
+.spent-pct {
+  text-align: right;
+  font-size: var(--fs-sm);
+}
+.spent-name,
+.commit-month {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.commit-row {
+  grid-template-columns: 8rem 1fr 7.5rem minmax(0, 1.4fr);
+}
+.commit-note {
+  margin: 0;
+}
+.spent-entries {
+  list-style: none;
+  margin: 2px 0 10px;
+  padding: 4px 10px 4px 22px;
+  border-left: 2px solid var(--border);
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-sm);
+}
+.spent-entries li {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr minmax(8rem, 13rem) 7rem;
+  align-items: center;
+  gap: var(--s2);
+}
+.spent-entries li > .num {
+  text-align: right;
+}
+.spent-entry-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spent-select {
+  font-size: var(--fs-sm);
+  max-width: 100%;
+}
+.insight--link {
+  cursor: pointer;
+}
+.insight--link:hover {
+  border-color: var(--border-strong);
+}
+.budget-bar {
+  display: grid;
+  gap: 6px;
+}
+.budget-legend {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  margin: 0;
+}
+.cat-budgets {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s4);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+.cat-budget {
+  display: grid;
+  gap: 6px;
+}
+.cat-budget-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+}
+.cat-budget-value {
+  margin-left: auto;
+}
+.cat-budget-add {
+  margin-top: var(--s3);
+}
+
+/* linha de controles: campo + botão, filtros (no lugar de estilos soltos nas telas) */
+.inline {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.inline--between {
+  justify-content: space-between;
+}
+.gap-top {
+  margin-top: var(--s3);
+}
+.indent {
+  padding-left: var(--s4);
+}
+.nowrap {
+  white-space: nowrap;
+}
+.stack--tight {
+  gap: var(--s2);
+}
+
+/* confirmação na própria tela (no lugar de window.confirm) */
+.confirm {
+  display: inline-flex;
+  gap: var(--s2);
+  align-items: center;
+}
+.confirm-question {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.btn--danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--surface);
+}
+.btn--danger:hover {
+  filter: brightness(0.95);
+}
+
+/* ---- reforma: abas da área e menos ruído ------------------------------------------------ */
+nav.area-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--s5);
+}
+nav.area-tabs a {
+  border-radius: 0;
+  padding: 10px 14px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+nav.area-tabs a:hover {
+  background: none;
+  color: var(--text);
+}
+nav.area-tabs a.active {
+  background: none;
+  color: var(--text);
+  border-bottom-color: var(--primary);
+  font-weight: 600;
+}
+/* o nome da área já está no menu e nas abas: o título pequeno em cima da tela sobra */
+.eyebrow {
+  display: none;
+}
+.list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.list-row:last-child {
+  border-bottom: none;
+}
+.list-main {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.list-sub {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  margin-top: 2px;
+}
+.list-actions {
+  display: flex;
+  gap: var(--s2);
+  opacity: 0.55;
+}
+.list-row:hover .list-actions {
+  opacity: 1;
+}
+.list-value {
+  min-width: 110px;
+  text-align: right;
+}
+.list-extra {
+  flex-basis: 100%;
+}
+/* reforma: o bloco principal deixa de ser um degradê; destaca-se pelo número e por uma borda de cor só */
+.tile--hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  color: var(--text);
+}
+.tile--hero .tile-label,
+.tile--hero .tile-foot {
+  color: var(--muted);
+}
+.tile--hero .tile-value {
+  font-size: calc(var(--fs-kpi) * 1.15);
+}
+.tile--hero .pos {
+  color: var(--ok);
+}
+.tile--hero .progress {
+  background: var(--border);
+}
+.tile--hero .progress > span {
+  background: var(--primary);
 }

@@ -6,9 +6,6 @@ Cada gravação lê, muda e grava o arquivo inteiro sob uma trava: duas gravaç�
 
 from __future__ import annotations
 
-import json
-import os
-import threading
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
@@ -16,11 +13,11 @@ from decimal import Decimal
 from pathlib import Path
 from typing import TypeVar
 
+from financas.core.jsonfile import JsonFile
 from financas.revenda.registro.domain import Order, OrderItem, Sale, Supplier, name_key
 
 FILE_NAME = "revenda.json"
 ORDERS, SALES, SUPPLIERS = "pedidos", "vendas", "fornecedores"  # seções do arquivo
-_LOCK = threading.Lock()
 T = TypeVar("T")
 
 
@@ -66,29 +63,26 @@ def _supplier_row(s: Supplier) -> dict:
 class ResaleStore:
     def __init__(self, folder: Path, since: date | None = None) -> None:
         self._path = folder / FILE_NAME
+        self._file = JsonFile(self._path)
         self._since = since  # pedidos e vendas de antes disso não contam (continuam no arquivo)
 
     def _read(self) -> dict:
-        if not self._path.exists():
-            return {"proximo_id": 1, ORDERS: [], SALES: [], SUPPLIERS: []}
-        data = json.loads(self._path.read_text(encoding="utf-8"))
+        data = self._file.read(lambda: {"proximo_id": 1})
         for kind in (ORDERS, SALES, SUPPLIERS):
             data.setdefault(kind, [])
         return data
 
-    def _write(self, data: dict) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self._path.with_suffix(".tmp")
-        temp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(temp, self._path)
-
     def _change(self, change: Callable[[dict], T]) -> T:
-        """Lê, muda e grava sob a trava. `change` mexe no dicionário e devolve o resultado."""
-        with _LOCK:
+        """Lê, muda e grava sem outra gravação no meio. `change` mexe no dicionário e devolve o resultado."""
+        out: list[T] = []
+
+        def apply(_raw) -> dict:
             data = self._read()
-            result = change(data)
-            self._write(data)
-            return result
+            out.append(change(data))
+            return data
+
+        self._file.update(apply)
+        return out[0]
 
     def load(self) -> tuple[list[Order], list[Sale]]:
         data = self._read()

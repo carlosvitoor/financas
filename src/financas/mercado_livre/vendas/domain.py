@@ -1,4 +1,4 @@
-"""Números do painel de vendas: totais, mês a mês e ranking de produtos."""
+"""Números do Mercado Livre: vendas (totais, mês a mês, ranking), estoque, importações e o mês de caixa."""
 
 from __future__ import annotations
 
@@ -109,11 +109,13 @@ class StockItem:
     name: str
     bought: int
     sold: int
-    bought_cost: Decimal  # total pago em todas as entradas
+    bought_cost: Decimal  # total pago em todas as entradas, com frete e imposto
     last_purchase: date | None
     last_sale: date | None
     expected_units: int = 0  # unidades de entradas que informaram o recebido previsto
     expected_total: Decimal = D(0)
+    old_units: int = 0  # unidades do estoque antigo (custo zero)
+    old_paid: Decimal = D(0)  # quanto o estoque antigo custou, só para consulta
 
     @property
     def available(self) -> int:
@@ -121,8 +123,13 @@ class StockItem:
 
     @property
     def unit_cost(self) -> Decimal | None:
-        """Custo médio de compra por unidade."""
+        """Custo médio por unidade, com frete e imposto."""
         return (self.bought_cost / self.bought).quantize(D("0.01")) if self.bought else None
+
+    @property
+    def old_unit_paid(self) -> Decimal | None:
+        """Quanto cada unidade do estoque antigo custou (anotação; não entra em conta nenhuma)."""
+        return (self.old_paid / self.old_units).quantize(D("0.01")) if self.old_units else None
 
     @property
     def unit_expected(self) -> Decimal | None:
@@ -152,11 +159,18 @@ def stock(purchases: Sequence[Purchase], sales: Sequence[Sale]) -> list[StockIte
     last_out: dict[str, date] = {}
     exp_units: dict[str, int] = {}
     exp_total: dict[str, Decimal] = {}
+    old_units: dict[str, int] = {}
+    old_paid: dict[str, Decimal] = {}
     for p in purchases:
+        if p.personal:
+            continue  # item seu: não é estoque
         k = _key(p.product)
         keys.setdefault(k, p.product)
         bought[k] = bought.get(k, 0) + p.quantity
-        cost[k] = cost.get(k, D(0)) + p.cost
+        cost[k] = cost.get(k, D(0)) + p.full_cost
+        if p.old:
+            old_units[k] = old_units.get(k, 0) + p.quantity
+            old_paid[k] = old_paid.get(k, D(0)) + p.cost
         if p.received is not None:
             exp_units[k] = exp_units.get(k, 0) + p.quantity
             exp_total[k] = exp_total.get(k, D(0)) + p.received
@@ -179,6 +193,8 @@ def stock(purchases: Sequence[Purchase], sales: Sequence[Sale]) -> list[StockIte
             last_out.get(k),
             exp_units.get(k, 0),
             exp_total.get(k, D(0)),
+            old_units.get(k, 0),
+            old_paid.get(k, D(0)),
         )
         for k in keys
     ]
@@ -197,3 +213,194 @@ def check_sale(items: Sequence[StockItem], product: str, quantity: int) -> Stock
     if quantity > item.available:
         raise StockError(f"Só há {max(item.available, 0)} unidade(s) de {item.name} no estoque.")
     return item
+
+
+# -- importações: frete e imposto divididos entre os produtos ---------------------------------
+
+CENT = D("0.01")
+
+
+def split(total: Decimal, weights: Sequence[Decimal]) -> list[Decimal]:
+    """Divide um valor em partes proporcionais aos pesos (custo de cada produto); se todos os pesos
+    forem zero (produtos que custaram R$ 0), divide igual. Os centavos do arredondamento vão para a
+    última parte, para a soma bater com o pago."""
+    if not weights:
+        return []
+    if not any(weights):
+        weights = [D(1)] * len(weights)
+    base = sum(weights, D(0))
+    parts = [(total * w / base).quantize(CENT) for w in weights[:-1]]
+    return [*parts, total - sum(parts, D(0))]
+
+
+@dataclass(frozen=True)
+class Import:
+    """Uma importação: as linhas do estoque com o mesmo número (sem número: as do mesmo dia).
+
+    Os totais são só do que é para venda; itens pessoais dividem frete e imposto, mas ficam de fora.
+    """
+
+    id: int | None
+    day: date | None
+    items: tuple[Purchase, ...]  # todas as linhas, inclusive as pessoais
+
+    @property
+    def for_sale(self) -> tuple[Purchase, ...]:
+        return tuple(p for p in self.items if not p.personal)
+
+    @property
+    def personal(self) -> Decimal:
+        """Quanto da importação foi de itens seus (produto + a parte do frete e do imposto)."""
+        return sum((p.full_cost for p in self.items if p.personal), D(0))
+
+    def _sum(self, attr: str) -> Decimal:
+        return sum((getattr(p, attr) for p in self.for_sale), D(0))
+
+    @property
+    def products(self) -> Decimal:
+        return self._sum("cost")
+
+    @property
+    def freight(self) -> Decimal:
+        return self._sum("freight")
+
+    @property
+    def tax(self) -> Decimal:
+        return self._sum("tax")
+
+    @property
+    def total(self) -> Decimal:
+        return self.products + self.freight + self.tax
+
+    @property
+    def units(self) -> int:
+        return sum(p.quantity for p in self.for_sale)
+
+
+def imports(purchases: Sequence[Purchase]) -> list[Import]:
+    """Agrupa as entradas do estoque pelo número da importação (linhas antigas sem número: pelo dia),
+    da mais nova para a mais velha. O estoque antigo não é importação: fica de fora."""
+    groups: dict[tuple, list[Purchase]] = {}
+    for p in purchases:
+        if p.old:
+            continue
+        groups.setdefault(("n", p.order) if p.order is not None else ("d", p.day), []).append(p)
+    found = [Import(g[0].order, g[0].day, tuple(g)) for g in groups.values() if any(not p.personal for p in g)]
+    return sorted(found, key=lambda i: (i.day or date.min, i.id or 0), reverse=True)
+
+
+@dataclass(frozen=True)
+class ImportStats:
+    count: int
+    units: int
+    products: Decimal
+    freight: Decimal
+    tax: Decimal
+
+    @property
+    def total(self) -> Decimal:
+        return self.products + self.freight + self.tax
+
+    def per_import(self, value: Decimal) -> Decimal | None:
+        return (value / self.count).quantize(CENT) if self.count else None
+
+    def per_unit(self, value: Decimal) -> Decimal | None:
+        return (value / self.units).quantize(CENT) if self.units else None
+
+    # Médias de imposto só com as importações que já têm imposto lançado (as que esperam o imposto
+    # puxariam a média para baixo). Percentual: só as que também tiveram produto pago (R$ 0 distorce).
+    taxed_count: int = 0
+    taxed_units: int = 0
+    paid_products: Decimal = D(0)
+    paid_tax: Decimal = D(0)
+
+    @property
+    def untaxed(self) -> int:
+        return self.count - self.taxed_count
+
+    @property
+    def tax_per_import(self) -> Decimal | None:
+        return (self.tax / self.taxed_count).quantize(CENT) if self.taxed_count else None
+
+    @property
+    def tax_per_unit(self) -> Decimal | None:
+        return (self.tax / self.taxed_units).quantize(CENT) if self.taxed_units else None
+
+    @property
+    def tax_rate(self) -> Decimal | None:
+        return self.paid_tax / self.paid_products if self.paid_products else None
+
+
+def import_stats(found: Sequence[Import]) -> ImportStats:
+    taxed = [i for i in found if i.tax]
+    paid = [i for i in taxed if i.products]
+    return ImportStats(
+        count=len(found),
+        units=sum(i.units for i in found),
+        products=sum((i.products for i in found), D(0)),
+        freight=sum((i.freight for i in found), D(0)),
+        tax=sum((i.tax for i in found), D(0)),
+        taxed_count=len(taxed),
+        taxed_units=sum(i.units for i in taxed),
+        paid_products=sum((i.products for i in paid), D(0)),
+        paid_tax=sum((i.tax for i in paid), D(0)),
+    )
+
+
+# -- mês de caixa ---------------------------------------------------------------------------
+
+ENTRADA, SAIDA = "entrada", "saida"
+
+
+@dataclass(frozen=True)
+class CashEvent:
+    day: date
+    direction: str  # ENTRADA | SAIDA
+    kind: str  # importacao | liberacao (dinheiro de venda que libera)
+    label: str
+    detail: str
+    amount: Decimal  # sempre positivo
+
+
+@dataclass(frozen=True)
+class CashMonth:
+    month: str  # AAAA-MM
+    events: list[CashEvent]  # o que entrou e saiu no mês
+    sales: list[Sale]  # vendas feitas no mês (o lucro conta aqui, mesmo que o dinheiro libere depois)
+
+    def total(self, direction: str) -> Decimal:
+        return sum((e.amount for e in self.events if e.direction == direction), D(0))
+
+    @property
+    def balance(self) -> Decimal:
+        return self.total(ENTRADA) - self.total(SAIDA)
+
+    @property
+    def sales_totals(self) -> Totals:
+        return totals(self.sales)
+
+    def pending(self) -> list[Sale]:
+        """Vendas do mês cujo dinheiro libera depois do fim do mês."""
+        return [s for s in self.sales if _month(s.paid_on) > self.month]
+
+
+def _month(day: date) -> str:
+    return f"{day.year}-{day.month:02d}"
+
+
+def cash_month(month: str, found: Sequence[Import], sales: Sequence[Sale]) -> CashMonth:
+    """Sai: cada importação no dia da compra (produtos + frete + imposto). Entra: o dinheiro de cada venda
+    no dia em que libera. As vendas feitas no mês vão à parte, com o lucro."""
+    events = []
+    for i in found:
+        if i.day and _month(i.day) == month:
+            names = ", ".join(f"{p.quantity}x {p.product}" for p in i.for_sale)
+            label = f"Importação #{i.id}" if i.id else "Importação"
+            events.append(CashEvent(i.day, SAIDA, "importacao", label, names, i.total))
+    for s in sales:
+        if _month(s.paid_on) == month:
+            detail = f"venda de {s.day:%d/%m/%Y}" if s.paid_on != s.day else "venda do dia"
+            events.append(CashEvent(s.paid_on, ENTRADA, "liberacao", f"{s.quantity}x {s.product}", detail, s.received))
+    events.sort(key=lambda e: (e.day, e.direction != ENTRADA, -e.amount))
+    sold = sorted((s for s in sales if _month(s.day) == month), key=lambda s: (s.day, s.row))
+    return CashMonth(month, events, sold)

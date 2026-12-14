@@ -1,5 +1,8 @@
 """Porta de entrada do módulo Despesas fixas."""
 
-from financas.gastos.fixas.service import build as fixed_expenses
+from financas.core.snapshot import remembered
+from financas.gastos.fixas.service import build, session_bills
 
-__all__ = ["fixed_expenses"]
+fixed_expenses = remembered("fixas")(build)
+
+__all__ = ["fixed_expenses", "session_bills"]

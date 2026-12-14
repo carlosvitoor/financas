@@ -11,7 +11,9 @@ import hashlib
 import os
 import threading
 from collections import OrderedDict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -59,7 +61,40 @@ def watched_paths(settings) -> list[Path]:
         s.conta,
         s.revenda,
         s.processed.parent / "categorias.json",
+        *([settings.config_path] if getattr(settings, "config_path", None) else []),
     ]
+
+
+_CURRENT: ContextVar[str | None] = ContextVar("data_version", default=None)
+
+
+@contextmanager
+def reading(version: str) -> Iterator[None]:
+    """Durante uma leitura (uma requisição), os dados estão nesta versão: o que for calculado pode ser reusado."""
+    token = _CURRENT.set(version)
+    try:
+        yield
+    finally:
+        _CURRENT.reset(token)
+
+
+def current_version() -> str | None:
+    return _CURRENT.get()
+
+
+def remembered(name: str):
+    """`f(ctx, today)` calculado uma vez por versão dos dados (todas as telas recebem o mesmo resultado).
+    Sem contexto de verdade (testes com ctx falso), calcula sempre."""
+
+    def wrap(fn):
+        def run(ctx, today):
+            memo = getattr(ctx, "memo", None)
+            return memo(f"{name}:{today}", lambda: fn(ctx, today)) if callable(memo) else fn(ctx, today)
+
+        run.__doc__, run.__name__, run.__wrapped__ = fn.__doc__, fn.__name__, fn
+        return run
+
+    return wrap
 
 
 class VersionedCache:

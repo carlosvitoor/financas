@@ -15,6 +15,7 @@ import {
   button,
   chip,
   chips,
+  confirmButton,
   dataTable,
   disclosure,
   empty,
@@ -27,7 +28,6 @@ import {
   preview,
   rows,
   screen,
-  stamp,
   tabs,
   tile,
   tiles,
@@ -75,8 +75,8 @@ export async function mount(root, { get, post, path = [] }) {
       ui.messages = [alert(result.message, "ok")];
       await view.refresh();
     },
-    async remove(kind, id, label) {
-      if (!window.confirm(`Apagar ${label}?`)) return;
+    /** Já confirmado na tela (confirmButton): apaga e mostra o resultado. */
+    async remove(kind, id) {
       try {
         ui.messages = [alert((await del(`${API}/${kind}/${id}`)).message, "ok")];
       } catch (error) {
@@ -100,8 +100,6 @@ function draw(data, ui, act) {
       title: "Revenda",
       sub: "Produtos comprados prontos e revendidos · lucro = recebido (produto + frete) menos o custo com o frete do pedido",
       actions: [
-        stamp(),
-        button("Atualizar", act.refresh),
         button("Novo pedido", () => act.set({ form: "order", editing: null, messages: [] })),
         button("Registrar venda", () => act.set({ form: "sale", editing: null, messages: [] }), {
           variant: "primary",
@@ -133,7 +131,7 @@ function draw(data, ui, act) {
 // ---- formulários -------------------------------------------------------------------------
 
 function errorBox() {
-  const box = h("div", { style: "margin-top:12px" });
+  const box = h("div", { class: "gap-top" });
   return { box, show: (message) => box.replaceChildren(alert(message, "error")), clear: () => box.replaceChildren() };
 }
 
@@ -409,7 +407,7 @@ function orderForm(data, act, editing) {
     ),
     h(
       "div",
-      { class: "stack", style: "margin-top:12px" },
+      { class: "stack gap-top" },
       list,
       h(
         "div",
@@ -568,12 +566,12 @@ function columns(data) {
 
 // ---- listas ------------------------------------------------------------------------------
 
-function rowActions(edit, remove) {
+function rowActions(edit, remove, label) {
   return h(
     "div",
     { class: "actions" },
     button("Editar", edit, { small: true }),
-    button("Apagar", remove, { small: true }),
+    confirmButton("Apagar", `Apagar ${label}?`, remove),
   );
 }
 
@@ -609,7 +607,8 @@ function salesSection(data, act) {
           render: (s) =>
             rowActions(
               () => act.set({ form: "sale", editing: s, messages: [] }),
-              () => act.remove("vendas", s.id, `a venda de ${s.quantity} para ${s.customer}`),
+              () => act.remove("vendas", s.id),
+              `a venda de ${s.quantity} para ${s.customer}`,
             ),
         },
       ],
@@ -631,12 +630,7 @@ function ordersSection(data, act) {
           title: "Chaveiros",
           render: (o) =>
             o.items.map((i) =>
-              h(
-                "div",
-                { style: "white-space:nowrap" },
-                `${i.quantity} `,
-                h("span", { class: "muted" }, `a ${money(i.unit_cost)}`),
-              ),
+              h("div", { class: "nowrap" }, `${i.quantity} `, h("span", { class: "muted" }, `a ${money(i.unit_cost)}`)),
             ),
         },
         { title: "Unidades", num: true, render: (o) => o.units },
@@ -648,7 +642,8 @@ function ordersSection(data, act) {
           render: (o) =>
             rowActions(
               () => act.set({ form: "order", editing: o, messages: [] }),
-              () => act.remove("pedidos", o.id, `o pedido de ${itemsText(o)} (${o.supplier})`),
+              () => act.remove("pedidos", o.id),
+              `o pedido de ${itemsText(o)} (${o.supplier})`,
             ),
         },
       ],
@@ -685,7 +680,7 @@ function suppliersSection(data, act) {
     h(
       "p",
       { class: "fine" },
-      "Como cada um cobra: serve para conferir os pedidos e, no Mapear Pix, para ler os Pix pagos a ele. Mudar o nome aqui muda também nos pedidos.",
+      "Como cada um cobra: serve para conferir os pedidos. Mudar o nome aqui muda também nos pedidos.",
     ),
     dataTable(
       [
@@ -715,9 +710,9 @@ function suppliersSection(data, act) {
                 small: true,
               }),
               s.id
-                ? button("Apagar", () => act.remove("fornecedores", s.id, `o fornecedor ${s.name} do cadastro`), {
-                    small: true,
-                  })
+                ? confirmButton("Apagar", `Apagar o fornecedor ${s.name} do cadastro?`, () =>
+                    act.remove("fornecedores", s.id),
+                  )
                 : null,
             ),
         },

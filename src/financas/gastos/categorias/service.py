@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from financas.core.categorias import SAIDA, UNCATEGORIZED, Taxonomy
-from financas.gastos.cartoes.api import CategoryStore, card_rules, categorize, display_names, load_cards
+from financas.gastos.cartoes.api import CategoryStore, card_file, card_rules, categorize, display_names, load_cards
 from financas.gastos.conta.api import IGNORE, OTHER_CARD, PEOPLE, load_account
 
 D = Decimal
@@ -102,9 +102,9 @@ def build(ctx, year: int) -> Report:
 
 def classify(ctx, source: str, key: str, direction: str, category: str | None) -> None:
     """Grava a categoria de um estabelecimento (cartão) ou de uma contraparte (conta)."""
-    from financas.gastos.conta.api import RuleStore
+    from financas.gastos.conta.api import rules
 
     if source == "cartao":
-        CategoryStore(ctx.settings.sources.cartoes / "categorias.json").save(key, category)
+        CategoryStore(card_file(ctx, "categorias")).save(key, category)
     else:
-        RuleStore(ctx.settings.sources.conta / "regras.json").save(direction, key, category)
+        rules(ctx).save(direction, key, category)

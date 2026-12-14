@@ -1,11 +1,13 @@
 /**
- * Entradas · Mercado Livre: vendas e estoque (vendas.xlsx + estoque.xlsx, mesmas colunas).
- * Registrar venda escolhe um produto do estoque; o custo vem do custo médio e a venda baixa o estoque.
+ * Entradas · Mercado Livre: mês, vendas e estoque (vendas.xlsx + estoque.xlsx).
+ * Importação: os produtos entram no estoque com a sua parte do frete e do imposto (proporcional ao custo).
+ * Venda: escolhe um produto do estoque; o custo vem do custo médio (com frete e imposto) e baixa o estoque.
+ * Mês (de dez/2026 em diante): sai a importação no dia da compra; entra o dinheiro da venda no dia em que libera.
  */
 
 import { columnsChart } from "/assets/js/core/charts.js";
 import { h } from "/assets/js/core/dom.js";
-import { compact, competence, dateBr, money, monthShort, percent } from "/assets/js/core/format.js";
+import { compact, competence, dateBr, dayMonth, money, monthShort, percent } from "/assets/js/core/format.js";
 import {
   alert,
   alerts,
@@ -17,15 +19,16 @@ import {
   empty,
   field,
   formGrid,
+  monthNav,
   page,
   pageHead,
   panel,
   pill,
   preview,
+  progress,
   rows,
   screen,
   segmented,
-  stamp,
   tabs,
   tile,
   tiles,
@@ -44,11 +47,27 @@ function toNumber(text) {
 }
 const toInput = (value) => (value == null ? "" : value.toFixed(2).replace(".", ","));
 
+/** Mesma divisão do servidor (domain.split): proporcional aos pesos (quantidade no frete, valor no imposto); tudo zero = partes iguais. */
+function split(total, weights) {
+  if (!weights.length) return [];
+  const w = weights.some((x) => x > 0) ? weights : weights.map(() => 1);
+  const base = w.reduce((a, b) => a + b, 0);
+  const parts = w.slice(0, -1).map((x) => Math.round((total * x * 100) / base) / 100);
+  return [...parts, Math.round((total - parts.reduce((a, b) => a + b, 0)) * 100) / 100];
+}
+const SECTIONS = ["mes", "analise", "vendas", "estoque"];
+const MARGIN_KEY = "ml-margem-alvo";
+const savedMargin = () => {
+  const raw = localStorage.getItem(MARGIN_KEY);
+  const value = raw == null || raw === "" ? Number.NaN : Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : 30;
+};
+
 export async function mount(root, { get, post, send, path = [] }) {
   // links diretos: #/mercado-livre/estoque, #/mercado-livre/vendas/registrar, #/mercado-livre/estoque/entrada
-  const section = path[0] === "estoque" ? "estoque" : "vendas";
+  const section = SECTIONS.includes(path[0]) ? path[0] : "mes";
   const form = path[1] === "registrar" ? "sale" : path[1] === "entrada" ? "purchase" : null;
-  const ui = { section, year: null, form, preset: null, messages: [] };
+  const ui = { section, year: null, month: null, form, preset: null, messages: [], margin: savedMargin() };
   const pickers = Object.fromEntries(
     ["vendas", "estoque"].map((kind) => {
       const input = h("input", { type: "file", accept: ".xlsx", hidden: true });
@@ -122,25 +141,22 @@ function draw(data, ui, act) {
   const inStock = data.stock.filter((i) => i.available > 0);
   const isSales = ui.section === "vendas";
   const years = [...data.years.map((y) => ({ value: y, label: String(y) })), { value: "todos", label: "Tudo" }];
-  const primary = isSales
-    ? button("Registrar venda", () => act.set({ form: "sale", preset: null }), { variant: "primary" })
-    : button("Entrada no estoque", () => act.set({ form: "purchase", preset: null }), { variant: "primary" });
   const t = data.stock_totals;
 
   return page(
     pageHead({
-      eyebrow: "Entradas",
       title: "Mercado Livre",
-      sub: "Vendas e estoque · lucro = recebido (já sem tarifas) menos custo · arraste uma planilha para esta tela",
+      sub: "Lucro = o que você recebe (já sem tarifas) menos o custo com frete e imposto",
       actions: [
         isSales ? segmented(years, data.year ?? "todos", (y) => act.set({ year: y })) : null,
-        stamp(),
-        button("Atualizar", act.refresh),
-        primary,
+        button("Nova importação", () => act.set({ form: "purchase", preset: null })),
+        button("Registrar venda", () => act.set({ form: "sale", preset: null }), { variant: "primary" }),
       ].filter(Boolean),
     }),
     tabs(
       [
+        { value: "mes", label: "Mês" },
+        { value: "analise", label: "Análise" },
         { value: "vendas", label: "Vendas", count: data.totals.sales },
         { value: "estoque", label: "Estoque", count: t.units },
       ],
@@ -164,16 +180,23 @@ function draw(data, ui, act) {
         : null,
     ),
     ui.form === "sale" ? saleForm(data, inStock, ui, act) : null,
-    ui.form === "purchase" ? purchaseForm(data, ui, act) : null,
-    isSales ? salesSection(data) : stockSection(data, act),
+    ui.form === "purchase" ? importForm(data, ui, act) : null,
+    ui.form === "tax" ? taxForm(data, ui, act) : null,
+    sectionFor(data, ui, act),
     sheetsPanel(data, act),
   );
+}
+
+function sectionFor(data, ui, act) {
+  if (ui.section === "mes") return cashSection(data, ui, act);
+  if (ui.section === "analise") return analysisSection(data, ui, act);
+  return ui.section === "vendas" ? salesSection(data) : stockSection(data, act);
 }
 
 // ---- formulários -------------------------------------------------------------------------
 
 function errorBox() {
-  const box = h("div", { style: "margin-top:12px" });
+  const box = h("div", { class: "gap-top" });
   return { box, show: (message) => box.replaceChildren(alert(message, "error")), clear: () => box.replaceChildren() };
 }
 
@@ -186,7 +209,7 @@ function saleForm(data, inStock, ui, act) {
         "div",
         { class: "form-actions" },
         button("Cancelar", () => act.set({ form: null })),
-        button("Entrada no estoque", () => act.set({ section: "estoque", form: "purchase" }), { variant: "primary" }),
+        button("Nova importação", () => act.set({ section: "estoque", form: "purchase" }), { variant: "primary" }),
       ),
     );
   }
@@ -200,6 +223,10 @@ function saleForm(data, inStock, ui, act) {
   const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
   const received = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
   const day = h("input", { type: "date", value: data.today, max: data.today });
+  const release = h("input", { type: "date", min: data.today });
+  day.addEventListener("change", () => {
+    release.min = day.value;
+  });
   const note = h("input", { type: "text", placeholder: "opcional" });
   const summary = preview();
   const errors = errorBox();
@@ -219,7 +246,13 @@ function saleForm(data, inStock, ui, act) {
         {},
         "Custo ",
         h("b", {}, money(cost)),
-        h("span", { class: "muted" }, ` (médio ${money(i.unit_cost ?? 0)}/un.)`),
+        h(
+          "span",
+          { class: "muted" },
+          i.old_units === i.bought
+            ? " (estoque antigo: custo zero, a venda é lucro inteiro)"
+            : ` (médio ${money(i.unit_cost ?? 0)}/un., com frete e imposto)`,
+        ),
       ),
       value != null
         ? h("span", {}, "Lucro ", h("b", { class: value - cost < 0 ? "loss" : "pos" }, money(value - cost)))
@@ -246,7 +279,8 @@ function saleForm(data, inStock, ui, act) {
         field("Produto do estoque", select, { wide: true }),
         field("Quantidade", qty),
         field("Recebido (R$)", received, { hint: "total da venda, já sem tarifas" }),
-        field("Data", day),
+        field("Data da venda", day),
+        field("Dinheiro libera em", release, { hint: "em branco = no dia da venda" }),
         field("Observação", note),
       ],
       [button("Cancelar", () => act.set({ form: null })), submit],
@@ -261,6 +295,7 @@ function saleForm(data, inStock, ui, act) {
     if (!Number.isInteger(n) || n < 1) return errors.show("Quantidade inválida.");
     if (n > item().available) return errors.show(`Só há ${item().available} unidade(s) de ${item().name}.`);
     if (toNumber(received.value) == null) return errors.show("Informe quanto você recebeu (ex.: 89,90).");
+    if (release.value && release.value < day.value) return errors.show("O dinheiro não pode liberar antes da venda.");
     submit.disabled = true;
     try {
       await act.save("vendas", {
@@ -269,6 +304,7 @@ function saleForm(data, inStock, ui, act) {
         recebido: received.value,
         data: day.value || null,
         observacao: note.value,
+        recebimento: release.value || null,
       });
     } catch (error) {
       errors.show(error.message);
@@ -280,77 +316,137 @@ function saleForm(data, inStock, ui, act) {
   return panel({ title: "Registrar venda", aside: "sai do estoque ao salvar", variant: "form" }, form);
 }
 
-function purchaseForm(data, ui, act) {
+function importForm(data, ui, act) {
   const listId = "ml-produtos";
-  const product = h("input", { type: "text", list: listId, placeholder: "nome do produto", value: ui.preset ?? "" });
   const datalist = h("datalist", { id: listId }, ...data.stock.map((i) => h("option", { value: i.name })));
-  const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
-  const unitCost = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
-  const unitExpected = h("input", { type: "text", inputmode: "decimal", placeholder: "opcional" });
+  const lines = h("div", { class: "stack" });
+  const freight = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
+  const tax = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
   const day = h("input", { type: "date", value: data.today, max: data.today });
-  const note = h("input", { type: "text", placeholder: "fornecedor, lote... (opcional)" });
+  const note = h("input", { type: "text", placeholder: "fornecedor, rastreio... (opcional)" });
   const summary = preview();
   const errors = errorBox();
+  const items = [];
 
-  function prefill() {
-    const known = data.stock.find((i) => i.name.toLowerCase() === product.value.trim().toLowerCase());
-    if (known && !unitCost.value && known.unit_cost != null) unitCost.value = toInput(known.unit_cost);
-    if (known && !unitExpected.value && known.unit_expected != null) unitExpected.value = toInput(known.unit_expected);
+  function addLine(name = "") {
+    const product = h("input", { type: "text", list: listId, placeholder: "nome do produto", value: name });
+    const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
+    const unitCost = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
+    const unitExpected = h("input", { type: "text", inputmode: "decimal", placeholder: "opcional" });
+    const personal = h("input", { type: "checkbox" });
+    const line = { product, qty, unitCost, unitExpected, personal };
+    const remove = button(
+      "Remover",
+      () => {
+        items.splice(items.indexOf(line), 1);
+        line.node.remove();
+        update();
+      },
+      { small: true },
+    );
+    line.node = h(
+      "div",
+      { class: "form-grid" },
+      field("Produto", product, { wide: true, hint: "escolha um existente ou digite um novo" }),
+      field("Quantidade", qty),
+      field("Valor pago por unidade (R$)", unitCost, { hint: "em reais; 0 se veio sem custo" }),
+      field("Recebe por unidade (R$)", unitExpected, { hint: "opcional, já sem tarifas" }),
+      field("Pessoal", personal, { hint: "é seu, não é para venda" }),
+      h("div", { class: "field" }, " ", remove),
+    );
+    product.addEventListener("change", () => {
+      const known = data.stock.find((i) => i.name.toLowerCase() === product.value.trim().toLowerCase());
+      if (known && !unitExpected.value && known.unit_expected != null)
+        unitExpected.value = toInput(known.unit_expected);
+      update();
+    });
+    for (const input of [qty, unitCost, unitExpected]) input.addEventListener("input", update);
+    personal.addEventListener("change", update);
+    items.push(line);
+    lines.append(line.node);
+    queueMicrotask(() => product.focus());
     update();
   }
+
+  function values() {
+    return items.map((l) => ({
+      name: l.product.value.trim(),
+      qty: Math.max(1, Number(l.qty.value) || 1),
+      unit: toNumber(l.unitCost.value) ?? 0,
+      personal: l.personal.checked,
+    }));
+  }
+
   function update() {
-    const n = Math.max(1, Number(qty.value) || 1);
-    const cost = toNumber(unitCost.value);
-    const expected = toNumber(unitExpected.value);
+    const list = values();
+    const weights = list.map((v) => v.unit * v.qty);
+    const f = split(
+      toNumber(freight.value) ?? 0,
+      list.map((v) => v.qty),
+    ); // frete por unidade
+    const t = split(toNumber(tax.value) ?? 0, weights); // imposto pelo valor
+    const total = weights.reduce((a, b) => a + b, 0) + f.reduce((a, b) => a + b, 0) + t.reduce((a, b) => a + b, 0);
     summary.replaceChildren(
-      cost != null ? h("span", {}, "Custo total ", h("b", {}, money(cost * n))) : null,
-      expected != null ? h("span", {}, "Recebido previsto ", h("b", {}, money(expected * n))) : null,
-      cost != null && expected != null
-        ? h(
+      h("span", {}, "Total da importação ", h("b", {}, money(total))),
+      ...list
+        .filter((v) => v.name)
+        .map((v, i) =>
+          h(
             "span",
-            {},
-            "Lucro previsto ",
-            h("b", { class: expected - cost < 0 ? "loss" : "pos" }, money((expected - cost) * n)),
-          )
-        : null,
+            { class: "muted" },
+            `${v.name}${v.personal ? " (pessoal, fora do estoque)" : ""}: ${money((v.unit * v.qty + f[i] + t[i]) / v.qty)}/un. (frete ${money(f[i])}, imposto ${money(t[i])})`,
+          ),
+        ),
     );
   }
-  product.addEventListener("change", prefill);
-  for (const input of [qty, unitCost, unitExpected]) input.addEventListener("input", update);
+  for (const input of [freight, tax]) input.addEventListener("input", update);
 
-  const submit = button("Salvar entrada", null, { variant: "primary", type: "submit" });
+  const submit = button("Salvar importação", null, { variant: "primary", type: "submit" });
   const form = h(
     "form",
     {},
     datalist,
+    lines,
+    h(
+      "div",
+      { class: "form-actions" },
+      button("+ Produto", () => addLine(), { small: true }),
+    ),
     formGrid(
       [
-        field("Produto", product, { wide: true, hint: "escolha um existente ou digite um novo" }),
-        field("Quantidade", qty),
-        field("Custo por unidade (R$)", unitCost),
-        field("Recebe por unidade (R$)", unitExpected, { hint: "quanto o ML deve pagar, já sem tarifas" }),
-        field("Data", day),
+        field("Data da compra", day),
+        field("Frete (R$)", freight, { hint: "total da importação" }),
+        field("Imposto (R$)", tax, { hint: "total da importação" }),
         field("Observação", note, { wide: true }),
       ],
       [button("Cancelar", () => act.set({ form: null })), submit],
       summary,
+    ),
+    h(
+      "p",
+      { class: "fine" },
+      "O frete se divide por unidade (é cobrado por peso, não por valor); o imposto, proporcional ao valor pago, como a Receita cobra. Os dois entram no custo médio.",
     ),
     errors.box,
   );
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     errors.clear();
-    const n = Number(qty.value);
-    if (!product.value.trim()) return errors.show("Informe o produto.");
-    if (!Number.isInteger(n) || n < 1) return errors.show("Quantidade inválida.");
-    if (toNumber(unitCost.value) == null) return errors.show("Informe o custo por unidade (ex.: 35,00).");
+    const list = items.map((l) => ({ l, name: l.product.value.trim(), n: Number(l.qty.value) }));
+    const problem = importProblem(list);
+    if (problem) return errors.show(problem);
     submit.disabled = true;
     try {
       await act.save("estoque", {
-        produto: product.value,
-        quantidade: n,
-        custo_unitario: unitCost.value,
-        recebido_unitario: unitExpected.value || null,
+        itens: list.map(({ l, name, n }) => ({
+          produto: name,
+          quantidade: n,
+          custo_unitario: l.unitCost.value || "0",
+          recebido_unitario: l.unitExpected.value || null,
+          pessoal: l.personal.checked,
+        })),
+        frete: freight.value || null,
+        imposto: tax.value || null,
         data: day.value || null,
         observacao: note.value,
       });
@@ -359,9 +455,412 @@ function purchaseForm(data, ui, act) {
       submit.disabled = false;
     }
   });
-  if (ui.preset) queueMicrotask(prefill);
-  queueMicrotask(() => (ui.preset ? qty : product).focus());
-  return panel({ title: "Entrada no estoque", aside: "grava em estoque.xlsx", variant: "form" }, form);
+  addLine(ui.preset ?? "");
+  return panel({ title: "Nova importação", aside: "grava em estoque.xlsx", variant: "form" }, form);
+}
+
+function taxForm(data, ui, act) {
+  const found = data.imports.find((i) => i.id === ui.preset);
+  if (!found) return null;
+  const value = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
+  const summary = preview();
+  const errors = errorBox();
+  function update() {
+    const parts = split(
+      toNumber(value.value) ?? 0,
+      found.items.map((x) => x.cost),
+    );
+    summary.replaceChildren(
+      ...found.items.map((x, i) =>
+        h(
+          "span",
+          { class: "muted" },
+          `${x.product}: imposto ${money(x.tax + parts[i])} → ${money((x.full_cost + parts[i]) / x.quantity)}/un.`,
+        ),
+      ),
+    );
+  }
+  value.addEventListener("input", update);
+  const submit = button("Salvar imposto", null, { variant: "primary", type: "submit" });
+  const form = h(
+    "form",
+    {},
+    formGrid(
+      [
+        field("Imposto pago (R$)", value, {
+          hint: found.tax ? `soma aos ${money(found.tax)} já lançados` : "total da importação",
+        }),
+      ],
+      [button("Cancelar", () => act.set({ form: null, preset: null })), submit],
+      summary,
+    ),
+    errors.box,
+  );
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    errors.clear();
+    if (!toNumber(value.value)) return errors.show("Informe quanto pagou de imposto (ex.: 146,51).");
+    submit.disabled = true;
+    try {
+      await act.save("imposto", { importacao: found.id, valor: value.value });
+    } catch (error) {
+      errors.show(error.message);
+      submit.disabled = false;
+    }
+  });
+  update();
+  queueMicrotask(() => value.focus());
+  const names = found.items.map((x) => `${x.quantity}x ${x.product}`).join(" · ");
+  return panel(
+    { title: `Imposto da importação #${found.id} (${dateBr(found.day)})`, aside: names, variant: "form" },
+    form,
+    h(
+      "p",
+      { class: "fine" },
+      "Divide entre os produtos da importação proporcionalmente ao valor pago (como a Receita cobra) e entra no custo médio.",
+    ),
+  );
+}
+
+/** O que impede salvar a importação (ou null). */
+function importProblem(list) {
+  if (!list.length) return "Inclua pelo menos um produto.";
+  if (list.every(({ l }) => l.personal.checked)) return "Inclua pelo menos um produto para venda.";
+  for (const { l, name, n } of list) {
+    if (!name) return "Informe o nome de todos os produtos.";
+    if (!Number.isInteger(n) || n < 1) return `${name}: quantidade inválida.`;
+    if (l.unitCost.value && toNumber(l.unitCost.value) == null) return `${name}: valor inválido (ex.: 35,00).`;
+  }
+  return null;
+}
+
+// ---- seção Análise -----------------------------------------------------------------------
+
+function analysisSection(data, ui, act) {
+  const a = data.analysis;
+  const c = a.capital;
+  if (!c.invested)
+    return panel({ title: "Sem importações ainda" }, empty("Cadastre uma importação para ver a análise."));
+  return page(
+    tiles(
+      tile({
+        label: "Falta recuperar",
+        value: money(c.missing),
+        variant: "hero",
+        extra: progress(
+          [
+            { value: c.recovered, color: "var(--ok)" },
+            { value: c.to_receive, ghost: true },
+          ],
+          c.invested,
+        ),
+        foot: `${c.progress_pct != null ? percent(c.progress_pct, 0) : "0%"} do investido já voltou ou está a receber`,
+      }),
+      tile({ label: "Investido", value: money(c.invested), foot: "produtos + frete + imposto (sem itens pessoais)" }),
+      tile({
+        label: "Já voltou",
+        value: h("span", { class: "pos" }, money(c.recovered)),
+        foot: c.to_receive ? `mais ${money(c.to_receive)} a receber` : "dinheiro de vendas já liberado",
+      }),
+      tile({
+        label: "Parado no estoque",
+        value: money(c.stock_value),
+        foot: [
+          `lucro das vendas: ${money(c.profit)}`,
+          a.days_to_sell != null ? `vende em ~${Math.round(a.days_to_sell)} dias` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }),
+    ),
+    priceTable(a.turnover, ui, act),
+    efficiencyTable(a.efficiency),
+  );
+}
+
+function priceTable(list, ui, act) {
+  const m = ui.margin / 100;
+  const input = h("input", { type: "number", min: 0, step: 5, value: ui.margin, class: "input--sm" });
+  input.addEventListener("change", () => {
+    const value = Math.max(0, Number(input.value) || 0);
+    localStorage.setItem(MARGIN_KEY, String(value));
+    act.set({ margin: value });
+  });
+  const control = h("label", { class: "form-row" }, "Margem-alvo ", input, " % sobre o custo");
+  const expectedMargin = (t) => (t.unit_expected != null && t.unit_cost ? t.unit_expected / t.unit_cost - 1 : null);
+  return panel(
+    { title: "Preço mínimo e giro", aside: control },
+    dataTable(
+      [
+        { title: "Produto", render: (t) => t.name },
+        { title: "Disp.", num: true, render: (t) => t.available },
+        {
+          title: "Parado",
+          num: true,
+          render: (t) => (t.days == null ? "-" : t.days > 60 ? pill(`${t.days} dias`, "warn") : `${t.days} dias`),
+        },
+        {
+          title: "Empata em",
+          num: true,
+          render: (t) => (t.unit_cost != null ? money(t.unit_cost) : "-"),
+          muted: () => true,
+        },
+        {
+          title: `Receber p/ ${ui.margin}%`,
+          num: true,
+          strong: true,
+          render: (t) => (t.unit_cost != null ? money(t.unit_cost * (1 + m)) : "-"),
+        },
+        {
+          title: "Previsto",
+          num: true,
+          render: (t) => {
+            const em = expectedMargin(t);
+            if (em == null) return h("span", { class: "muted" }, "-");
+            return [money(t.unit_expected), " ", pill(percent(em * 100, 0), em >= m ? "ok" : "warn")];
+          },
+        },
+        { title: "Do capital", num: true, render: (t) => (t.share_pct != null ? percent(t.share_pct, 0) : "-") },
+      ],
+      list,
+      { emptyText: "Nada no estoque." },
+    ),
+    h(
+      "p",
+      { class: "fine" },
+      "Valores por unidade, em recebido líquido (já sem as tarifas do Mercado Livre). Empata em = custo médio com frete e imposto. Produtos sem imposto lançado ainda vão subir.",
+    ),
+  );
+}
+
+function efficiencyTable(list) {
+  const pct = (v) => (v == null ? "-" : percent(v, 0));
+  return panel(
+    { title: "Eficiência das importações", aside: "frete e imposto sobre o valor dos produtos" },
+    dataTable(
+      [
+        { title: "Nº", render: (e) => (e.id ? `#${e.id}` : "-") },
+        { title: "Data", render: (e) => (e.day ? dateBr(e.day) : "-") },
+        { title: "Un.", num: true, render: (e) => e.units },
+        { title: "Produtos", num: true, render: (e) => money(e.products), muted: () => true },
+        { title: "Frete", num: true, render: (e) => money(e.freight), muted: () => true },
+        {
+          title: "Frete %",
+          num: true,
+          strong: true,
+          render: (e) => (e.heavy ? pill(pct(e.freight_pct), "warn") : pct(e.freight_pct)),
+        },
+        { title: "Imposto %", num: true, render: (e) => (e.tax ? pct(e.tax_pct) : pill("sem imposto")) },
+        { title: "Extra por unidade", num: true, render: (e) => money(e.extra_per_unit) },
+      ],
+      list,
+    ),
+  );
+}
+
+// ---- seção Mês ---------------------------------------------------------------------------
+
+function cashSection(data, ui, act) {
+  const months = data.cash;
+  if (!months.length) return panel({ title: "Sem meses ainda" }, empty("A visão do mês começa em dezembro de 2026."));
+  const current = data.today.slice(0, 7);
+  const chosen = months.find((m) => m.month === ui.month) ?? months.find((m) => m.month === current) ?? months[0];
+  const keys = months.map((m) => m.month);
+  const nav = monthNav({
+    months: keys,
+    month: chosen.month,
+    home: keys.includes(current) ? current : keys[0],
+    label: (m) => competence(m),
+    onGo: (month) => act.set({ month }),
+  });
+  const s = chosen.sold;
+  const future = (iso) => iso > data.today;
+
+  return page(
+    nav,
+    tiles(
+      tile({
+        label: "Lucro das vendas do mês",
+        value: h("span", { class: s.profit < 0 ? "loss" : "" }, money(s.profit)),
+        variant: "hero",
+        foot: s.sales
+          ? `${s.sales} venda(s) · recebido ${money(s.received)} · custo ${money(s.cost)}`
+          : "nenhuma venda no mês",
+      }),
+      tile({
+        label: "Entrou",
+        value: h("span", { class: "pos" }, money(chosen.came_in)),
+        foot: chosen.pending
+          ? `fora isso, ${money(chosen.pending)} das vendas do mês liberam depois`
+          : "dinheiro das vendas que liberou no mês",
+      }),
+      tile({
+        label: "Saiu",
+        value: h("span", { class: "loss" }, money(chosen.went_out)),
+        foot: "importações do mês (produtos + frete + imposto)",
+      }),
+      tile({
+        label: "Saldo do mês",
+        value: h("span", { class: chosen.balance < 0 ? "loss" : "" }, money(chosen.balance)),
+        foot: `a receber de todas as vendas: ${money(data.to_receive)} · estoque parado ${money(data.stock_totals.value)}`,
+      }),
+    ),
+    panel(
+      { title: "Vendas do mês", aside: "o lucro conta no mês da venda" },
+      dataTable(
+        [
+          { title: "Data", render: (v) => dateBr(v.day) },
+          { title: "Produto", render: (v) => [v.product, v.note ? h("div", { class: "fine" }, v.note) : null] },
+          { title: "Qtd", num: true, render: (v) => v.quantity },
+          { title: "Custo", num: true, render: (v) => money(v.cost), muted: () => true },
+          { title: "Recebido", num: true, render: (v) => money(v.received) },
+          {
+            title: "Lucro",
+            num: true,
+            strong: true,
+            render: (v) => h("span", { class: v.profit < 0 ? "loss" : "" }, money(v.profit)),
+          },
+          {
+            title: "Dinheiro",
+            render: (v) =>
+              future(v.paid_on)
+                ? pill(`libera ${dayMonth(v.paid_on)}`, "projected")
+                : pill(`liberou ${dayMonth(v.paid_on)}`, "ok"),
+          },
+        ],
+        chosen.sales,
+        { emptyText: "Nenhuma venda neste mês." },
+      ),
+    ),
+    panel(
+      { title: "Entrou e saiu", aside: "importação no dia da compra · venda no dia em que o dinheiro libera" },
+      dataTable(
+        [
+          { title: "Data", render: (e) => dateBr(e.day) },
+          {
+            title: "",
+            render: (e) =>
+              e.kind === "importacao"
+                ? pill("importação", "warn")
+                : pill(future(e.day) ? "vai liberar" : "liberado", future(e.day) ? "projected" : "ok"),
+          },
+          { title: "O quê", render: (e) => [e.label, e.detail ? h("div", { class: "fine" }, e.detail) : null] },
+          {
+            title: "Valor",
+            num: true,
+            strong: true,
+            render: (e) =>
+              h(
+                "span",
+                { class: e.direction === "entrada" ? "pos" : "loss" },
+                `${e.direction === "entrada" ? "+" : "−"}${money(e.amount)}`,
+              ),
+          },
+        ],
+        chosen.events,
+        { emptyText: "Nada entrou nem saiu neste mês." },
+      ),
+    ),
+  );
+}
+
+// ---- importações -------------------------------------------------------------------------
+
+function importsPanel(data, act) {
+  const st = data.import_stats;
+  if (!st.count) return null;
+  return panel(
+    {
+      title: "Importações",
+      aside: [
+        `${st.count} importação(ões) · ${st.units} unidade(s)`,
+        data.imports.filter((i) => !i.tax).length
+          ? `${data.imports.filter((i) => !i.tax).length} sem imposto lançado`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    },
+    tiles(
+      tile({
+        label: "Imposto pago",
+        value: money(st.tax),
+        foot: [
+          st.tax_per_import != null ? `média ${money(st.tax_per_import)} por importação` : "nenhum lançado ainda",
+          st.tax_per_unit != null ? `${money(st.tax_per_unit)} por unidade` : "",
+          st.taxed < st.count ? `conta só as ${st.taxed} com imposto lançado` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }),
+      tile({
+        label: "Imposto sobre o produto",
+        value: st.tax_rate_pct != null ? percent(st.tax_rate_pct, 1) : "-",
+        foot:
+          st.tax_rate_pct != null
+            ? "do valor pago nos produtos, nas importações com imposto"
+            : "precisa de imposto lançado numa importação com produto pago",
+      }),
+      tile({
+        label: "Frete pago",
+        value: money(st.freight),
+        foot: st.freight_per_import != null ? `média ${money(st.freight_per_import)} por importação` : "",
+      }),
+      tile({
+        label: "Frete + imposto por unidade",
+        value: st.extra_per_unit != null ? money(st.extra_per_unit) : "-",
+        foot: `total investido ${money(st.total)} (produtos ${money(st.products)})`,
+      }),
+    ),
+    h("div", { class: "gap-top" }, importsTable(data.imports, act)),
+  );
+}
+
+/** Uma linha por produto, embaixo do cabeçalho da importação (número, data e totais da caixa). */
+function importsTable(list, act) {
+  const rows = list.flatMap((imp) => [{ imp }, ...imp.items.map((item) => ({ imp, item }))]);
+  const head = (r) => !r.item;
+  const val = (r, field) => (head(r) ? r.imp[field] : r.item[field === "products" ? "cost" : field]);
+  const strongIf = (r, node) => (head(r) ? h("b", {}, node) : node);
+  return dataTable(
+    [
+      {
+        title: "Importação / produto",
+        render: (r) =>
+          head(r)
+            ? h("b", {}, `#${r.imp.id ?? "-"} · ${r.imp.day ? dateBr(r.imp.day) : "sem data"}`)
+            : h("div", { class: "indent" }, r.item.product, r.item.personal ? [" ", pill("pessoal")] : null),
+      },
+      { title: "Qtd", num: true, render: (r) => strongIf(r, String(head(r) ? r.imp.units : r.item.quantity)) },
+      { title: "Valor", num: true, render: (r) => strongIf(r, money(val(r, "products"))), muted: (r) => !head(r) },
+      { title: "Frete", num: true, render: (r) => strongIf(r, money(val(r, "freight"))), muted: (r) => !head(r) },
+      {
+        title: "Imposto",
+        num: true,
+        render: (r) => (head(r) && !r.imp.tax ? pill("sem imposto", "warn") : strongIf(r, money(val(r, "tax")))),
+        muted: (r) => !head(r),
+      },
+      {
+        title: "Custo final",
+        num: true,
+        render: (r) =>
+          head(r)
+            ? h("b", {}, money(r.imp.total))
+            : h("span", { class: r.item.personal ? "muted" : "" }, `${money(r.item.unit_cost)}/un.`),
+      },
+      {
+        title: "",
+        num: true,
+        render: (r) =>
+          head(r) && r.imp.id
+            ? button(r.imp.tax ? "+ Imposto" : "Lançar imposto", () => act.set({ form: "tax", preset: r.imp.id }), {
+                small: true,
+              })
+            : null,
+      },
+    ],
+    rows,
+  );
 }
 
 // ---- seção Vendas ------------------------------------------------------------------------
@@ -447,6 +946,7 @@ function salesSection(data) {
                 ? [pill("prejuízo", "warn"), " ", h("span", { class: "loss" }, money(s.profit))]
                 : money(s.profit),
           },
+          { title: "Libera em", render: (s) => dateBr(s.paid_on ?? s.day), muted: () => true },
         ],
         data.recent,
       ),
@@ -481,14 +981,20 @@ function availability(i) {
   return h("b", {}, String(i.available));
 }
 
+/** Custo médio; o estoque antigo (já pago) conta zero e mostra o que custou só como anotação. */
+function averageCost(i) {
+  if (!i.old_units) return i.unit_cost != null ? money(i.unit_cost) : "-";
+  const note = i.old_unit_paid ? `antigo: pago ${money(i.old_unit_paid)}/un.` : "estoque antigo";
+  const paid = h("div", { class: "muted fine" }, note);
+  return h("div", {}, i.old_units === i.bought ? "zero" : money(i.unit_cost), paid);
+}
+
 function stockSection(data, act) {
   const t = data.stock_totals;
   if (!data.stock.length) {
     return panel(
       { title: "Estoque vazio" },
-      empty(
-        "Use Entrada no estoque para cadastrar o que você comprou para vender, ou preencha a planilha estoque.xlsx.",
-      ),
+      empty("Use Nova importação para cadastrar o que você comprou para vender, ou preencha a planilha estoque.xlsx."),
     );
   }
   return page(
@@ -515,14 +1021,14 @@ function stockSection(data, act) {
       }),
     ),
     panel(
-      { title: "Produtos no estoque", aside: "disponível = entradas - vendas" },
+      { title: "Produtos no estoque", aside: "disponível = entradas - vendas · custo médio com frete e imposto" },
       dataTable(
         [
           { title: "Produto", render: (i) => i.name },
           { title: "Disponível", num: true, render: availability },
           { title: "Entrou", num: true, render: (i) => i.bought, muted: () => true },
           { title: "Vendido", num: true, render: (i) => i.sold, muted: () => true },
-          { title: "Custo médio", num: true, render: (i) => (i.unit_cost != null ? money(i.unit_cost) : "-") },
+          { title: "Custo médio", num: true, render: averageCost }, // com frete e imposto; estoque antigo conta zero
           {
             title: "Recebe/un.",
             num: true,
@@ -548,6 +1054,7 @@ function stockSection(data, act) {
         data.stock,
       ),
     ),
+    importsPanel(data, act),
   );
 }
 
@@ -557,14 +1064,14 @@ function sheetsPanel(data, act) {
   const when = (f) =>
     f.modified ? `atualizada em ${dateBr(f.modified.slice(0, 10))} ${f.modified.slice(11, 16)}` : "ainda não criada";
   return disclosure(
-    { title: "Planilhas", aside: "vendas.xlsx e estoque.xlsx · mesmas colunas" },
+    { title: "Planilhas", aside: "vendas.xlsx e estoque.xlsx" },
     h(
       "div",
       { class: "stack" },
       ...data.files.map((f) =>
         h(
           "div",
-          { class: "form-row", style: "justify-content:space-between" },
+          { class: "inline inline--between" },
           h("div", {}, h("b", {}, f.name), h("div", { class: "fine" }, when(f))),
           h(
             "div",
@@ -575,9 +1082,14 @@ function sheetsPanel(data, act) {
         ),
       ),
       rows([
-        ["Colunas", "Data, Produto, Quantidade, Custo, Recebido, Lucro (automático), Observação"],
-        ["Estoque", "cada linha é uma compra; Recebido = quanto espera receber (opcional)"],
-        ["Vendas", "cada linha é uma venda; Recebido = o que caiu, já sem tarifas"],
+        [
+          "Estoque",
+          "cada linha é um produto de uma importação: Custo, Frete e Imposto (a parte dele); mesma data = mesma importação",
+        ],
+        [
+          "Vendas",
+          "cada linha é uma venda; Recebido = o que caiu, já sem tarifas; Recebimento = quando o dinheiro libera",
+        ],
         ["Disponível", "calculado: tudo que entrou no estoque menos tudo que foi vendido"],
       ]),
       h(

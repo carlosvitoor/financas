@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 
 from financas.api.deps import get_context
 from financas.context import AppContext
+from financas.core.money import brl_number
 from financas.revenda.registro.presenter import present
 from financas.revenda.registro.schemas import (
     ResaleOrderIn,
@@ -15,17 +16,13 @@ from financas.revenda.registro.schemas import (
     ResaleSupplierIn,
 )
 from financas.revenda.registro.service import ResaleService
-from financas.revenda.registro.store import ResaleStore
+from financas.revenda.registro.sources import resale_store
 
 router = APIRouter(prefix="/api/revenda", tags=["revenda"])
 
 
 def get_service(ctx: AppContext = Depends(get_context)) -> ResaleService:
-    return ResaleService(ResaleStore(ctx.settings.sources.revenda, ctx.settings.start), date.today())
-
-
-def _br(value) -> str:
-    return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return ResaleService(resale_store(ctx), date.today())
 
 
 @router.get("/resumo", response_model=ResaleSummaryOut)
@@ -53,9 +50,9 @@ def remove_supplier(record_id: int, service: ResaleService = Depends(get_service
 def _save_order(body: ResaleOrderIn, service: ResaleService, order_id: int = 0) -> ResaleSavedOut:
     items = [(i.produto, i.quantidade, i.custo_unitario) for i in body.itens]
     o = service.add_order(body.fornecedor, items, body.frete, body.data, body.observacao, order_id)
-    what = " + ".join(f"{i.quantity}x {i.product} a R$ {_br(i.unit_cost)}" for i in o.items)
+    what = " + ".join(f"{i.quantity}x {i.product} a R$ {brl_number(i.unit_cost)}" for i in o.items)
     verb = "alterado" if order_id else "registrado"
-    return ResaleSavedOut(message=f"Pedido {verb}: {what} de {o.supplier}, total R$ {_br(o.total)}.")
+    return ResaleSavedOut(message=f"Pedido {verb}: {what} de {o.supplier}, total R$ {brl_number(o.total)}.")
 
 
 def _save_sale(body: ResaleSaleIn, service: ResaleService, sale_id: int = 0) -> ResaleSavedOut:
@@ -67,7 +64,7 @@ def _save_sale(body: ResaleSaleIn, service: ResaleService, sale_id: int = 0) -> 
         return ResaleSavedOut(message=f"Registrado: {s.quantity}x {s.product} ficou com você. O custo sai do lucro.")
     verb = "alterada" if sale_id else "registrada"
     return ResaleSavedOut(
-        message=f"Venda {verb}: {s.quantity}x {s.product} para {s.customer}, recebido R$ {_br(s.received)}."
+        message=f"Venda {verb}: {s.quantity}x {s.product} para {s.customer}, recebido R$ {brl_number(s.received)}."
     )
 
 

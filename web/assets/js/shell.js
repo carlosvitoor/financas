@@ -13,19 +13,43 @@ const view = document.getElementById("view");
 let modules = [];
 let current = null;
 
-function menu() {
-  const groups = [];
-  for (const m of modules) {
-    const group =
-      groups.at(-1)?.name === m.group ? groups.at(-1) : groups[groups.push({ name: m.group, items: [] }) - 1];
-    group.items.push(m);
+/** As áreas do menu, na ordem: cada uma com as telas dela (as abas). */
+function areas() {
+  const out = [];
+  for (const m of modules.filter((x) => x.menu !== false)) {
+    const area = out.at(-1)?.name === m.group ? out.at(-1) : out[out.push({ name: m.group, items: [] }) - 1];
+    area.items.push(m);
   }
-  return groups.map((g) =>
+  return out;
+}
+
+function menu() {
+  return [
     h(
       "div",
       { class: "nav-group" },
-      h("div", { class: "nav-label" }, g.name),
-      ...g.items.map((m) => h("a", { href: `#/${m.id}`, "data-id": m.id }, m.title)),
+      ...areas().map((a) => h("a", { href: `#/${a.items[0].id}`, "data-area": a.name }, a.name)),
+    ),
+  ];
+}
+
+/** Abas da área (quando ela tem mais de uma tela). */
+function areaTabs(module) {
+  const area = areas().find((a) => a.name === module.group);
+  if (!area || area.items.length < 2) return null;
+  return h(
+    "nav",
+    { class: "area-tabs", "aria-label": area.name },
+    ...area.items.map((m) =>
+      h(
+        "a",
+        {
+          href: `#/${m.id}`,
+          class: m.id === module.id ? "active" : "",
+          "aria-current": m.id === module.id ? "page" : null,
+        },
+        m.title,
+      ),
     ),
   );
 }
@@ -34,8 +58,9 @@ async function route() {
   // #/<módulo>/<seção>/<ação>: o resto do caminho vai para a tela (links diretos).
   const [first, ...path] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const id = first || modules[0]?.id;
+  const area = modules.find((m) => m.id === id)?.group;
   for (const link of nav.querySelectorAll("a")) {
-    const active = link.dataset.id === id;
+    const active = link.dataset.area === area;
     link.classList.toggle("active", active);
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -50,9 +75,12 @@ async function route() {
     return;
   }
   document.title = `${module.title} · Finanças`;
+  const tabs = areaTabs(module);
+  const root = tabs ? h("div", {}) : view;
+  if (tabs) view.append(tabs, root);
   try {
     const screen = await import(module.page);
-    current = await screen.mount(view, { get, post, send, module, path });
+    current = await screen.mount(root, { get, post, send, module, path });
   } catch (error) {
     view.append(notice(error.message));
   }

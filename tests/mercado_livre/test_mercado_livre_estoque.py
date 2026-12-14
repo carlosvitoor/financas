@@ -6,7 +6,7 @@ import pytest
 from openpyxl import Workbook, load_workbook
 
 from financas.mercado_livre.vendas.domain import StockError, check_sale, stock
-from financas.mercado_livre.vendas.service import MercadoLivreService
+from financas.mercado_livre.vendas.service import InvalidSaleError, MercadoLivreService
 from financas.mercado_livre.vendas.sheet import (
     SALES,
     STOCK,
@@ -21,16 +21,21 @@ from financas.mercado_livre.vendas.sheet import (
 TODAY = date(2026, 11, 27)
 
 
-def test_both_sheets_have_the_same_columns_and_profit_formula():
+def test_sheets_columns_and_profit_formula():
     sales = load_workbook(io.BytesIO(build_template(SALES)))["Vendas"]
     stock_sheet = load_workbook(io.BytesIO(build_template(STOCK)))["Estoque"]
     headers = lambda s: [c.value for c in s[1]]  # noqa: E731
-    assert (
-        headers(sales)
-        == headers(stock_sheet)
-        == ["Data", "Produto", "Quantidade", "Custo (R$)", "Recebido (R$)", "Lucro (R$)", "Observação"]
-    )
-    assert stock_sheet["F2"].value.startswith("=IF(")
+    assert headers(sales) == [
+        "Data", "Produto", "Quantidade", "Custo (R$)", "Recebido (R$)", "Lucro (R$)", "Observação", "Recebimento",
+    ]  # fmt: skip
+    assert headers(stock_sheet) == [
+        "Data", "Produto", "Quantidade", "Custo (R$)", "Frete (R$)", "Imposto (R$)", "Recebido (R$)", "Lucro (R$)",
+        "Observação",
+        "Importação",
+        "Pessoal",
+        "Antigo",
+    ]  # fmt: skip
+    assert stock_sheet["H2"].value == '=IF(OR(D2="",G2=""),"",G2-D2-N(E2)-N(F2))'
 
 
 def test_kind_comes_from_sheet_or_file_name():
@@ -74,9 +79,10 @@ def test_stock_is_purchases_minus_sales_with_average_cost_and_expected_profit():
 
 def test_register_purchase_and_sale_write_the_sheets(tmp_path):
     service = MercadoLivreService(tmp_path, TODAY)
-    p = service.add_purchase("Fone  Bluetooth", 10, "32,00", "69,90")
+    [p] = service.add_import([{"produto": "Fone  Bluetooth", "quantidade": 10, "custo_unitario": "32,00",
+                               "recebido_unitario": "69,90"}])  # fmt: skip
     assert (p.cost, p.received) == (D("320.00"), D("699.00"))
-    service.add_purchase("fone bluetooth", 5, "35", None)  # mesma grafia do estoque
+    service.add_import([{"produto": "fone bluetooth", "quantidade": 5, "custo_unitario": "35"}])  # mesma grafia
     sale = service.add_sale("FONE BLUETOOTH", 2, "139,80", note="cliente SP")
     assert sale.product == "Fone  Bluetooth" or sale.product == "Fone Bluetooth"
     assert sale.cost == D("66.00")  # custo médio 33,00 x 2
@@ -103,10 +109,10 @@ def test_api_sale_flow(tmp_path):
 
     saved = client.post(
         "/api/mercado-livre/estoque",
-        json={"produto": "Fone", "quantidade": 3, "custo_unitario": "32", "recebido_unitario": "69,90"},
+        json={"itens": [{"produto": "Fone", "quantidade": 3, "custo_unitario": "32", "recebido_unitario": "69,90"}]},
     )
     assert saved.status_code == 200
-    assert "Entrada registrada" in saved.json()["message"]
+    assert "Importação registrada" in saved.json()["message"]
     sold = client.post(
         "/api/mercado-livre/vendas",
         json={"produto": "fone", "quantidade": 2, "recebido": "139,80", "data": "2026-11-20"},
@@ -122,3 +128,127 @@ def test_api_sale_flow(tmp_path):
     assert body["stock_totals"]["units"] == 1
     assert body["totals"]["sales"] == 1
     assert body["totals"]["profit"] == 75.8
+
+
+def test_import_splits_freight_by_unit_and_tax_by_value(tmp_path):
+    service = MercadoLivreService(tmp_path, TODAY)
+    a, b = service.add_import(
+        [{"produto": "A", "quantidade": 2, "custo_unitario": "100"}, {"produto": "B", "quantidade": 1, "custo_unitario": "50"}],
+        "10,00", "100,00", date(2026, 11, 1),
+    )  # fmt: skip
+    assert (a.freight, a.tax, a.full_cost) == (D("6.67"), D("80.00"), D("286.67"))  # frete: 2 de 3 unidades
+    assert (b.freight, b.tax, b.full_cost) == (D("3.33"), D("20.00"), D("73.33"))  # imposto: 50 de 250 em valor
+    items = {i.name: i for i in stock(service.state().purchases, [])}
+    assert (items["A"].unit_cost, items["B"].unit_cost) == (D("143.34"), D("73.33"))
+    # lido de volta da planilha: frete e imposto continuam na linha
+    assert [(p.freight, p.tax) for p in read_sheet(tmp_path / "estoque.xlsx", STOCK).purchases] == [
+        (D("6.67"), D("80.00")),
+        (D("3.33"), D("20.00")),
+    ]
+
+
+def test_product_that_cost_nothing_gets_the_whole_freight_and_tax(tmp_path):
+    """Caixa real: controle que só custou frete e imposto, vendido com o dinheiro liberando no mês seguinte."""
+    service = MercadoLivreService(tmp_path, date(2026, 12, 7))
+    [p] = service.add_import(
+        [{"produto": "DualSense", "quantidade": 1, "custo_unitario": "0"}], "90,61", "146,51", date(2026, 10, 30)
+    )
+    assert p.full_cost == D("237.12")
+    sale = service.add_sale("dualsense", 1, "1204,54", date(2026, 12, 7), release=date(2027, 1, 4))
+    assert (sale.cost, sale.profit, sale.paid_on) == (D("237.12"), D("967.42"), date(2027, 1, 4))
+    assert service.state().sales[0].release == date(2027, 1, 4)
+    service.add_import([{"produto": "X", "quantidade": 1, "custo_unitario": "1"}])
+    with pytest.raises(InvalidSaleError, match="antes da venda"):
+        service.add_sale("X", 1, "10", date(2026, 12, 7), release=date(2026, 12, 1))
+
+
+def test_month_view_counts_profit_on_sale_and_money_on_release(tmp_path):
+    from financas.mercado_livre.vendas.presenter import present_summary
+
+    service = MercadoLivreService(tmp_path, date(2026, 12, 7))
+    service.add_import([{"produto": "DualSense", "quantidade": 1, "custo_unitario": "0"}], "90,61", "146,51",
+                       date(2026, 10, 30))  # fmt: skip
+    service.add_import([{"produto": "Capa", "quantidade": 4, "custo_unitario": "10"}], None, "20", date(2026, 12, 2))
+    service.add_sale("DualSense", 1, "1204,54", date(2026, 12, 7), release=date(2027, 1, 4))
+    out = present_summary(service.state(), 2026, date(2026, 12, 7))
+    dec, jan = out.cash
+    assert (dec.month, jan.month) == ("2026-12", "2027-01")
+    assert (dec.went_out, dec.came_in, dec.sold.profit, dec.pending) == (60.0, 0.0, 967.42, 1204.54)
+    assert (jan.came_in, jan.balance, jan.sold.sales) == (1204.54, 1204.54, 0)
+    assert out.to_receive == 1204.54
+    st = out.import_stats
+    assert (st.count, st.tax, st.freight, st.tax_per_import, st.tax_rate_pct) == (2, 166.51, 90.61, 83.26, 50.0)
+
+
+def test_tax_added_later_is_split_and_summed_into_the_import(tmp_path):
+    service = MercadoLivreService(tmp_path, TODAY)
+    day = date(2026, 11, 19)
+    service.add_import(
+        [{"produto": "A", "quantidade": 1, "custo_unitario": "300"}, {"produto": "B", "quantidade": 2, "custo_unitario": "50"}],
+        "40", None, day,
+    )  # fmt: skip
+    service.add_import([{"produto": "C", "quantidade": 1, "custo_unitario": "10"}], None, None, date(2026, 11, 20))
+    service.add_tax(1, "100,00")
+    service.add_tax(1, "20")  # soma ao que já foi lançado
+    taxes = {p.product: p.tax for p in service.state().purchases}
+    assert taxes == {"A": D("90.00"), "B": D("30.00"), "C": D("0")}
+    items = {i.name: i for i in stock(service.state().purchases, [])}
+    assert items["A"].unit_cost == D("403.33")  # 300 + frete 13,33 (1 de 3 unidades) + imposto 90 (pelo valor)
+    with pytest.raises(InvalidSaleError, match="Não há a importação #9"):
+        service.add_tax(9, "10")
+    # duas caixas iguais no mesmo dia continuam separadas: o imposto de uma não cai na outra
+    for _ in range(2):
+        service.add_import(
+            [{"produto": "Figura", "quantidade": 1, "custo_unitario": "100"}], "50", None, date(2026, 11, 13)
+        )
+    service.add_tax(4, "30")
+    figures = [(p.order, p.tax) for p in service.state().purchases if p.product == "Figura"]
+    assert figures == [(3, D("0")), (4, D("30.00"))]
+
+
+def test_api_tax_later(tmp_path):
+    from conftest import make_client
+
+    client = make_client(tmp_path)
+    client.post(
+        "/api/mercado-livre/estoque",
+        json={"itens": [{"produto": "Cartas", "quantidade": 1, "custo_unitario": "148,73"}], "frete": "86,35",
+              "data": "2026-11-19"},
+    )  # fmt: skip
+    saved = client.post("/api/mercado-livre/imposto", json={"importacao": 1, "valor": "120"})
+    assert saved.status_code == 200
+    assert "Imposto de R$ 120,00 lançado na importação #1" in saved.json()["message"]
+    body = client.get("/api/mercado-livre/resumo").json()
+    assert body["imports"][0]["tax"] == 120.0
+    assert body["stock"][0]["unit_cost"] == 355.08
+
+
+def test_old_imports_without_number_get_one_on_the_next_import(tmp_path):
+    from financas.mercado_livre.vendas.sheet import append_records
+
+    service = MercadoLivreService(tmp_path, TODAY)
+    path = service.ensure_sheet(STOCK)
+    old = [Purchase(0, date(2026, 10, 30), "Velho", 1, D("0"), freight=D("5")),
+           Purchase(0, date(2026, 11, 19), "Outro", 1, D("10"))]  # fmt: skip
+    append_records(path, STOCK, old)
+    service.add_import([{"produto": "Novo", "quantidade": 1, "custo_unitario": "1"}])
+    assert [(p.product, p.order) for p in service.state().purchases] == [("Velho", 1), ("Outro", 2), ("Novo", 3)]
+
+
+def test_personal_item_shares_freight_and_tax_but_stays_out_of_stock(tmp_path):
+    from financas.mercado_livre.vendas.domain import imports
+
+    service = MercadoLivreService(tmp_path, TODAY)
+    items = [
+        {"produto": "Brinco", "quantidade": 1, "custo_unitario": "23,34", "pessoal": True},
+        {"produto": "Booster Box", "quantidade": 1, "custo_unitario": "473,23"},
+    ]
+    service.add_import(items, "88,29", None, date(2026, 10, 30))
+    service.add_tax(1, "100")
+    state = service.state()
+    personal, box = state.purchases
+    assert (personal.personal, personal.freight, personal.tax) == (True, D("44.14"), D("4.70"))
+    assert (box.freight, box.tax, box.full_cost) == (D("44.15"), D("95.30"), D("612.68"))
+    assert [i.name for i in stock(state.purchases, [])] == ["Booster Box"]
+    [imp] = imports(state.purchases)
+    assert (imp.units, imp.total, imp.personal) == (1, D("612.68"), D("72.18"))

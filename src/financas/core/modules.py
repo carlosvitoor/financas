@@ -2,24 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from fastapi import APIRouter
 
-if TYPE_CHECKING:
-    from datetime import date
-
-    from financas.context import AppContext
-    from financas.core.datasets import DatasetSpec
-    from financas.core.flows import FlowResult
-
-# Grupos do menu lateral, na ordem em que aparecem.
-GROUPS = ("Visão geral", "Entradas", "Saídas", "Patrimônio")
-
-# Fluxo de dinheiro do módulo: (contexto, ano, hoje) -> FlowResult. Ver core/flows.py.
-FlowsFn = Callable[["AppContext", int, "date"], "FlowResult"]
+# Áreas do menu lateral, na ordem em que aparecem. Cada área é um item do menu; as telas dela viram abas.
+GROUPS = ("Início", "Gastos", "Contas e assinaturas", "Meta do imóvel", "Trabalho e negócios")
+# Grupo que cada assunto declara para a tela (o registro em telas.py decide a área de verdade).
+SUBJECT_GROUPS = ("Visão geral", "Entradas", "Saídas", "Patrimônio")
 
 
 @dataclass(frozen=True)
@@ -28,12 +18,11 @@ class ModuleSpec:
     title: str  # nome no menu
     router: APIRouter
     subject: str  # pacote dono da tela (trabalho, gastos, mercado_livre, analise): pasta do front
-    group: str = "Entradas"  # um de GROUPS
-    flows: FlowsFn | None = None  # se o módulo movimenta dinheiro, aparece em Entradas x Saídas
-    datasets: tuple[DatasetSpec, ...] = ()  # tabelas que a tela "Monte sua visão" pode explorar (core/datasets.py)
+    group: str = "Entradas"  # um de GROUPS (ou de SUBJECT_GROUPS, antes do registro)
+    menu: bool = True  # False: a rota existe, mas a tela não aparece no menu
 
     def __post_init__(self) -> None:
-        if self.group not in GROUPS:
+        if self.group not in GROUPS + SUBJECT_GROUPS:
             raise ValueError(f"Grupo desconhecido para o módulo {self.id}: {self.group}")
 
     @property

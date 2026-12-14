@@ -19,7 +19,6 @@ import {
   realPill,
   rows,
   screen,
-  stamp,
   tile,
   tiles,
 } from "/assets/js/core/ui.js";
@@ -56,7 +55,7 @@ function draw(data, ctx) {
       eyebrow: "Patrimônio",
       title: "FGTS",
       sub: "Depósitos de 8% lidos dos holerites · rendimento calculado a partir do saldo que você informa",
-      actions: [stamp(), button("Atualizar", ctx.refresh)],
+      actions: [],
     }),
     alerts(
       ctx.saved ? alert(`Saldo de ${money(ctx.saved.balance)} em ${dateBr(ctx.saved.date)} salvo.`, "ok") : null,
@@ -183,14 +182,14 @@ function informPanel(data, ctx) {
     event.preventDefault();
     error.replaceChildren();
     if (!value.value.trim()) {
-      error.append(h("div", { style: "margin-top:10px" }, alert("Digite o saldo.", "error")));
+      error.append(h("div", { class: "gap-top" }, alert("Digite o saldo.", "error")));
       return;
     }
     submit.disabled = true;
     try {
       ctx.show(await ctx.post("/api/fgts/saldo", { balance: value.value, date: day.value || null }));
     } catch (err) {
-      error.append(h("div", { style: "margin-top:10px" }, alert(err.message, "error")));
+      error.append(h("div", { class: "gap-top" }, alert(err.message, "error")));
       submit.disabled = false;
     }
   });

@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 from financas.core.errors import AppError
-from financas.core.money import parse_money
+from financas.core.money import brl, parse_money
 from financas.revenda.registro.domain import (
     PRODUCT,
     SELF,
@@ -61,24 +61,20 @@ def _money(value: object, label: str) -> Decimal:
     return amount
 
 
-def _br(value: Decimal) -> str:
-    return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
-
 def check_rule(supplier: Supplier, order: Order) -> None:
     """O pedido segue a regra do fornecedor: preço por unidade (se ele tem tabela), frete e mínimo."""
     if supplier.unit_costs:
         wrong = sorted({i.unit_cost for i in order.items} - set(supplier.unit_costs))
         if wrong:
-            allowed = " ou ".join(_br(c) for c in supplier.unit_costs)
-            raise InvalidRecordError(f"{supplier.name} cobra {allowed} por unidade, não {_br(wrong[0])}.")
+            allowed = " ou ".join(brl(c) for c in supplier.unit_costs)
+            raise InvalidRecordError(f"{supplier.name} cobra {allowed} por unidade, não {brl(wrong[0])}.")
     if not supplier.freight_min <= order.freight <= supplier.freight_max:
         span = (
-            _br(supplier.freight_min)
+            brl(supplier.freight_min)
             if supplier.freight_min == supplier.freight_max
-            else f"de {_br(supplier.freight_min)} a {_br(supplier.freight_max)}"
+            else f"de {brl(supplier.freight_min)} a {brl(supplier.freight_max)}"
         )
-        raise InvalidRecordError(f"O frete de {supplier.name} é {span}, não {_br(order.freight)}.")
+        raise InvalidRecordError(f"O frete de {supplier.name} é {span}, não {brl(order.freight)}.")
     if order.units < supplier.min_units:
         raise InvalidRecordError(
             f"O pedido mínimo de {supplier.name} é {supplier.min_units} un. (este tem {order.units})."

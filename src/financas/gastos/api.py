@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
-from financas.gastos.cartoes import SPEC as _CARTOES
+from financas.gastos.beneficios import SPEC as BENEFICIOS_SPEC
+from financas.gastos.beneficios.api import benefit_months
+from financas.gastos.cartoes import SPEC as CARTOES_SPEC
 from financas.gastos.cartoes.api import (
+    Management,
+    card_month,
     card_rules,
     categorize,
     commitments,
@@ -13,10 +15,7 @@ from financas.gastos.cartoes.api import (
     installments,
     load_cards,
 )
-from financas.gastos.cartoes.datasets import DATASETS as _CARTOES_DATA
-from financas.gastos.cartoes.flows import card_flows
 from financas.gastos.categorias import SPEC as CATEGORIAS_SPEC
-from financas.gastos.conta import SPEC as _CONTA
 from financas.gastos.conta.api import (
     CARDS,
     ENTRADA,
@@ -31,28 +30,28 @@ from financas.gastos.conta.api import (
     UNCATEGORIZED,
     Movement,
     Tag,
+    add_account_statement,
     amount_key,
     group_of,
     load_account,
+    set_account_rule,
 )
-from financas.gastos.conta.datasets import DATASETS as _CONTA_DATA
-from financas.gastos.conta.flows import account_flows
+from financas.gastos.economizar import SPEC as ECONOMIZAR_SPEC
 from financas.gastos.fixas import SPEC as FIXAS_SPEC
-from financas.gastos.fixas.api import fixed_expenses
+from financas.gastos.fixas.api import fixed_expenses, session_bills
+from financas.gastos.resumo import SPEC as GASTOS_SPEC
 
-# Telas do assunto, já ligadas ao que publicam: fluxo de dinheiro (Entradas x Saídas) e
-# fontes de dados (Monte sua visão).
-CONTA_SPEC = replace(_CONTA, flows=account_flows, datasets=_CONTA_DATA)
-CARTOES_SPEC = replace(_CARTOES, flows=card_flows, datasets=_CARTOES_DATA)
-SPECS = (CATEGORIAS_SPEC, CARTOES_SPEC, CONTA_SPEC, FIXAS_SPEC)
+SPECS = (CATEGORIAS_SPEC, CARTOES_SPEC, FIXAS_SPEC, BENEFICIOS_SPEC, ECONOMIZAR_SPEC, GASTOS_SPEC)
 
 __all__ = [
+    "BENEFICIOS_SPEC",
     "CARDS",
     "CARTOES_SPEC",
     "CATEGORIAS_SPEC",
-    "CONTA_SPEC",
+    "ECONOMIZAR_SPEC",
     "ENTRADA",
     "FIXAS_SPEC",
+    "GASTOS_SPEC",
     "IGNORE",
     "OTHER_CARD",
     "PEOPLE",
@@ -63,9 +62,13 @@ __all__ = [
     "SAVED",
     "SPECS",
     "UNCATEGORIZED",
+    "Management",
     "Movement",
     "Tag",
+    "add_account_statement",
     "amount_key",
+    "benefit_months",
+    "card_month",
     "card_rules",
     "categorize",
     "commitments",
@@ -75,4 +78,6 @@ __all__ = [
     "installments",
     "load_account",
     "load_cards",
+    "session_bills",
+    "set_account_rule",
 ]
