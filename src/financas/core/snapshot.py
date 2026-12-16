@@ -40,7 +40,7 @@ def _walk(root: Path, digest) -> None:
 
 def data_version(paths: Iterable[Path], today: date | None = None) -> str:
     """Impressão digital das pastas e arquivos (caminho, modificação, tamanho) + o dia de hoje."""
-    digest = hashlib.sha1((today or date.today()).isoformat().encode(), usedforsecurity=False)
+    digest = hashlib.sha256((today or date.today()).isoformat().encode())
     for path in sorted({Path(p) for p in paths}):
         if path.is_file():
             st = path.stat()

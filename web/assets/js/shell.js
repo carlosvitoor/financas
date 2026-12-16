@@ -56,6 +56,8 @@ function areaTabs(module) {
   );
 }
 
+const SCREEN_FILE = /^\/telas\/[a-z_]+\/[a-z-]+\/page\.js$/; // só arquivos de tela do próprio sistema
+
 async function route() {
   // #/<módulo>/<seção>/<ação>: o resto do caminho vai para a tela (links diretos).
   const [first, ...path] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -89,6 +91,7 @@ async function route() {
   };
   const timer = setTimeout(show, WAIT_MS);
   try {
+    if (!SCREEN_FILE.test(module.page)) throw new Error("Endereço de tela inválido.");
     const screen = await import(module.page);
     const mounted = await screen.mount(root, { get, post, send, module, path });
     if (mine === visit) current = mounted;

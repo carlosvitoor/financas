@@ -34,7 +34,7 @@ def versioned_index(web_dir: Path) -> str:
 
     def url(path: Path) -> str:
         st = path.stat()
-        tag = hashlib.sha1(f"{st.st_mtime_ns}|{st.st_size}".encode(), usedforsecurity=False).hexdigest()[:10]
+        tag = hashlib.sha256(f"{st.st_mtime_ns}|{st.st_size}".encode()).hexdigest()[:10]
         return f"/{path.relative_to(web_dir).as_posix()}?v={tag}"
 
     scripts = {}

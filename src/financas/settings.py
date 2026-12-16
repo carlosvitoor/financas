@@ -125,7 +125,9 @@ class Settings(BaseModel):
     @classmethod
     def load(cls, path: Path | None = None) -> Settings:
         """Lê o JSON (ou usa os padrões) e resolve caminhos relativos a partir da raiz do projeto."""
-        config_path = path or Path(os.environ.get("FINANCAS_CONFIG", DEFAULT_CONFIG_PATH))
+        config_path = (path or Path(os.environ.get("FINANCAS_CONFIG", DEFAULT_CONFIG_PATH))).resolve()
+        if config_path.suffix != ".json":
+            raise ValueError(f"A configuração precisa ser um arquivo .json: {config_path.name}")
         data = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
         settings = cls.model_validate(data)
         settings.sources.timesheets = _resolve(settings.sources.timesheets)
