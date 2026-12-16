@@ -11,7 +11,7 @@ from financas.context import AppContext
 from financas.core.errors import InvalidFileError
 from financas.core.money import brl_number
 from financas.mercado_livre.vendas.presenter import present_summary
-from financas.mercado_livre.vendas.schemas import ImportIn, SaleIn, SavedOut, SummaryOut, TaxIn, UploadOut
+from financas.mercado_livre.vendas.schemas import ImportIn, ReleaseIn, SaleIn, SavedOut, SummaryOut, TaxIn, UploadOut
 from financas.mercado_livre.vendas.service import MercadoLivreService, spec_for
 from financas.mercado_livre.vendas.sheet import build_template
 from financas.mercado_livre.vendas.sources import sales_service
@@ -49,6 +49,15 @@ def add_sale(body: SaleIn, service: MercadoLivreService = Depends(get_service)) 
     )
 
 
+@router.post("/recebimento", response_model=SavedOut)
+def change_release(body: ReleaseIn, service: MercadoLivreService = Depends(get_service)) -> SavedOut:
+    sale = service.change_release(body.linha, body.produto, body.recebimento)
+    return SavedOut(
+        message=f"Data atualizada: R$ {brl_number(sale.received)} de {sale.quantity}x {sale.product} "
+        f"em {sale.paid_on:%d/%m/%Y}."
+    )
+
+
 @router.post("/estoque", response_model=SavedOut)
 def add_import(body: ImportIn, service: MercadoLivreService = Depends(get_service)) -> SavedOut:
     items = [i.model_dump() for i in body.itens]
@@ -66,7 +75,7 @@ def add_tax(body: TaxIn, service: MercadoLivreService = Depends(get_service)) ->
     items, amount = service.add_tax(body.importacao, body.valor)
     return SavedOut(
         message=f"Imposto de R$ {brl_number(amount)} lançado na importação #{body.importacao} "
-        f"({len(items)} produto(s)). O custo médio já inclui."
+        f"({len(items)} produto(s)). O custo desses produtos já inclui."
     )
 
 

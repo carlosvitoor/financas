@@ -26,7 +26,7 @@ class Capital:
     invested: Decimal  # tudo que foi gasto nas importações (só o que é para venda)
     recovered: Decimal  # dinheiro de vendas que já liberou
     to_receive: Decimal  # vendido, liberando depois de hoje
-    stock_value: Decimal  # parado no estoque (custo médio)
+    stock_value: Decimal  # parado no estoque (o que custou)
     profit: Decimal  # lucro das vendas feitas
 
     @property
@@ -178,7 +178,7 @@ def insights(cap: Capital, eff: Sequence[Efficiency], turns: Sequence[Turnover])
             Insight(
                 "warn",
                 f"{len(untaxed)} importação(ões) ainda sem imposto",
-                f"{ids}: o custo médio desses produtos vai subir quando o imposto for lançado. "
+                f"{ids}: o custo desses produtos vai subir quando o imposto for lançado. "
                 "Cuidado ao vender abaixo do preço mínimo.",
             )
         )

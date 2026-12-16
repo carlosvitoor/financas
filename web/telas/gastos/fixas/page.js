@@ -59,7 +59,7 @@ export async function mount(root, { get, post }) {
     refresh: () => view.refresh(),
     edit(id) {
       ui.editing = ui.editing === id ? null : id;
-      view.refresh();
+      view.redraw();
     },
     hide: (item, hidden) => run(item.name, () => post(`${API}/ocultar`, { id: item.id, hidden })),
     group: (payer, name) => run(payer.name, () => post(`${API}/grupo`, { payer_id: payer.id, name })),

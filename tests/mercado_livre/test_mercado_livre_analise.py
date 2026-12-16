@@ -56,9 +56,16 @@ def test_old_stock_costs_nothing_and_its_sale_is_all_profit(tmp_path):
     state = service.state()
     summary = present_summary(state, None, TODAY)
     old = next(i for i in summary.stock if i.name == "Boneco Antigo")
-    assert (old.available, old.unit_cost, old.stock_value, old.old_units, old.old_unit_paid) == (3, 0.0, 0.0, 3, 50.0)
+    assert (old.available, old.lots[0].unit_cost, old.stock_value, old.old_units, old.old_unit_paid) == (
+        3,
+        0.0,
+        0.0,
+        3,
+        50.0,
+    )
     booster = next(i for i in summary.stock if i.name == "Booster")
-    assert (booster.bought, booster.unit_cost) == (2, 550.0)  # 1100 da importação + 0 do antigo, por 2 unidades
+    # cada um pelo que custou: o antigo (já pago) sai primeiro, depois o da importação
+    assert [(lot.old, lot.unit_cost) for lot in booster.lots] == [(True, 0.0), (False, 1100.0)]
     c = summary.analysis.capital
     assert (c.invested, c.stock_value) == (1657.12, 1420.0)  # nada do antigo entra como investimento
     assert len(summary.imports) == 3  # o antigo não vira importação

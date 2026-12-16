@@ -30,25 +30,18 @@ def sale(i, day, customer="Ana Exemplo", product="Chaveiro 3D", qty=1, price="15
 # ---- regras -------------------------------------------------------------------------------
 
 
-def test_unit_cost_includes_the_order_freight_and_profit_uses_it():
-    # 10 x 6,00 + 20,00 de frete = 80,00 -> 8,00 por unidade
+def test_profit_is_what_came_in_minus_what_went_out():
+    """Só fatos: pagou 80 (10 x 6 + 20 de frete), recebeu 40 + 22. Sem custo médio por venda."""
     report = build_report(
         [order(1, "2026-10-01")],
         [sale(2, "2026-10-05", qty=2, price="15.00"), sale(3, "2026-11-02", customer="Bruno Exemplo", price="12.00")],
     )
     [product] = report.products
-    assert (product.ordered, product.sold, product.on_hand, product.unit_cost) == (10, 3, 7, D("8.00"))
-    assert product.avg_price == D("14.00")  # (2 x 15 + 12) / 3
-    assert product.stock_value == D("56.00")
-    # venda 1: 2 x 15 + 10 de frete = 40 recebido, custo 16 -> lucro 24; venda 2: 22 - 8 = 14
-    assert [(r.sale.received, r.cost, r.profit) for r in report.sales] == [
-        (D("22.00"), D("8.00"), D("14.00")),
-        (D("40.00"), D("16.00"), D("24.00")),
-    ]
-    assert (report.profit, report.received, report.spent) == (D("38.00"), D("62.00"), D("80.00"))
+    assert (product.ordered, product.sold, product.on_hand) == (10, 3, 7)
+    assert (report.spent, report.received, report.profit) == (D("80.00"), D("62.00"), D("-18.00"))
     assert [(m.month, m.spent, m.received, m.profit) for m in report.months] == [
-        ("2026-10", D("80.00"), D("40.00"), D("24.00")),
-        ("2026-11", D("0"), D("22.00"), D("14.00")),
+        ("2026-10", D("80.00"), D("40.00"), D("-40.00")),
+        ("2026-11", D("0"), D("22.00"), D("22.00")),
     ]
     assert report.problems == []
 
@@ -75,31 +68,12 @@ def test_selling_more_than_ordered_or_without_order_is_flagged():
     )
     assert report.problems == [
         "Chaveiro 3D: 2 vendido(s) e só 1 pedido(s). Registre o pedido que falta.",
-        "Sem pedido registrado, o custo fica zerado e o lucro sai maior: Ímã.",
+        "Vendido sem pedido registrado, o lucro sai maior: Ímã.",
     ]
-    magnet = next(r for r in report.sales if r.sale.product == "Ímã")
-    assert (magnet.unknown_cost, magnet.cost, magnet.profit) == (True, D("0"), D("25.00"))
 
 
-def test_one_order_with_two_models_splits_the_freight_by_units():
-    """Um pedido só: 10 a R$ 31 e 36 a R$ 16, frete R$ 30 -> 6,52 e 23,48 (pelas unidades)."""
-    o = Order(
-        1,
-        date(2026, 12, 4),
-        "Fornecedor",
-        (OrderItem("Modelo A", 10, D("31.00")), OrderItem("Modelo B", 36, D("16.00"))),
-        D("30.00"),
-    )
-    assert (o.units, o.total) == (46, D("916.00"))
-    report = build_report([o], [sale(2, "2026-12-02", product="Modelo A", qty=10, price="40.00")])
-    a, b = report.products
-    assert (a.name, a.spent.quantize(D("0.01")), a.unit_cost) == ("Modelo A", D("316.52"), D("31.65"))
-    assert (b.name, b.spent.quantize(D("0.01")), b.on_hand) == ("Modelo B", D("599.48"), 36)
-    assert report.sales[0].profit == D("93.48")  # 410 - 316,52
-
-
-def test_cost_of_all_sales_adds_up_to_what_was_paid():
-    """O caso real: um pedido com dois modelos e frete de R$ 30; tudo vendido custa exatamente R$ 916,00."""
+def test_everything_sold_profit_is_exact():
+    """O caso real: um pedido com dois modelos e frete de R$ 30: pagou R$ 916,00, recebeu R$ 1.450,00."""
     o = Order(
         1,
         date(2026, 12, 4),
@@ -114,13 +88,13 @@ def test_cost_of_all_sales_adds_up_to_what_was_paid():
         sale(5, "2026-12-02", product="Modelo B", qty=25, price="25.00"),
     ]
     report = build_report([o], sales)
-    assert sum(r.cost for r in report.sales) == D("916.00")
+    assert (o.units, report.spent, report.received) == (46, D("916.00"), D("1450.00"))
     assert report.profit == D("534.00")
     assert [(s.name, s.orders, s.units) for s in report.suppliers] == [("Fornecedor", 1, 46)]
 
 
-def test_units_for_me_come_out_of_the_profit():
-    """Pedido de 10 a 8,00 (com frete): 8 vendidos, 2 ficaram comigo (cliente "Eu") -> lucro cai 16,00."""
+def test_units_for_me_bring_no_money():
+    """Pedido de 10 por 80,00: 8 vendidos, 2 ficaram comigo (cliente "Eu"), sem receber nada por eles."""
     report = build_report(
         [order(1, "2026-10-01")],
         [
@@ -128,14 +102,11 @@ def test_units_for_me_come_out_of_the_profit():
             sale(3, "2026-10-06", customer="eu", qty=2, price="0", freight="0"),
         ],
     )
-    me = next(r for r in report.sales if r.sale.for_me)
-    assert (me.cost, me.profit) == (D("16.00"), D("-16.00"))
-    assert report.profit == D("50.00")  # 8 x 15 + 10 - 64 = 66, menos 16
-    assert report.for_me_cost == D("16.00")
+    assert report.profit == D("50.00")  # 8 x 15 + 10 - 80
+    assert [s.quantity for s in report.for_me] == [2]
     assert [c.name for c in report.customers] == ["Ana Exemplo"]  # "Eu" não é cliente
-    [product] = report.products
-    assert (product.sold, product.for_me, product.on_hand, product.avg_price) == (10, 2, 0, D("15.00"))
-    assert [(m.profit, m.for_me_cost, m.sales, m.units) for m in report.months] == [(D("50.00"), D("16.00"), 1, 8)]
+    assert report.products[0].on_hand == 0
+    assert [(m.profit, m.sales, m.units) for m in report.months] == [(D("50.00"), 1, 8)]
 
 
 # ---- casos de uso e arquivo ---------------------------------------------------------------
@@ -145,7 +116,7 @@ def test_units_for_me_come_out_of_the_profit():
 def service(tmp_path):
     s = ResaleService(ResaleStore(tmp_path / "revenda"), TODAY)
     for name in ("Loja Exemplo", "Loja"):  # o pedido só aceita fornecedor cadastrado
-        s.save_supplier(name, freight_min="0", freight_max="100")
+        s.save_supplier(name)
     return s
 
 
@@ -218,8 +189,48 @@ def test_invalid_sale_is_refused(service):
         service.add_sale(" ", "Chaveiro", 1, "15")
     with pytest.raises(InvalidRecordError, match=r"Informe o preço por unidade\."):
         service.add_sale("Ana", "Chaveiro", 1)
-    with pytest.raises(InvalidRecordError, match=r"A data não pode ser no futuro\."):
-        service.add_sale("Ana", "Chaveiro", 1, "15", None, date(2026, 11, 21))
+
+
+def test_scheduled_sale_and_order_become_facts_only_on_the_day(service):
+    """Venda e pedido marcados: a receber e a pagar; não entram no lucro nem no mês até o dia chegar."""
+    service.add_order("Loja", [("", 10, "6")], "0", date(2026, 11, 1))
+    service.add_order("Loja", [("", 5, "8")], "10", date(2026, 11, 22))
+    s = service.add_sale("Ana Exemplo", "", 2, "15", "0", date(2026, 11, 23))
+    assert s.day == date(2026, 11, 23)
+    now = service.report()
+    assert (now.spent, now.received, now.profit) == (D("60"), D("0"), D("-60"))
+    assert ([o.total for o in now.next_orders], [x.received for x in now.next_sales]) == ([D("50")], [D("30")])
+    later = ResaleService(service.store, date(2026, 11, 23)).report()
+    assert (later.spent, later.received, later.next_orders, later.next_sales) == (D("110"), D("30"), [], [])
+
+
+def test_each_sale_belongs_to_an_order_and_each_order_has_its_profit(service):
+    """Vendeu quanto, sobrou quanto e lucrou quanto em cada pedido; a soma dos pedidos é o lucro total."""
+    first = service.add_order("Loja", [("", 10, "6")], "5", date(2026, 11, 1))
+    second = service.add_order("Loja", [("", 10, "8")], "0", date(2026, 11, 5))
+    service.add_sale("Ana Exemplo", "", 8, "10", "3", date(2026, 11, 6))  # sem escolha: o mais antigo
+    service.add_sale("Eu", "", 1, day=date(2026, 11, 6))
+    service.add_sale("Bia Exemplo", "", 4, "10", "2", date(2026, 11, 7))  # 1 do primeiro + 3 do segundo
+    service.add_sale("Caio Exemplo", "", 2, "12", "0", date(2026, 11, 2), order_id=second.id)  # escolhido
+    r = service.report()
+    a, b = r.by_order[first.id], r.by_order[second.id]
+    assert (a.sold, a.for_me, a.left, a.received, a.profit) == (9, 1, 0, D("95"), D("30"))  # 83 + 12 - 65
+    assert (b.sold, b.for_me, b.left, b.received, b.profit) == (5, 0, 5, D("54"), D("-26"))  # 24 + 30 - 80
+    assert a.profit + b.profit == r.profit
+    with pytest.raises(InvalidRecordError, match="não existe mais"):
+        service.add_sale("Ana Exemplo", "", 1, "10", order_id=999)
+
+
+def test_selling_before_the_order_arrives_is_not_a_problem(service):
+    order = service.add_order("Loja", [("", 10, "6")], "0", date(2026, 11, 22))
+    service.add_sale("Ana Exemplo", "", 4, "10", "0", date(2026, 11, 20))
+    r = service.report()
+    assert r.problems == []
+    assert (r.by_order[order.id].left, r.by_order[order.id].profit) == (6, D("-20"))
+    service.add_sale("Ana Exemplo", "", 9, "10", "0", date(2026, 11, 20))  # 13 vendidos, 10 pedidos
+    r = service.report()
+    assert "13 vendido(s) e só 10 pedido(s)" in r.problems[0]
+    assert [p.units for p in r.parts if p.order_id is None] == [3]
 
 
 def test_order_can_be_scheduled_for_a_future_day(service):
@@ -227,22 +238,12 @@ def test_order_can_be_scheduled_for_a_future_day(service):
     assert service.add_order("Loja", [("Chaveiro", 1, "6")], "0", date(2026, 11, 22)).day == date(2026, 11, 22)
 
 
-def test_selling_everything_costs_exactly_what_was_paid():
-    """36 unidades a 16,00 + 23,48 de frete = 599,48: custo por unidade 16,6522..., sem sobra de centavos."""
-    orders = [order(1, "2026-12-04", qty=36, cost="16.00", freight="23.48")]
-    sales = [sale(2, "2026-12-02", qty=6), sale(3, "2026-12-02", qty=5), sale(4, "2026-12-02", qty=25)]
-    report = build_report(orders, sales)
-    assert sorted(r.cost for r in report.sales) == [D("83.26"), D("99.91"), D("416.31")]
-    assert sum(r.cost for r in report.sales) == D("599.48")
-    assert report.products[0].unit_cost == D("16.65")  # só para mostrar
-
-
 # ---- API ----------------------------------------------------------------------------------
 
 
 def test_api_registers_orders_and_sales_and_summarizes(tmp_path):
     client = make_client(tmp_path)
-    client.post("/api/revenda/fornecedores", json={"nome": "Loja Exemplo", "frete_min": "0", "frete_max": "50"})
+    client.post("/api/revenda/fornecedores", json={"nome": "Loja Exemplo"})
     empty = client.get("/api/revenda/resumo").json()
     assert (empty["totals"]["orders"], empty["totals"]["sales"], empty["default_freight"]) == (0, 0, 10.0)
 
@@ -270,35 +271,24 @@ def test_api_registers_orders_and_sales_and_summarizes(tmp_path):
 
     body = client.get("/api/revenda/resumo").json()  # o resumo muda logo depois de salvar (sem cache velho)
     t = body["totals"]
-    assert (t["profit"], t["received"], t["spent"], t["on_hand"], t["stock_value"], t["cash"]) == (
-        24.0,
-        40.0,
-        80.0,
-        8,
-        64.0,
-        -40.0,
-    )
+    assert (t["profit"], t["received"], t["spent"], t["on_hand"]) == (-40.0, 40.0, 80.0, 8)
     assert (t["freight_charged"], t["freight_paid"], t["units_ordered"], t["units_sold"]) == (10.0, 20.0, 10, 2)
-    assert t["margin_pct"] == 60.0
-    assert body["products"][0]["avg_price"] == 15.0
     assert body["customers"][0] == {
         "name": "Ana Exemplo",
         "sales": 1,
         "units": 2,
         "received": 40.0,
-        "profit": 24.0,
         "last_sale": "2026-11-02",
     }
 
     saved = client.post(
         "/api/revenda/vendas", json={"cliente": "Eu", "produto": "Chaveiro 3D", "quantidade": 3, "data": "2026-11-03"}
     )
-    assert saved.json() == {"message": "Registrado: 3x Chaveiro 3D ficou com você. O custo sai do lucro."}
+    assert saved.json() == {"message": "Registrado: 3x Chaveiro 3D ficou com você."}
     after = client.get("/api/revenda/resumo").json()
     t = after["totals"]
-    assert (t["profit"], t["for_me_units"], t["for_me_cost"], t["sales"], t["units_sold"]) == (0.0, 3, 24.0, 1, 2)
+    assert (t["profit"], t["for_me_units"], t["sales"], t["units_sold"]) == (-40.0, 3, 1, 2)
     assert (after["self_name"], after["sales"][0]["for_me"], len(after["customers"])) == ("Eu", True, 1)
-    assert after["months"][0]["for_me_cost"] == 24.0
     client.delete(f"/api/revenda/vendas/{after['sales'][0]['id']}")
 
     sale_id = body["sales"][0]["id"]
@@ -324,27 +314,27 @@ def test_customer_is_saved_with_first_and_last_name(typed, saved):
 
 
 def test_order_follows_the_supplier_rule(service):
-    """Loja Tabela: R$ 25 ou R$ 30 por chaveiro, frete R$ 30, mínimo 10; o tipo de chaveiro não importa."""
-    service.save_supplier("Loja Tabela", "25; 30", "30", "", 10)
+    """Loja Tabela: R$ 25 ou R$ 30 por chaveiro, mínimo 10; o frete é livre e o tipo de chaveiro não importa."""
+    service.save_supplier("Loja Tabela", "25; 30", 10)
     o = service.add_order(" loja tabela ", [("", 10, "30")], "30", date(2026, 11, 1))
     assert (o.supplier, o.items[0].product, o.total) == ("Loja Tabela", "Chaveiro", D("330.00"))
     with pytest.raises(
         InvalidRecordError, match=r"Loja Tabela cobra R\$ 25,00 ou R\$ 30,00 por unidade, não R\$ 40,00\."
     ):
         service.add_order("Loja Tabela", [("", 10, "40")], "30")
-    with pytest.raises(InvalidRecordError, match=r"O frete de Loja Tabela é R\$ 30,00, não R\$ 20,00\."):
-        service.add_order("Loja Tabela", [("", 10, "25")], "20")
+    for typed in ("", "20", "87,50"):  # o frete é o digitado, sem regra
+        assert service.add_order("Loja Tabela", [("", 10, "25")], typed).freight == D((typed or "0").replace(",", "."))
     with pytest.raises(InvalidRecordError, match=r"O pedido mínimo de Loja Tabela é 10 un\. \(este tem 9\)\."):
         service.add_order("Loja Tabela", [("", 9, "30")], "30")
     # o mesmo chaveiro com custos diferentes no mesmo pedido (ex.: 20 a 40 + 21 a 25)
-    service.save_supplier("Loja Livre", "", "30", "40")
+    service.save_supplier("Loja Livre")
     mixed = service.add_order("Loja Livre", [("", 20, "40"), ("", 21, "25")], "35")
     assert (mixed.units, mixed.total) == (41, D("1360.00"))
 
 
 def test_api_edits_orders_and_sales(tmp_path):
     client = make_client(tmp_path)
-    client.post("/api/revenda/fornecedores", json={"nome": "Loja", "frete_min": "0", "frete_max": "50"})
+    client.post("/api/revenda/fornecedores", json={"nome": "Loja"})
     order = {"fornecedor": "Loja", "itens": [{"quantidade": 10, "custo_unitario": "6"}], "data": "2026-11-01"}
     client.post("/api/revenda/pedidos", json=order)
     client.post(
@@ -382,14 +372,12 @@ def test_supplier_registry_create_edit_rename_and_remove(tmp_path):
 
     saved = client.post(
         "/api/revenda/fornecedores",
-        json={"nome": "Provisório", "custos_unitarios": "25; 30,50; 25", "frete_min": "30", "minimo": 10},
+        json={"nome": "Provisório", "custos_unitarios": "25; 30,50; 25", "minimo": 10},
     )
     assert saved.json() == {"message": "Fornecedor Provisório cadastrado."}
     [s] = client.get("/api/revenda/resumo").json()["registry"]
-    assert (s["unit_costs"], s["freight_min"], s["freight_max"], s["min_units"], s["orders"]) == (
+    assert (s["unit_costs"], s["min_units"], s["orders"]) == (
         [25.0, 30.5],
-        30.0,
-        30.0,  # vazio = frete fixo
         10,
         1,
     )
@@ -399,22 +387,18 @@ def test_supplier_registry_create_edit_rename_and_remove(tmp_path):
         json={
             "id": s["id"],
             "nome": "Loja Exemplo",
-            "frete_min": "30",
-            "frete_max": "40",
             "nomes_pix": "loja  exemplo; LOJA",
         },
     )
     assert renamed.json() == {"message": "Fornecedor salvo: Provisório agora é Loja Exemplo, também nos pedidos."}
     body = client.get("/api/revenda/resumo").json()
     assert body["orders"][0]["supplier"] == "Loja Exemplo"
-    assert (body["registry"][0]["pix_names"], body["registry"][0]["freight_max"]) == (["LOJA EXEMPLO", "LOJA"], 40.0)
+    assert body["registry"][0]["pix_names"] == ["LOJA EXEMPLO", "LOJA"]
 
     other = client.post("/api/revenda/fornecedores", json={"nome": "Outra"}).json()
     assert other == {"message": "Fornecedor Outra cadastrado."}
     clash = client.post("/api/revenda/fornecedores", json={"id": s["id"], "nome": " outra "})
     assert clash.status_code == 422
-    wrong = client.post("/api/revenda/fornecedores", json={"nome": "X", "frete_min": "40", "frete_max": "30"})
-    assert wrong.json()["error"]["message"] == "O frete máximo não pode ser menor que o mínimo."
     assert client.post("/api/revenda/fornecedores", json={"id": 999, "nome": "Y"}).status_code == 404
 
     assert client.delete(f"/api/revenda/fornecedores/{s['id']}").status_code == 200

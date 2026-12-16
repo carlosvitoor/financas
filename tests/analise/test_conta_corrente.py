@@ -50,16 +50,16 @@ def test_only_what_no_other_screen_explains():
         mv("2026-12-05", "SALÁRIO", "Empresa", "5000", IGNORE, tag=Tag.SALARY),
         mv("2026-12-06", "PIX ENVIADO", "Loja Importados", "-900", "Estoque Mercado Livre", "Negócios"),
         mv("2026-12-07", "PAGAMENTO DE PIX QR CODE", "Quintoandar", "-1500", "Aluguel", "Moradia"),
-        mv("2026-12-02", "PIX RECEBIDO", "TAIS CABRAL DE LIMA", "410", "Compradores", "Negócios"),
+        mv("2026-12-02", "PIX RECEBIDO", "ANA BEATRIZ DE EXEMPLO", "410", "Compradores", "Negócios"),
         mv("2026-12-04", "PIX ENVIADO", "FABIO FORNECEDOR ME", "-530", "Fornecedores", "Negócios"),
         mv("2026-12-03", "PIX ENVIADO", "Outra conta sua", "-250", IGNORE, tag=Tag.OWN_TRANSFER),
-        mv("2026-12-02", "PIX ENVIADO", "Gabriel Terapeuta", "-180", "Redução de danos", "Saúde"),
-        mv("2026-12-01", "PIX RECEBIDO", "Adriana Mae", "280", "Ajuda de custo (terapia)", "Família"),
+        mv("2026-12-02", "PIX ENVIADO", "Bruno Terapeuta", "-180", "Redução de danos", "Saúde"),
+        mv("2026-12-01", "PIX RECEBIDO", "Carla Mae", "280", "Ajuda de custo (terapia)", "Família"),
         mv("2026-12-09", "PIX ENVIADO", "FABIO FORNECEDOR ME", "-180", "Redução de danos", "Saúde"),
         mv("2026-12-10", "PIX RECEBIDO", "Tio Joao", "100", "Presentes", "Família"),
     ]
     payments = [
-        ResalePayment(date(2026, 12, 1), SALE, D(410), "Tais Lima"),  # um dia antes do Pix: ainda casa
+        ResalePayment(date(2026, 12, 1), SALE, D(410), "Ana Exemplo"),  # um dia antes do Pix: ainda casa
         ResalePayment(date(2026, 12, 4), ORDER, D(530), "Fábio", ("FABIO FORNECEDOR",)),
     ]
     r = build(
@@ -76,7 +76,7 @@ def test_only_what_no_other_screen_explains():
     assert r.elsewhere_in == {SALARY: D(5000), RESALE: D(410), THERAPY: D(280)}
     assert (r.totals.went_out, r.totals.came_in, r.totals.pix_out, r.totals.debits) == (D(360), D(100), D(360), 0)
     assert [(p.name, p.sent, p.received) for p in r.people] == [
-        ("Gabriel Terapeuta", D(180), 0),
+        ("Bruno Terapeuta", D(180), 0),
         ("FABIO FORNECEDOR ME", D(180), 0),
         ("Tio Joao", 0, D(100)),
     ]
@@ -86,12 +86,12 @@ def test_only_what_no_other_screen_explains():
 
 
 def test_sale_needs_same_value_to_match():
-    pix = mv("2026-12-02", "PIX RECEBIDO", "TAIS CABRAL DE LIMA", "400", "Compradores", "Negócios")
+    pix = mv("2026-12-02", "PIX RECEBIDO", "ANA BEATRIZ DE EXEMPLO", "400", "Compradores", "Negócios")
     r = build(
         [pix],
         ["2026-12"],
         "2026-12",
-        sources(payments=[ResalePayment(date(2026, 12, 2), SALE, D(410), "Tais Lima")]),
+        sources(payments=[ResalePayment(date(2026, 12, 2), SALE, D(410), "Ana Exemplo")]),
         month_name,
     )
     assert [s.name for s in r.in_subjects] == ["Negócios"]  # não casou: continua aqui para você marcar

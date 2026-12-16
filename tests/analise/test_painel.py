@@ -22,7 +22,7 @@ def name(key):
 
 EVENTS = [
     ev("2026-12-01", SAIDA, "Fatura Itaú", "3000", "fatura"),
-    ev("2026-12-02", ENTRADA, "Tais Lima", "410"),
+    ev("2026-12-02", ENTRADA, "Ana Exemplo", "410"),
     ev("2026-12-02", SAIDA, "Bar", "180"),
     ev("2026-12-07", SAIDA, "Aluguel", "1200", "conta_fixa", "estimado"),
     ev("2026-12-15", ENTRADA, "Adiantamento", "3500", "salario", COMING),
@@ -30,7 +30,7 @@ EVENTS = [
     ev("2026-12-10", SAIDA, "Luz", "300", "conta_fixa", COMING),
 ]
 LOOKUP = {
-    (date(2026, 12, 2), ENTRADA, D(410), "Tais Lima"): RESALE,
+    (date(2026, 12, 2), ENTRADA, D(410), "Ana Exemplo"): RESALE,
     (date(2026, 12, 2), SAIDA, D(180), "Bar"): ACCOUNT,
 }
 CARD = CardView(

@@ -476,17 +476,22 @@ Configuração técnica fica em `settings.json`; decisões pessoais de detalhe f
 
 ### 10.1 Mercado Livre (`mercado_livre/vendas`)
 - `vendas.xlsx`: Data, Produto, Quantidade, Custo, Recebido (já sem tarifas), Lucro (fórmula), Observação,
-  **Recebimento** (dia em que o dinheiro libera no Mercado Pago).
+  **Recebimento** (dia em que o dinheiro libera no Mercado Pago; a tela muda depois em "Mudar data").
 - `estoque.xlsx`: cada linha é um produto de uma importação; frete dividido por unidade, imposto proporcional ao
   valor pago. Estoque = comprado − vendido. **Estoque antigo** (já pago) entra com custo zero.
+- Custo de uma venda = o que as unidades custaram na importação delas, da mais antiga para a mais nova. **Nunca
+  custo médio.**
 - Publica `sale_releases(ctx)`: cada venda no dia em que o dinheiro libera (Calendário e Patrimônio). Na conta, o
   dinheiro aparece como "Pix seu" (`Tag.OWN_SALES`).
 
 ### 10.2 Revenda (`revenda/registro`)
-- Pedido = itens + um frete, repartido pela quantidade. Custo por unidade = tudo pago nos pedidos do produto ÷
-  unidades. Venda: recebido = preço × quantidade + frete (padrão R$ 10). Lucro = recebido − custo.
-- Cliente "Eu" = ficou com a pessoa (preço e frete zero; o custo sai do lucro). Fornecedores com regra de preço,
-  frete, mínimo e nomes do Pix.
+- Pedido = itens + um frete. Venda: recebido = preço × quantidade + frete (padrão R$ 10).
+- **Lucro = recebido dos clientes − pago aos fornecedores** (no total e por mês). Sem custo médio.
+- Pedido e venda podem ter data futura (marcados): a pagar e a receber; só entram no lucro no dia.
+- Cada venda sai de um pedido: o escolhido na venda ou, sem escolha, o mais antigo com sobra. Lucro do pedido =
+  o que as vendas dele renderam − o que ele custou.
+- Cliente "Eu" = ficou com a pessoa (preço e frete zero). Fornecedores com regra de preço,
+  mínimo e nomes do Pix; o frete do pedido é sempre o digitado.
 - Publica `resale_payments(ctx)`: venda recebida (entra) e pedido pago (sai), usados pela Conta corrente (casar Pix:
   mesma pessoa, mesmo valor, até 3 dias) e pelo Calendário.
 
@@ -664,7 +669,7 @@ Todas as rotas em `/api/...`, documentação interativa em `/docs`, contrato em 
 | Salário, Férias, Rescisão | `GET /api/salario/resumo`, `GET /api/ferias/resumo?inicio=`, `GET /api/rescisao/resumo` |
 | Banco de horas | `GET /resumo`, `/dias`, `/ingestao`; `POST /ponto` |
 | FGTS | `GET /api/fgts/resumo`, `POST /saldo` |
-| Mercado Livre | `GET /resumo`, `/planilha`, `/modelo`; `POST /vendas`, `/estoque`, `/imposto`, `/planilha` |
+| Mercado Livre | `GET /resumo`, `/planilha`, `/modelo`; `POST /vendas`, `/recebimento`, `/estoque`, `/imposto`, `/planilha` |
 | Revenda | `GET /resumo`; `POST/PUT/DELETE /pedidos`, `/vendas`; `POST/DELETE /fornecedores` |
 
 Erros esperados: `{"error": {"code", "message"}}` com o status HTTP do `AppError`.
@@ -679,6 +684,9 @@ Erros esperados: `{"error": {"code", "message"}}` com o status HTTP do `AppError
 - Componentes em `web/assets/js/core/ui.js` (`tile`, `panel`, `list`, `monthNav`, `cached`, `moneyInput`,
   `confirmButton`, `inlinePrompt`, `disclosure`, `groupedSelect`...), formatação em `format.js` (`cleanName`),
   gráficos em `charts.js`. Uma tela não importa outra.
+- Nada pisca: `screen()` mantém a tela à vista até a nova estar pronta. `refresh()` busca no servidor; `redraw()`
+  redesenha com os dados que já tem (abrir formulário, trocar de aba, filtrar). Ajuste de um campo só abre na
+  própria linha, sem redesenhar.
 - Design: tokens em `base.css`. Proibido `style=` (exceto a cor de categoria `--c`), `window.prompt/confirm/alert`,
   `box-shadow`, gradientes e menu `position: sticky` com rolagem própria (congelavam o cursor com placa AMD após uma
   atualização do Windows).
@@ -763,3 +771,10 @@ objetos de regra ou constantes nomeadas, nunca espalhadas.
 | Versão dos dados | impressão digital de `data/` + config + hoje; muda = tudo recalculado |
 | Conector | `sources.py` de uma área: único lugar que sabe de onde os dados vêm |
 | Porta | `api.py`: o único jeito de uma área ou assunto usar outro |
+
+## Mesmo número em todas as telas (salário, fatura aberta e conta)
+- Salário de um mês normal: `patrimonio.api.normal_month` (salário-base). Desconto de um mês só (coparticipação
+  médica) não se repete nos seguintes.
+- Fatura aberta agora: `cash_now().open_bills`, usada por Mês a mês, O que fazer com o dinheiro e Plano. Assinatura já
+  paga adiantado não sai de novo.
+- Conta hoje: saldo do extrato + o que já passou da data depois dele (`cash_now().unread`).

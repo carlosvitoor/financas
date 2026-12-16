@@ -51,7 +51,7 @@ def test_kind_comes_from_sheet_or_file_name():
         detect(out.getvalue(), "planilha.xlsx")
 
 
-def test_stock_is_purchases_minus_sales_with_average_cost_and_expected_profit():
+def test_stock_is_purchases_minus_sales_with_real_cost_and_expected_profit():
     purchases = [
         Purchase(2, date(2026, 10, 1), "Fone", 10, D("300"), D("700")),
         Purchase(3, date(2026, 11, 1), "fone", 10, D("340"), None),  # sem recebido previsto
@@ -64,10 +64,12 @@ def test_stock_is_purchases_minus_sales_with_average_cost_and_expected_profit():
     items = {i.name: i for i in stock(purchases, sales)}
     fone, capa = items["Fone"], items["Capa"]
     assert (fone.bought, fone.sold, fone.available) == (20, 4, 16)
-    assert fone.unit_cost == D("32.00")
+    # as 4 vendidas saíram do lote mais antigo (30 cada); restam 6 a 30 e 10 a 34, sem média
+    assert [(lot.quantity, lot.unit_cost) for lot in fone.lots] == [(6, D("30.00")), (10, D("34.00"))]
+    assert (fone.next_cost, fone.cost_of(7)) == (D("30.00"), D("214.00"))  # 6 x 30 + 1 x 34
     assert fone.unit_expected == D("70.00")
-    assert fone.stock_value == D("512.00")
-    assert fone.expected_profit == D("608.00")
+    assert fone.stock_value == D("520.00")
+    assert fone.expected_profit == D("600.00")
     assert capa.available == 0
     assert list(items)[-1] == "Capa"
     assert check_sale(list(items.values()), "fone", 16).name == "Fone"
@@ -75,6 +77,22 @@ def test_stock_is_purchases_minus_sales_with_average_cost_and_expected_profit():
         check_sale(list(items.values()), "Fone", 17)
     with pytest.raises(StockError, match="não está no estoque"):
         check_sale(list(items.values()), "Mouse", 1)
+
+
+def test_each_sale_costs_what_its_units_cost():
+    """Mesmo produto em duas importações com custos diferentes: nada de média e nenhum centavo sobra."""
+    purchases = [
+        Purchase(2, date(2026, 10, 1), "Boneco", 3, D("100"), order=1),
+        Purchase(3, date(2026, 11, 1), "Boneco", 1, D("80"), order=2, tax=D("20")),
+    ]
+    day, sales, costs = date(2026, 11, 2), [], []
+    for row in range(4):
+        [item] = stock(purchases, sales)
+        costs.append(item.cost_of(1))
+        sales.append(Sale(row, day, "Boneco", 1, costs[-1], D("200")))
+    assert costs[-1] == D("100.00")  # a única da segunda importação, com o imposto dela
+    assert sum(costs) == D("200")
+    assert stock(purchases, sales)[0].lots == ()
 
 
 def test_register_purchase_and_sale_write_the_sheets(tmp_path):
@@ -85,7 +103,7 @@ def test_register_purchase_and_sale_write_the_sheets(tmp_path):
     service.add_import([{"produto": "fone bluetooth", "quantidade": 5, "custo_unitario": "35"}])  # mesma grafia
     sale = service.add_sale("FONE BLUETOOTH", 2, "139,80", note="cliente SP")
     assert sale.product == "Fone  Bluetooth" or sale.product == "Fone Bluetooth"
-    assert sale.cost == D("66.00")  # custo médio 33,00 x 2
+    assert sale.cost == D("64.00")  # 2 x 32,00: o que custaram na primeira importação
     state = service.state()
     assert len(state.purchases) == 2
     assert state.purchases[1].product == state.purchases[0].product
@@ -139,7 +157,7 @@ def test_import_splits_freight_by_unit_and_tax_by_value(tmp_path):
     assert (a.freight, a.tax, a.full_cost) == (D("6.67"), D("80.00"), D("286.67"))  # frete: 2 de 3 unidades
     assert (b.freight, b.tax, b.full_cost) == (D("3.33"), D("20.00"), D("73.33"))  # imposto: 50 de 250 em valor
     items = {i.name: i for i in stock(service.state().purchases, [])}
-    assert (items["A"].unit_cost, items["B"].unit_cost) == (D("143.34"), D("73.33"))
+    assert (items["A"].next_cost, items["B"].next_cost) == (D("143.34"), D("73.33"))
     # lido de volta da planilha: frete e imposto continuam na linha
     assert [(p.freight, p.tax) for p in read_sheet(tmp_path / "estoque.xlsx", STOCK).purchases] == [
         (D("6.67"), D("80.00")),
@@ -160,6 +178,38 @@ def test_product_that_cost_nothing_gets_the_whole_freight_and_tax(tmp_path):
     service.add_import([{"produto": "X", "quantidade": 1, "custo_unitario": "1"}])
     with pytest.raises(InvalidSaleError, match="antes da venda"):
         service.add_sale("X", 1, "10", date(2026, 12, 7), release=date(2026, 12, 1))
+
+
+def test_release_day_can_change_after_the_sale(tmp_path):
+    """O Mercado Pago libera antes quando o produto chega: a data muda e o dinheiro troca de mês."""
+    from conftest import make_client
+
+    client = make_client(tmp_path)
+    api = "/api/mercado-livre"
+    client.post(f"{api}/estoque", json={"itens": [{"produto": "Controle", "quantidade": 2, "custo_unitario": "10"}]})
+    for release in ("2027-01-04", "2027-01-10"):
+        client.post(
+            f"{api}/vendas",
+            json={"produto": "Controle", "recebido": "50", "data": "2026-11-20", "recebimento": release},
+        )
+    sale = next(s for s in client.get(f"{api}/resumo").json()["recent"] if s["paid_on"] == "2027-01-04")
+    body = {"linha": sale["row"], "produto": "Controle"}
+    saved = client.post(f"{api}/recebimento", json={**body, "recebimento": "2026-12-19"})
+    assert saved.status_code == 200
+    assert "19/12/2026" in saved.json()["message"]
+    days = lambda: sorted(s["paid_on"] for s in client.get(f"{api}/resumo").json()["recent"])  # noqa: E731
+    assert days() == ["2026-12-19", "2027-01-10"]  # só a venda escolhida muda
+    # no próprio dia da venda também vale
+    assert client.post(f"{api}/recebimento", json={**body, "recebimento": "2026-11-20"}).status_code == 200
+    assert days() == ["2026-11-20", "2027-01-10"]
+    early = client.post(f"{api}/recebimento", json={**body, "recebimento": "2026-11-19"})
+    assert "antes da venda" in early.json()["error"]["message"]
+    wrong_year = client.post(f"{api}/recebimento", json={**body, "recebimento": "2027-12-19"})
+    assert wrong_year.status_code == 422
+    assert "Confira o ano" in wrong_year.json()["error"]["message"]
+    other = client.post(f"{api}/recebimento", json={**body, "produto": "Capa", "recebimento": "2026-12-19"})
+    assert other.status_code == 422
+    assert "a planilha mudou" in other.json()["error"]["message"]
 
 
 def test_month_view_counts_profit_on_sale_and_money_on_release(tmp_path):
@@ -193,7 +243,7 @@ def test_tax_added_later_is_split_and_summed_into_the_import(tmp_path):
     taxes = {p.product: p.tax for p in service.state().purchases}
     assert taxes == {"A": D("90.00"), "B": D("30.00"), "C": D("0")}
     items = {i.name: i for i in stock(service.state().purchases, [])}
-    assert items["A"].unit_cost == D("403.33")  # 300 + frete 13,33 (1 de 3 unidades) + imposto 90 (pelo valor)
+    assert items["A"].next_cost == D("403.33")  # 300 + frete 13,33 (1 de 3 unidades) + imposto 90 (pelo valor)
     with pytest.raises(InvalidSaleError, match="Não há a importação #9"):
         service.add_tax(9, "10")
     # duas caixas iguais no mesmo dia continuam separadas: o imposto de uma não cai na outra
@@ -220,7 +270,7 @@ def test_api_tax_later(tmp_path):
     assert "Imposto de R$ 120,00 lançado na importação #1" in saved.json()["message"]
     body = client.get("/api/mercado-livre/resumo").json()
     assert body["imports"][0]["tax"] == 120.0
-    assert body["stock"][0]["unit_cost"] == 355.08
+    assert body["stock"][0]["lots"][0]["unit_cost"] == 355.08
 
 
 def test_old_imports_without_number_get_one_on_the_next_import(tmp_path):

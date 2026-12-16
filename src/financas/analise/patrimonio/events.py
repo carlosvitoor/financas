@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import statistics
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -21,6 +21,7 @@ from financas.core.preferences import WEEKDAYS
 from financas.trabalho.api import ADVANCE, PAYROLL
 
 NEAR_DAYS = 3
+ADVANCE_UNTIL = 20  # salário que cai até este dia é o adiantamento; depois, a folha
 
 D = Decimal
 
@@ -48,13 +49,22 @@ def _pay(entry) -> Pay:
 
 
 def merge_announced(projected: list[Event], announced: list[Event]) -> list[Event]:
-    """O que o banco anuncia toma o lugar do previsto: o do mesmo dia (até 3 dias de diferença), senão a folha do mês."""
+    """O que o banco anuncia toma o lugar do previsto: o salário do mesmo dia (até 3 dias de diferença), senão a
+    folha do mês. 13º e outros extras só se o valor também bate: o adiantamento do dia 15 não é o 13º do dia 18."""
     out = list(projected)
     merged = []
     for a in announced:
-        near = [e for e in out if abs((e.day - a.day).days) <= NEAR_DAYS]
+        advance = a.day.day <= ADVANCE_UNTIL
+        near = [
+            e
+            for e in out
+            if abs((e.day - a.day).days) <= NEAR_DAYS
+            and (e.pay is not Pay.EXTRA or abs(e.amount - a.amount) <= a.amount * D("0.02"))
+        ]
         same = near or [
-            e for e in out if (e.day.year, e.day.month) == (a.day.year, a.day.month) and e.pay is Pay.PAYROLL
+            e
+            for e in out
+            if not advance and (e.day.year, e.day.month) == (a.day.year, a.day.month) and e.pay is Pay.PAYROLL
         ]
         if same:
             hit = min(same, key=lambda e: abs((e.day - a.day).days))
@@ -63,12 +73,23 @@ def merge_announced(projected: list[Event], announced: list[Event]) -> list[Even
                 Event(a.day, hit.label, a.amount, a.kind, "anunciado pelo banco como lançamento futuro", hit.pay)
             )
         else:
-            merged.append(a)
+            merged.append(replace(a, label=ADVANCE, pay=Pay.ADVANCE) if advance else a)
     return out + merged
 
 
+def normal_month(ctx, year: int) -> tuple[Decimal, Decimal] | None:
+    """(adiantamento, folha) de um mês sem extras, pelo salário-base: a mesma conta da tela Mês a mês. Um desconto
+    que só aconteceu num mês (coparticipação médica) não se repete nos seguintes."""
+    from financas.trabalho.api import salary_service_with
+
+    try:
+        basis = salary_service_with(ctx, bank_projection=False).report(year).basis
+    except AppError:
+        return None
+    return (basis.advance, basis.folha_net()) if basis else None
+
+
 def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list[Event]:
-    from financas.analise.conferencia.api import salary_statement
     from financas.trabalho.api import present_salary
     from financas.trabalho.api import salary_service as get_service
 
@@ -88,17 +109,9 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
     out = merge_announced(out, announced)
 
     # depois do que os holerites preveem: o salário de um mês normal, nos dias de sempre
-    from financas.analise.conferencia.api import normal_salary
-
-    normal = normal_salary(ctx, after.year)
+    normal = normal_month(ctx, after.year)
     if normal:
-        total = normal[0]
-        advances = [
-            d.amount
-            for d in salary_statement(ctx, after.year).deposits
-            if d.payslip and d.payslip.kind.value == "adiantamento"
-        ]
-        advance = advances[-1] if advances else total * D("0.54")
+        advance, payroll = normal
         covered = {(e.day.year, e.day.month) for e in out}
         month = month_start(after, 1)
         while month <= until:
@@ -107,7 +120,7 @@ def salary_events(ctx, after: date, until: date, announced: list[Event]) -> list
                 pay_day = payday(month.year, month.month, ctx.calendar, ctx.settings.payroll.december_payday)
                 out += [
                     Event(adv_day, ADVANCE, advance, "salário", "valor do mês normal", Pay.ADVANCE),
-                    Event(pay_day, PAYROLL, total - advance, "salário", "valor do mês normal", Pay.PAYROLL),
+                    Event(pay_day, PAYROLL, payroll, "salário", "valor do mês normal", Pay.PAYROLL),
                 ]
             month = month_start(month, 1)
     return [e for e in out if after < e.day <= until]

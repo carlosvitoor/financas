@@ -11,7 +11,20 @@ from financas.settings import Settings
 def test_modules_and_sources(tmp_path):
     client = make_client(tmp_path)
     assert client.get("/api/modules").json() == [
-        {"id": "inicio", "title": "Início", "group": "Início", "page": "/telas/analise/inicio/page.js", "menu": True},
+        {
+            "id": "mes",
+            "title": "Mês a mês",
+            "group": "Início",
+            "page": "/telas/analise/mes/page.js",
+            "menu": True,
+        },
+        {
+            "id": "inicio",
+            "title": "O que fazer com o dinheiro",
+            "group": "Início",
+            "page": "/telas/analise/inicio/page.js",
+            "menu": True,
+        },
         {"id": "gastos", "title": "Mês", "group": "Gastos", "page": "/telas/gastos/gastos/page.js", "menu": True},
         {"id": "cartoes", "title": "Cartões", "group": "Gastos", "page": "/telas/gastos/cartoes/page.js", "menu": True},
         {
@@ -40,13 +53,6 @@ def test_modules_and_sources(tmp_path):
             "title": "Fixas e assinaturas",
             "group": "Contas e assinaturas",
             "page": "/telas/gastos/fixas/page.js",
-            "menu": True,
-        },
-        {
-            "id": "mes",
-            "title": "Calendário",
-            "group": "Contas e assinaturas",
-            "page": "/telas/analise/mes/page.js",
             "menu": True,
         },
         {

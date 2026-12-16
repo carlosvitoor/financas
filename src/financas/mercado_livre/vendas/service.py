@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -28,6 +28,7 @@ from financas.mercado_livre.vendas.sheet import (
     update_cells,
 )
 
+MAX_RELEASE_DAYS = 120  # o Mercado Pago libera em semanas; mais que isso é ano digitado errado
 _LOCK = threading.Lock()  # uma gravação por vez nas planilhas
 
 
@@ -128,7 +129,8 @@ class MercadoLivreService:
         note: str = "",
         release: date | None = None,
     ) -> Sale:
-        """Registra a venda de um produto do estoque. O custo vem do custo médio (com frete e imposto).
+        """Registra a venda de um produto do estoque. O custo é o que as unidades custaram de verdade na importação
+        delas (com frete e imposto), da mais antiga para a mais nova.
 
         release: dia em que o dinheiro libera no Mercado Pago (pode ser depois de hoje).
         """
@@ -141,13 +143,26 @@ class MercadoLivreService:
                 raise InvalidSaleError(str(error)) from None
             if day > self._today:
                 raise InvalidSaleError("A data da venda não pode ser no futuro.")
-            if release and release < day:
-                raise InvalidSaleError("O dinheiro não pode liberar antes da venda.")
+            if release:
+                self._check_release(day, release)
             value = self._money(received, "recebido")
-            cost = ((item.unit_cost or Decimal(0)) * quantity).quantize(Decimal("0.01"))
+            cost = item.cost_of(quantity)
             sale = Sale(0, day, item.name, quantity, cost, value, note.strip(), release if release != day else None)
             self._append(SALES, sale)
             return sale
+
+    def change_release(self, row: int, product: str, release: date) -> Sale:
+        """Muda o dia em que o dinheiro de uma venda libera (o Mercado Pago costuma antecipar na entrega).
+
+        product: confere se a linha ainda é a mesma venda (a planilha pode ter mudado com a tela aberta).
+        """
+        with _LOCK:
+            sale = next((s for s in self.state().sales if s.row == row), None)
+            if sale is None or product_key(sale.product) != product_key(product):
+                raise InvalidSaleError("Não achei essa venda: a planilha mudou. Atualize a tela e tente de novo.")
+            self._check_release(sale.day, release)
+            self._update(SALES, {row: {"release": release}})
+            return replace(sale, release=release)
 
     def add_import(
         self, items: list[dict], freight: str | None = None, tax: str | None = None,
@@ -233,15 +248,15 @@ class MercadoLivreService:
             last += 1
             changes.update({p.row: {"order": last} for p in imp.items})
         if changes:
-            self._update(changes)
+            self._update(STOCK, changes)
         return last + 1
 
-    def _update(self, changes: dict[int, dict[str, object]]) -> None:
+    def _update(self, spec: SheetSpec, changes: dict[int, dict[str, object]]) -> None:
         try:
-            update_cells(self.path(STOCK), STOCK, changes)
+            update_cells(self.path(spec), spec, changes)
         except PermissionError:
             raise InvalidSaleError(
-                f"A planilha {STOCK.file_name} está aberta no Excel. Feche o arquivo e tente de novo."
+                f"A planilha {spec.file_name} está aberta no Excel. Feche o arquivo e tente de novo."
             ) from None
 
     def add_tax(self, number: int, value: str) -> tuple[list[Purchase], Decimal]:
@@ -255,7 +270,7 @@ class MercadoLivreService:
             if not items:
                 raise InvalidSaleError(f"Não há a importação #{number}.")
             parts = split(amount, [p.cost for p in items])
-            self._update({p.row: {"tax": float(p.tax + part)} for p, part in zip(items, parts, strict=True)})
+            self._update(STOCK, {p.row: {"tax": float(p.tax + part)} for p, part in zip(items, parts, strict=True)})
             return items, amount
 
     def _append(self, spec: SheetSpec, record) -> None:
@@ -269,6 +284,15 @@ class MercadoLivreService:
             raise InvalidSaleError(
                 f"A planilha {spec.file_name} está aberta no Excel. Feche o arquivo e tente de novo."
             ) from None
+
+    @staticmethod
+    def _check_release(sold_on: date, release: date) -> None:
+        if release < sold_on:
+            raise InvalidSaleError("O dinheiro não pode liberar antes da venda.")
+        if (release - sold_on).days > MAX_RELEASE_DAYS:
+            raise InvalidSaleError(
+                f"{release:%d/%m/%Y} fica a mais de {MAX_RELEASE_DAYS} dias da venda ({sold_on:%d/%m/%Y}). Confira o ano."
+            )
 
     @staticmethod
     def _money(text: str | None, label: str) -> Decimal:

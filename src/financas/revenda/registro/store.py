@@ -44,6 +44,7 @@ def _sale_row(s: Sale) -> dict:
         "preco_unitario": str(s.unit_price),
         "frete": str(s.freight),
         "observacao": s.note,
+        "pedido": s.order_id,
     }
 
 
@@ -52,8 +53,6 @@ def _supplier_row(s: Supplier) -> dict:
         "id": s.id,
         "nome": s.name,
         "custos_unitarios": [str(c) for c in s.unit_costs],
-        "frete_min": str(s.freight_min),
-        "frete_max": str(s.freight_max),
         "minimo": s.min_units,
         "nomes_pix": list(s.pix_names),
         "observacao": s.note,
@@ -111,6 +110,7 @@ class ResaleStore:
                 Decimal(s["preco_unitario"]),
                 Decimal(s["frete"]),
                 s.get("observacao", ""),
+                s.get("pedido"),
             )
             for s in data[SALES]
         ]
@@ -155,8 +155,6 @@ class ResaleStore:
                 s["id"],
                 s["nome"],
                 tuple(Decimal(c) for c in s.get("custos_unitarios", [])),
-                Decimal(s.get("frete_min", "0")),
-                Decimal(s.get("frete_max", "0")),
                 s.get("minimo", 0),
                 tuple(s.get("nomes_pix", [])),
                 s.get("observacao", ""),

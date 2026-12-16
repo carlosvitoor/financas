@@ -62,19 +62,12 @@ def _money(value: object, label: str) -> Decimal:
 
 
 def check_rule(supplier: Supplier, order: Order) -> None:
-    """O pedido segue a regra do fornecedor: preço por unidade (se ele tem tabela), frete e mínimo."""
+    """O pedido segue a regra do fornecedor: preço por unidade (se ele tem tabela) e mínimo. O frete é o digitado."""
     if supplier.unit_costs:
         wrong = sorted({i.unit_cost for i in order.items} - set(supplier.unit_costs))
         if wrong:
             allowed = " ou ".join(brl(c) for c in supplier.unit_costs)
             raise InvalidRecordError(f"{supplier.name} cobra {allowed} por unidade, não {brl(wrong[0])}.")
-    if not supplier.freight_min <= order.freight <= supplier.freight_max:
-        span = (
-            brl(supplier.freight_min)
-            if supplier.freight_min == supplier.freight_max
-            else f"de {brl(supplier.freight_min)} a {brl(supplier.freight_max)}"
-        )
-        raise InvalidRecordError(f"O frete de {supplier.name} é {span}, não {brl(order.freight)}.")
     if order.units < supplier.min_units:
         raise InvalidRecordError(
             f"O pedido mínimo de {supplier.name} é {supplier.min_units} un. (este tem {order.units})."
@@ -91,14 +84,12 @@ class ResaleService:
         self.store = store
         self.today = today
 
-    def _day(self, day: date | None, *, future: bool = False) -> date:
-        """Venda só até hoje; pedido pode ter data futura (pedido combinado para um dia)."""
-        if day and day > self.today and not future:
-            raise InvalidRecordError("A data não pode ser no futuro.")
+    def _day(self, day: date | None) -> date:
+        """Pode ser futura: pedido ou venda combinada para um dia."""
         return day or self.today
 
     def report(self) -> ResaleReport:
-        return build_report(*self.store.load())
+        return build_report(*self.store.load(), self.today)
 
     def add_order(
         self,
@@ -110,7 +101,7 @@ class ResaleService:
         order_id: int = 0,
     ) -> Order:
         """items: (produto, quantidade, custo por unidade). O fornecedor precisa estar cadastrado e o
-        pedido seguir a regra dele (preço, frete e mínimo). order_id: altera esse pedido."""
+        pedido seguir a regra dele (preço e mínimo). order_id: altera esse pedido."""
         if not items:
             raise InvalidRecordError("Inclua pelo menos um item no pedido.")
         parsed = tuple(
@@ -121,7 +112,7 @@ class ResaleService:
             raise InvalidRecordError("O mesmo custo aparece duas vezes no pedido: junte as quantidades.")
         order = Order(
             order_id,
-            self._day(day, future=True),
+            self._day(day),
             self._supplier(_text(supplier, "fornecedor")).name,
             parsed,
             _money(freight or "0", "frete"),
@@ -152,10 +143,12 @@ class ResaleService:
         day: date | None = None,
         note: str = "",
         sale_id: int = 0,
+        order_id: int | None = None,
     ) -> Sale:
-        """Cliente "Eu": ficou com você. Só a quantidade importa; preço e frete são zero (o custo sai do lucro).
+        """Cliente "Eu": ficou com você. Só a quantidade importa; preço e frete são zero.
 
         O cliente fica com nome e sobrenome (como na linha do Pix). sale_id: altera essa venda.
+        order_id: de qual pedido saiu (None: do mais antigo que ainda tem sobra).
         """
         name = customer_name(_text(customer, "cliente"))
         if is_self(name):
@@ -165,6 +158,8 @@ class ResaleService:
                 raise InvalidRecordError("Informe o preço por unidade.")
             price = _money(unit_price, "preço por unidade")
             charged = DEFAULT_SALE_FREIGHT if freight is None or freight == "" else _money(freight, "frete")
+        if order_id is not None and all(o.id != order_id for o in self.store.load()[0]):
+            raise InvalidRecordError("O pedido escolhido não existe mais. Escolha outro.")
         sale = Sale(
             sale_id,
             self._day(day),
@@ -174,6 +169,7 @@ class ResaleService:
             price,
             charged,
             note.strip(),
+            order_id,
         )
         return self._saved(self.store.save_sale(sale), "Venda")
 
@@ -184,8 +180,6 @@ class ResaleService:
         self,
         name: str,
         unit_costs: str = "",
-        freight_min: object = "",
-        freight_max: object = "",
         min_units: int = 0,
         pix_names: str = "",
         note: str = "",
@@ -199,14 +193,10 @@ class ResaleService:
         if supplier_id and len(others) == len(self.store.suppliers()):
             raise RecordNotFoundError("Fornecedor não encontrado (talvez já tenha sido apagado).")
         costs = tuple(sorted({_money(c, "custo por unidade") for c in _split(unit_costs)}))
-        low = _money(freight_min or "0", "frete mínimo")
-        high = _money(freight_max or "0", "frete máximo") if str(freight_max or "").strip() else low
-        if high < low:
-            raise InvalidRecordError("O frete máximo não pode ser menor que o mínimo.")
         if min_units < 0:
             raise InvalidRecordError("O pedido mínimo não pode ser negativo.")
         pix = tuple(dict.fromkeys(" ".join(n.upper().split()) for n in _split(pix_names)))
-        supplier = Supplier(supplier_id, name, costs, low, high, min_units, pix, note.strip())
+        supplier = Supplier(supplier_id, name, costs, min_units, pix, note.strip())
         return self.store.save_supplier(supplier)
 
     def remove(self, kind: str, record_id: int) -> None:

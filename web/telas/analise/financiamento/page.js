@@ -11,9 +11,11 @@ import {
   disclosure,
   empty,
   list,
+  moneyInput,
   page,
   pageHead,
   panel,
+  readReais,
   rows,
   screen,
   tile,
@@ -102,10 +104,10 @@ function trackTiles(t) {
 }
 
 function simPanel(s, ctx) {
-  const input = h("input", { type: "text", inputmode: "decimal", value: String(s.yearly), style: "width:120px" });
+  const input = moneyInput({ value: Number(s.yearly), style: "width:140px" });
   const apply = button("Simular", () => {
-    const v = Number(input.value.replace(/\./g, "").replace(",", "."));
-    if (Number.isFinite(v) && v >= 0) ctx.setYearly(v);
+    const v = readReais(input.value);
+    if (v != null) ctx.setYearly(v);
   });
   return panel(
     {
@@ -115,7 +117,7 @@ function simPanel(s, ctx) {
     h(
       "div",
       { class: "form-row", style: "justify-content:flex-start;align-items:flex-end;gap:12px;margin-bottom:12px" },
-      h("label", { class: "field" }, "Por ano, do 13º e banco de horas (R$)", input),
+      h("label", { class: "field" }, "Por ano, do 13º e banco de horas", input),
       apply,
     ),
     rows([
@@ -151,7 +153,7 @@ function chart(s) {
 
 function paidPanel(t, ctx) {
   const day = h("input", { type: "date", value: new Date().toISOString().slice(0, 10) });
-  const value = h("input", { type: "text", inputmode: "decimal", placeholder: "8.500,00" });
+  const value = moneyInput({ placeholder: "R$ 8.500,00" });
   const error = h("div");
   const submit = h("button", { class: "btn btn--primary", type: "submit" }, "Registrar");
   const form = h(
@@ -192,7 +194,7 @@ function paidPanel(t, ctx) {
 function contractForm(ctx) {
   const field = (label, input) => h("label", { class: "field" }, label, input);
   const day = h("input", { type: "date" });
-  const amount = h("input", { type: "text", inputmode: "decimal", placeholder: "303.235,36" });
+  const amount = moneyInput({ placeholder: "R$ 303.235,36" });
   const rate = h("input", { type: "text", inputmode: "decimal", placeholder: "10,5", style: "width:80px" });
   const months = h("input", { type: "number", value: "420", style: "width:90px" });
   const error = h("div");

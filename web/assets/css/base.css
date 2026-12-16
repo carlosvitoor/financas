@@ -1334,6 +1334,17 @@ ul.fine {
   min-width: 220px;
 }
 .dt select,
+.dt tr.has-detail td {
+  border-bottom: 0;
+}
+.dt tr.detail td {
+  padding-top: 0;
+}
+.dt tr.detail summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: var(--fs-sm);
+}
 .dt input.cell-input {
   font: inherit;
   font-size: var(--fs-sm);
@@ -1389,18 +1400,8 @@ ul.fine {
 }
 .skeleton > div {
   border-radius: var(--r3);
-  background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.2s infinite;
+  background: var(--surface);
   border: 1px solid var(--border);
-}
-@keyframes shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
 }
 /* arrastar arquivo: camada fixa por cima, sem eventos de mouse (a tela embaixo não é recalculada) */
 .drop-overlay {

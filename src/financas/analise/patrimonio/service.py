@@ -26,6 +26,7 @@ from financas.analise.patrimonio.events import (
     card_events,
     extra_income_events,
     fixed_bill_events,
+    normal_month,
     salary_events,
 )
 from financas.analise.patrimonio.store import Saved, Store
@@ -118,10 +119,8 @@ def build(ctx, today: date) -> Report:
         + bills
         + fixed_bill_events(ctx, account, account_day, until_events, today)
     )
-    from financas.analise.conferencia.api import normal_salary
-
-    normal = normal_salary(ctx, account_day.year)
-    report.normal_salary = normal[0] if normal else D(0)
+    normal = normal_month(ctx, account_day.year)
+    report.normal_salary = sum(normal, D(0)) if normal else D(0)
     events.sort(key=lambda e: (e.day, e.amount < 0))  # no mesmo dia, o que entra vem antes do que sai
     report.cycles = cycles(events, account_now, savings or D(0), account_day, until)
     if report.cycles:

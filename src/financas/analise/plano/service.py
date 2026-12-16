@@ -9,8 +9,10 @@ from decimal import Decimal
 
 from financas.analise.patrimonio.api import (
     Pay,
+    cash_now,
     cash_steps,
     extra_income_events,
+    normal_month,
     salary_events,
     savings_at,
     savings_moves,
@@ -62,16 +64,7 @@ def build(ctx, today: date) -> PlanReport:
     after, until = date(since.year, since.month, 1) - timedelta(days=1), _month_end(last)
     problems: list[str] = []
 
-    salary: dict[str, tuple[date, Decimal]] = {}
-    extras: list[Income] = []
-    events = salary_events(ctx, after, until, []) + extra_income_events(ctx, after, until)
-    for e in events:
-        c = f"{e.day:%Y-%m}"
-        if e.pay is Pay.EXTRA:
-            extras.append(Income(e.day, e.label, e.amount))
-            continue
-        day, net = salary.get(c, (None, D(0)))
-        salary[c] = (e.day if e.pay is Pay.ADVANCE else day, net + e.amount)
+    salary, extras = _incomes(ctx, after, until)
     for c in span:
         day, net = salary.get(c, (None, D(0)))
         if not net:
@@ -85,6 +78,8 @@ def build(ctx, today: date) -> PlanReport:
     report = fixed_expenses(ctx, today)
     fixed = sum((i.monthly for i in report.items if not i.hidden), D(0))
     fixed_by = _fixed_by_month(report.items, span)
+    paid = _already_paid(ctx, report, today)
+    fixed_by = {c: v - paid.get(c, D(0)) for c, v in fixed_by.items()}
     parcels = tuple(Parcel(p.amount, p.ends) for p in report.parcels)
 
     loaded, _ = load_account(ctx)
@@ -124,6 +119,36 @@ def _use_cash_steps(ctx, plan, today: date) -> None:
         plan.months[i] = replace(
             m, cash=tuple(sorted((t for t in moves if f"{t.day:%Y-%m}" == current), key=lambda t: t.day))
         )
+
+
+def _incomes(ctx, after: date, until: date) -> tuple[dict[str, tuple[date | None, Decimal]], list[Income]]:
+    """Salário de cada mês (dia do adiantamento, líquido) e as entradas extras."""
+    salary: dict[str, tuple[date | None, Decimal]] = {}
+    extras: list[Income] = []
+    for e in salary_events(ctx, after, until, []) + extra_income_events(ctx, after, until):
+        c = f"{e.day:%Y-%m}"
+        if e.pay is Pay.EXTRA:
+            extras.append(Income(e.day, e.label, e.amount))
+            continue
+        day, net = salary.get(c, (None, D(0)))
+        salary[c] = (e.day if e.pay is Pay.ADVANCE else day, net + e.amount)
+    normal = normal_month(ctx, after.year)
+    for c, (day, net) in salary.items():
+        if day is None and normal:  # o adiantamento do mês já caiu e saiu da previsão: continua sendo salário dele
+            salary[c] = (None, net + normal[0])
+    return salary, extras
+
+
+def _already_paid(ctx, report, today: date) -> dict[str, Decimal]:
+    """Assinaturas da fatura aberta que você já pagou adiantado: não saem de novo no mês em que ela vence."""
+    out: dict[str, Decimal] = defaultdict(D)
+    for b in cash_now(ctx, today).open_bills:
+        c, origin = f"{b.due:%Y-%m}", f"Cartão {b.bank}"
+        usual = sum((i.monthly for i in report.items if not i.hidden and i.origins and i.origins[0] == origin), D(0))
+        usual += sum((p.amount for p in report.parcels if p.origin == origin and p.ends >= c), D(0))
+        if c > f"{today:%Y-%m}":
+            out[c] += max(usual - b.certain, D(0))
+    return out
 
 
 def _fixed_by_month(items, span) -> dict[str, Decimal]:

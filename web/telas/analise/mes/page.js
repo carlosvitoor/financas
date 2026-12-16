@@ -11,7 +11,9 @@ import { money } from "/assets/js/core/format.js";
 import {
   alert,
   alerts,
+  button,
   cached,
+  dataTable,
   disclosure,
   monthNav,
   page,
@@ -44,6 +46,7 @@ const STATUS = {
   previsto: ["previsto", "projected"],
   "pelo menos": ["pelo menos", "warn"],
 };
+const AHEAD = 6; // meses no quadro, contando o de hoje
 const HAPPENED = ["confirmado", "estimado"];
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const weekday = (iso) => WEEK[new Date(`${iso}T12:00:00`).getDay()].toLowerCase();
@@ -69,10 +72,15 @@ export async function mount(root, { get, path = [] }) {
     view.refresh();
   };
   const view = screen(root, {
-    load: () => fetchMonth(ui.month),
+    load: async () => {
+      const data = await fetchMonth(ui.month);
+      const ahead = data.months.filter((m) => m >= data.today.slice(0, 7)).slice(0, AHEAD);
+      ui.ahead = await Promise.all(ahead.map(fetchMonth)); // o quadro dos próximos meses
+      return data;
+    },
     draw: (data) => {
       prefetch(data);
-      return draw(data, reload, go);
+      return draw(data, reload, go, ui.ahead);
     },
     auto: false, // recarregar sozinho jogaria a página para o topo
   });
@@ -95,7 +103,7 @@ function subtitle(data) {
     : `Hoje, ${ddmm(data.today)}.`;
 }
 
-function draw(data, _refresh, go) {
+function draw(data, _refresh, go, ahead) {
   const balance = new Map(data.balance.map((b) => [b.day, b.balance]));
   const current = data.today.slice(0, 7);
   return page(
@@ -113,6 +121,9 @@ function draw(data, _refresh, go) {
     }),
     alerts(...data.warnings.map((w) => alert(w, "warn"))),
     data.future ? futureTiles(data) : data.month < current ? pastTiles(data) : summaryTiles(data),
+    data.month === current ? movesPanel(data) : null,
+    data.future ? aheadMoves(data) : null,
+    aheadPanel(ahead, data.month, go),
     monthPanel(data, balance),
     billsPanel(data),
   );
@@ -130,11 +141,10 @@ const _firstRed = (data) => data.balance.find((b) => b.day >= data.today && b.ba
 
 /** Mês que ainda vai chegar: sem saldo; só o que já se sabe que entra e sai. */
 function futureTiles(data) {
-  const ins = data.events.filter((e) => e.direction === "entrada");
-  const outs = data.events.filter((e) => e.direction === "saida");
+  const { coming: ins, leaving: outs, total } = monthNumbers(data);
   const bills = outs.filter((e) => e.kind === "fatura");
   const card = bills.reduce((sum, e) => sum + e.amount, 0);
-  const free = data.to_come_in - data.to_go_out;
+  const free = total(ins) - total(outs);
   return tiles(
     tile({
       label: "Sobra do que já está contratado",
@@ -144,12 +154,12 @@ function futureTiles(data) {
     }),
     tile({
       label: "Entra no mês",
-      value: h("span", { class: "pos" }, money(data.to_come_in)),
+      value: h("span", { class: "pos" }, money(total(ins))),
       foot: ins.length ? namesOf(ins) : "nada previsto",
     }),
     tile({
       label: "Contas fixas",
-      value: h("span", { class: "loss" }, money(data.to_go_out - card)),
+      value: h("span", { class: "loss" }, money(total(outs) - card)),
       foot: outs.length > bills.length ? namesOf(outs.filter((e) => e.kind !== "fatura")) : "nada previsto",
     }),
     tile({
@@ -180,22 +190,159 @@ function pastTiles(data) {
   );
 }
 
+/** O mês de hoje em números: o que já aconteceu, o que falta e como termina. O cadastro da Revenda não entra. */
+function monthNumbers(data) {
+  const outside = data.events.filter((e) => e.kind === "revenda");
+  const events = data.events.filter((e) => e.kind !== "revenda");
+  const value = (e) => (e.direction === "entrada" ? e.amount : -e.amount);
+  const total = (list) => list.reduce((sum, e) => sum + e.amount, 0);
+  const pick = (dir, done) => events.filter((e) => e.direction === dir && HAPPENED.includes(e.status) === done);
+  const [came, went, coming, leaving] = [
+    pick("entrada", true),
+    pick("saida", true),
+    pick("entrada", false),
+    pick("saida", false),
+  ];
+  const now =
+    data.today_balance == null
+      ? null
+      : data.today_balance - outside.filter((e) => HAPPENED.includes(e.status)).reduce((sum, e) => sum + value(e), 0);
+  return {
+    came,
+    went,
+    coming,
+    leaving,
+    total,
+    now,
+    end: now == null ? null : now + total(coming) - total(leaving),
+    // o que sobra para fechar a conta: resgates do cofrinho e transferências suas
+    own: now == null ? 0 : now - data.start_balance - total(came) + total(went),
+    outside: outside.length,
+  };
+}
+
 function summaryTiles(data) {
-  const coming = (dir) => data.events.filter((e) => e.direction === dir && !HAPPENED.includes(e.status));
-  const incoming = coming("entrada");
-  const outgoing = coming("saida");
+  const n = monthNumbers(data);
+  const balance = (v) => (v == null ? "-" : h("span", { class: tone(v) }, money(v)));
   return tiles(
     tile({
-      label: "Ainda sai até o fim do mês",
-      value: money(data.to_go_out),
+      label: "Na conta hoje",
+      value: balance(n.now),
       variant: "hero",
-      foot: outgoing.length ? namesOf(outgoing) : "nada mais para pagar",
+      foot:
+        data.statement_until < data.today ? `extrato até ${ddmm(data.statement_until)} + o que já passou da data` : "",
     }),
     tile({
-      label: "Ainda entra até o fim do mês",
-      value: h("span", { class: "pos" }, money(data.to_come_in)),
-      foot: incoming.length ? namesOf(incoming) : "nada previsto",
+      label: "Ainda entra",
+      value: h("span", { class: "pos" }, money(n.total(n.coming))),
+      foot: n.coming.length ? namesOf(n.coming) : "nada previsto",
     }),
+    tile({
+      label: "Ainda sai",
+      value: money(n.total(n.leaving)),
+      foot: n.leaving.length ? namesOf(n.leaving) : "nenhuma conta a vencer neste mês",
+    }),
+    tile({
+      label: `Termina em ${ddmm(data.last)} com`,
+      value: balance(n.end),
+      foot: "se nada for para o cofrinho e nada novo sair da conta",
+    }),
+  );
+}
+
+const moveLine = (label, value, detail) =>
+  h(
+    "li",
+    { class: "day-item" },
+    h("div", {}, h("div", {}, label), detail ? h("div", { class: "fine" }, detail) : null),
+    h("b", { class: value < 0 ? "loss" : "pos" }, `${value < 0 ? "−" : "+"}${money(Math.abs(value))}`),
+  );
+
+const comingLines = (n) =>
+  [...n.coming, ...n.leaving]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map((e) => moveLine(`${ddmm(e.day)} · ${e.label}`, e.direction === "entrada" ? e.amount : -e.amount, e.detail));
+
+const resaleNote = (n) =>
+  n.outside ? h("p", { class: "fine" }, "O que está cadastrado na Revenda não entra nesta previsão.") : null;
+
+/** Mês que ainda vai chegar: tudo que já se sabe, na ordem das datas. */
+function aheadMoves(data) {
+  const n = monthNumbers(data);
+  return panel(
+    { title: "O que entra e o que sai", aside: "só o que já se sabe" },
+    h("ul", { class: "day-list" }, ...comingLines(n)),
+    resaleNote(n),
+  );
+}
+
+/** Um mês por linha, do de hoje em diante; clicar abre o mês. */
+function aheadPanel(months, open, go) {
+  const rows = months.map((data) => {
+    const n = monthNumbers(data);
+    const [came, left] = [n.total(n.came) + n.total(n.coming), n.total(n.went) + n.total(n.leaving)];
+    return { month: data.month, current: !data.future, came, left, free: came - left };
+  });
+  return panel(
+    { title: "Mês a mês", aside: "toque no mês para abrir" },
+    dataTable(
+      [
+        {
+          title: "Mês",
+          render: (m) =>
+            [
+              button(capital(monthName(m.month)), () => go(m.month), { small: true }),
+              m.month === open ? [" ", pill("aberto", "ok")] : null,
+            ].flat(),
+        },
+        { title: "Entra", num: true, render: (m) => money(m.came) },
+        { title: "Sai", num: true, render: (m) => money(m.left) },
+        {
+          title: "Entra − sai",
+          num: true,
+          strong: true,
+          render: (m) => h("span", { class: m.free < 0 ? "loss" : "pos" }, money(m.free)),
+        },
+      ],
+      rows,
+    ),
+    h(
+      "p",
+      { class: "fine" },
+      "O mês de hoje soma o que já aconteceu com o que falta. Nos próximos, do cartão só entram parcelas e assinaturas: o que você comprar até lá diminui a sobra.",
+    ),
+  );
+}
+
+/** O que já aconteceu no mês, resumido, e o que ainda falta, item por item. */
+function movesPanel(data) {
+  const n = monthNumbers(data);
+  const sum = (kind) => n.total(n.went.filter((e) => e.kind === kind));
+  const bills = sum("fatura");
+  const fixed = sum("conta_fixa");
+  const done = [
+    moveLine("Começou o mês com", data.start_balance ?? 0),
+    moveLine("Entrou", n.total(n.came)),
+    moveLine("Faturas dos cartões", -bills),
+    moveLine("Contas fixas", -fixed),
+    moveLine("Outras saídas da conta", -(n.total(n.went) - bills - fixed)),
+    moveLine("Veio do cofrinho (menos transferências suas)", n.own),
+  ];
+  const next = comingLines(n);
+  return h(
+    "div",
+    { class: "cols" },
+    panel(
+      { title: "O que já aconteceu", aside: n.now == null ? "" : `na conta hoje: ${money(n.now)}` },
+      h("ul", { class: "day-list" }, ...done),
+    ),
+    panel(
+      { title: "O que ainda falta", aside: n.end == null ? "" : `termina com: ${money(n.end)}` },
+      next.length
+        ? h("ul", { class: "day-list" }, ...next)
+        : h("p", { class: "fine" }, "Nada mais previsto neste mês."),
+      resaleNote(n),
+    ),
   );
 }
 
@@ -260,7 +407,8 @@ function monthPanel(data, balance) {
 }
 
 const MAX_IN_CELL = 2;
-const isPay = (e) => e.direction === "entrada" && (e.kind !== "conta" || /sal[aá]rio/i.test(e.label));
+const isPay = (e) =>
+  e.kind !== "revenda" && e.direction === "entrada" && (e.kind !== "conta" || /sal[aá]rio/i.test(e.label));
 const PAY_NAMES = {
   13: "13º salário",
   banco_horas: "Hora extra",

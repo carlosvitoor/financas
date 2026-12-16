@@ -43,7 +43,7 @@ export async function mount(root, { get, post, path = [] }) {
     refresh: () => view.refresh(),
     set(patch) {
       Object.assign(ui, patch);
-      view.refresh();
+      view.redraw();
     },
     classify: (p, category) =>
       run(() => post(`${API}/classificar`, { source: p.source, key: p.key, direction: p.direction, category })),

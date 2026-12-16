@@ -19,6 +19,7 @@ import {
   pageHead,
   panel,
   progress,
+  readReais,
   screen,
   tile,
   tiles,
@@ -183,7 +184,7 @@ function capTile(data) {
 
 function goalsPanel(data, act, first) {
   const field = (tipo, label, value, hint) => {
-    const input = moneyInput({ value, label, onEnter: (v) => act.goal(tipo, readMoney(v)) });
+    const input = moneyInput({ value, label, onEnter: (v) => act.goal(tipo, readReais(v)) });
     return h(
       "div",
       { class: "stack stack--tight" },
@@ -191,7 +192,7 @@ function goalsPanel(data, act, first) {
       h("span", { class: "muted" }, hint),
       inline(
         input,
-        button("Salvar", () => act.goal(tipo, readMoney(input.value)), { small: true }),
+        button("Salvar", () => act.goal(tipo, readReais(input.value)), { small: true }),
         value != null ? button("Tirar", () => act.goal(tipo, null), { small: true }) : null,
       ),
     );
@@ -208,15 +209,6 @@ function goalsPanel(data, act, first) {
       field("teto", "Teto do variável", data.goal_cap, "cartão pessoal + Conta corrente; as fixas não entram"),
     ),
   );
-}
-
-/** "1.500,00" -> 1500 (vazio -> null). */
-function readMoney(text) {
-  const clean = String(text ?? "")
-    .replace(/[^\d,.-]/g, "")
-    .replace(/\./g, "")
-    .replace(",", ".");
-  return clean ? Number(clean) : null;
 }
 
 // ---- leituras ---------------------------------------------------------------------------------

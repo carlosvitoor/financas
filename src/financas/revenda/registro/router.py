@@ -33,7 +33,7 @@ def summary(service: ResaleService = Depends(get_service)) -> ResaleSummaryOut:
 @router.post("/fornecedores", response_model=ResaleSavedOut)
 def save_supplier(body: ResaleSupplierIn, service: ResaleService = Depends(get_service)) -> ResaleSavedOut:
     s, renamed = service.save_supplier(
-        body.nome, body.custos_unitarios, body.frete_min, body.frete_max, body.minimo, body.nomes_pix,
+        body.nome, body.custos_unitarios, body.minimo, body.nomes_pix,
         body.observacao, body.id,
     )  # fmt: skip
     if renamed:
@@ -58,11 +58,16 @@ def _save_order(body: ResaleOrderIn, service: ResaleService, order_id: int = 0) 
 def _save_sale(body: ResaleSaleIn, service: ResaleService, sale_id: int = 0) -> ResaleSavedOut:
     s = service.add_sale(
         body.cliente, body.produto, body.quantidade, body.preco_unitario, body.frete, body.data, body.observacao,
-        sale_id,
+        sale_id, body.pedido,
     )  # fmt: skip
     if s.for_me:
-        return ResaleSavedOut(message=f"Registrado: {s.quantity}x {s.product} ficou com você. O custo sai do lucro.")
+        return ResaleSavedOut(message=f"Registrado: {s.quantity}x {s.product} ficou com você.")
     verb = "alterada" if sale_id else "registrada"
+    if s.day > service.today:
+        return ResaleSavedOut(
+            message=f"Venda marcada para {s.day:%d/%m/%Y}: {s.quantity}x {s.product} para {s.customer}, "
+            f"a receber R$ {brl_number(s.received)}."
+        )
     return ResaleSavedOut(
         message=f"Venda {verb}: {s.quantity}x {s.product} para {s.customer}, recebido R$ {brl_number(s.received)}."
     )

@@ -51,14 +51,23 @@ class SaleOut(BaseModel):
     paid_on: date | None = None  # release ou o dia da venda
 
 
+class StockLotOut(BaseModel):
+    """Unidades que restam de uma importação, pelo que custaram."""
+
+    importacao: int | None
+    quantity: int
+    unit_cost: float
+    old: bool  # estoque antigo, já pago
+
+
 class StockItemOut(BaseModel):
     name: str
     bought: int
     sold: int
     available: int
-    unit_cost: float | None
+    lots: list[StockLotOut]  # o que resta, do mais antigo (sai primeiro) para o mais novo
     unit_expected: float | None  # recebido previsto por unidade
-    stock_value: float  # disponível x custo médio
+    stock_value: float  # o que custaram as unidades que restam
     expected_profit: float | None  # lucro previsto do disponível
     last_purchase: date | None
     last_sale: date | None
@@ -160,7 +169,7 @@ class EfficiencyOut(BaseModel):
 class TurnoverOut(BaseModel):
     name: str
     available: int
-    unit_cost: float | None
+    next_cost: float | None  # quanto custou a próxima unidade a sair
     unit_expected: float | None
     stock_value: float
     first_in: date | None
@@ -217,6 +226,12 @@ class SaleIn(BaseModel):
     data: dt.date | None = None
     observacao: str = ""
     recebimento: dt.date | None = None  # dia em que o dinheiro libera (em branco = dia da venda)
+
+
+class ReleaseIn(BaseModel):
+    linha: int  # linha da venda na planilha (SaleOut.row)
+    produto: str  # confere se a linha ainda é a mesma venda
+    recebimento: dt.date  # novo dia em que o dinheiro libera
 
 
 class ImportItemIn(BaseModel):

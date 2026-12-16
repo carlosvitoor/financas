@@ -89,7 +89,9 @@ Fontes (pastas em `config/settings.json → sources`): `timesheets` (data/ponto)
 
 ## Visão geral
 
-### Início — `analise/inicio` · `GET /api/inicio/resumo` (primeira tela do menu)
+### Início — abas "Mês a mês" (`analise/mes`, a primeira tela) e "O que fazer com o dinheiro" (`analise/inicio`, `GET /api/inicio/resumo`)
+- Início não mostra o imóvel nem "quanto dá para gastar" e não pede a fatura aberta: mostra o mês de hoje (na conta,
+  ainda entra, ainda sai, termina com) e o quadro dos próximos meses. O cadastro da Revenda não entra na previsão.
 - **O número que manda no app**: quanto ainda dá para gastar no dia a dia até a véspera do próximo adiantamento
   (dia a dia do Plano de economia - gasto do dia a dia lido no período; gasto do dia a dia = cartões e conta sem
   fixas, parcelas, negócios, cofrinho e pagamento de fatura). Outras telas não devem dar outro número para isso.
@@ -187,9 +189,9 @@ Fontes (pastas em `config/settings.json → sources`): `timesheets` (data/ponto)
   Sem justa causa saca tudo + 40%. INSS por faixas de 2026 (`INSS_BANDS`); no teto vale o da última folha.
 - Fora da conta: seguro-desemprego, saque-aniversário (só citado), outra data de saída.
 
-### Mercado Livre — `mercado_livre/vendas` · `GET /resumo`, `/planilha`, `/modelo`; `POST /vendas`, `/estoque`, `/imposto`, `/planilha`
+### Mercado Livre — `mercado_livre/vendas` · `GET /resumo`, `/planilha`, `/modelo`; `POST /vendas`, `/recebimento`, `/estoque`, `/imposto`, `/planilha`
 - Planilhas `vendas.xlsx` (vendas: custo, recebido já sem tarifas, **Recebimento** = dia em que libera no
-  Mercado Pago) e `estoque.xlsx` (importações; frete e imposto divididos por unidade). Estoque = comprado −
+  Mercado Pago; muda depois em "Mudar data") e `estoque.xlsx` (importações; frete e imposto divididos por unidade). Estoque = comprado −
   vendido.
 - **Estoque antigo** (coluna Antigo = sim; `add_old_stock`): já pago, custo conta zero (não é investimento
   nem valor parado; a venda é lucro inteiro). O custo fica só anotado (`old_unit_paid`). Não é importação.
@@ -198,9 +200,9 @@ Fontes (pastas em `config/settings.json → sources`): `timesheets` (data/ponto)
 
 ### Revenda — `revenda/registro` · `GET /resumo`; `POST/PUT/DELETE /pedidos`, `/vendas`; `POST/DELETE /fornecedores`
 - Itens prontos comprados de fornecedores e revendidos por fora, por formulário (`data/revenda/revenda.json`).
-  Frete de R$ 10 por venda; frete do pedido dividido por unidade. Sem estoque próprio: o que fica com você é
+  Frete de R$ 10 por venda. Lucro = recebido − pago, sem custo médio. Sem estoque próprio: o que fica com você é
   venda ao cliente "Eu" (preço e frete zero).
-- Fornecedores com regra de preço, frete, mínimo e nomes do Pix. Cliente = nome do Pix (nome + sobrenome).
+- Fornecedores com regra de preço, mínimo e nomes do Pix (frete do pedido: o digitado). Cliente = nome do Pix (nome + sobrenome).
 - Publica `resale_payments(ctx)`: venda recebida (entra) e pedido pago (sai), usados pela Conta corrente
   (casar Pix, até 3 dias) e pelo Mês a mês (o que ainda não está no extrato).
 

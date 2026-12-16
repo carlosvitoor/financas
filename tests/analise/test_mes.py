@@ -56,6 +56,7 @@ def fake(monkeypatch):
     monkeypatch.setattr(service, "load_cards", lambda ctx: _ns(statements=[azul, roxo]))
     monkeypatch.setattr(service, "sale_releases", lambda ctx: [])
     monkeypatch.setattr(service, "resale_payments", lambda ctx: [])
+    monkeypatch.setattr(service, "cash_now", lambda ctx, today: _ns(open_bills=[]))
     return loaded
 
 
@@ -188,6 +189,11 @@ def test_future_month_shows_only_what_is_contracted(fake, monkeypatch):
         (26, "Fatura Roxo", D("20"), AT_LEAST),  # só a assinatura: nenhuma parcela no Roxo
         (27, "Hora extra (banco de horas)", D("100"), PLANNED),
     ]
+    # fatura aberta já paga adiantado: vale só o que ainda cai, o mesmo valor do Início e do Plano
+    paid = _ns(bank="Azul", due=date(2027, 2, 1), certain=D("11"))
+    monkeypatch.setattr(service, "cash_now", lambda ctx, today: _ns(open_bills=[paid]))
+    again = service.build(ctx, TODAY, date(2027, 2, 1))
+    assert [e.amount for e in again.events if e.label == "Fatura Azul"] == [D("11")]
     titles = [i.title for i in v.insights]
     assert titles[0] == "Última parcela de 1 compra(s): o cartão alivia R$ 100,00 no mês seguinte"
 

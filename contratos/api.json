@@ -3971,6 +3971,30 @@
         "title": "ReadingOut",
         "type": "object"
       },
+      "ReleaseIn": {
+        "properties": {
+          "linha": {
+            "title": "Linha",
+            "type": "integer"
+          },
+          "produto": {
+            "title": "Produto",
+            "type": "string"
+          },
+          "recebimento": {
+            "format": "date",
+            "title": "Recebimento",
+            "type": "string"
+          }
+        },
+        "required": [
+          "linha",
+          "produto",
+          "recebimento"
+        ],
+        "title": "ReleaseIn",
+        "type": "object"
+      },
       "RenameIn": {
         "properties": {
           "new": {
@@ -4007,10 +4031,6 @@
             "title": "Name",
             "type": "string"
           },
-          "profit": {
-            "title": "Profit",
-            "type": "number"
-          },
           "received": {
             "title": "Received",
             "type": "number"
@@ -4029,7 +4049,6 @@
           "sales",
           "units",
           "received",
-          "profit",
           "last_sale"
         ],
         "title": "ResaleCustomerOut",
@@ -4055,10 +4074,6 @@
       },
       "ResaleMonthOut": {
         "properties": {
-          "for_me_cost": {
-            "title": "For Me Cost",
-            "type": "number"
-          },
           "month": {
             "title": "Month",
             "type": "string"
@@ -4089,7 +4104,6 @@
           "spent",
           "received",
           "profit",
-          "for_me_cost",
           "sales",
           "units"
         ],
@@ -4192,6 +4206,10 @@
             "title": "Day",
             "type": "string"
           },
+          "for_me": {
+            "title": "For Me",
+            "type": "integer"
+          },
           "freight": {
             "title": "Freight",
             "type": "number"
@@ -4207,13 +4225,40 @@
             "title": "Items",
             "type": "array"
           },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
           "note": {
             "title": "Note",
             "type": "string"
           },
+          "profit": {
+            "title": "Profit",
+            "type": "number"
+          },
+          "received": {
+            "title": "Received",
+            "type": "number"
+          },
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleOrderSaleOut"
+            },
+            "title": "Sales",
+            "type": "array"
+          },
+          "sold": {
+            "title": "Sold",
+            "type": "integer"
+          },
           "supplier": {
             "title": "Supplier",
             "type": "string"
+          },
+          "to_receive": {
+            "title": "To Receive",
+            "type": "number"
           },
           "total": {
             "title": "Total",
@@ -4232,24 +4277,65 @@
           "units",
           "freight",
           "total",
-          "note"
+          "note",
+          "sold",
+          "for_me",
+          "left",
+          "received",
+          "to_receive",
+          "profit",
+          "sales"
         ],
         "title": "ResaleOrderOut",
         "type": "object"
       },
+      "ResaleOrderSaleOut": {
+        "description": "Uma venda vista pelo pedido: só as unidades que saíram dele.",
+        "properties": {
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "customer": {
+            "title": "Customer",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "for_me": {
+            "title": "For Me",
+            "type": "boolean"
+          },
+          "received": {
+            "title": "Received",
+            "type": "number"
+          },
+          "sale_id": {
+            "title": "Sale Id",
+            "type": "integer"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sale_id",
+          "day",
+          "customer",
+          "units",
+          "received",
+          "for_me",
+          "chosen"
+        ],
+        "title": "ResaleOrderSaleOut",
+        "type": "object"
+      },
       "ResaleProductOut": {
         "properties": {
-          "avg_price": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Avg Price"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -4265,31 +4351,13 @@
           "sold": {
             "title": "Sold",
             "type": "integer"
-          },
-          "stock_value": {
-            "title": "Stock Value",
-            "type": "number"
-          },
-          "unit_cost": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit Cost"
           }
         },
         "required": [
           "name",
           "ordered",
           "sold",
-          "on_hand",
-          "unit_cost",
-          "avg_price",
-          "stock_value"
+          "on_hand"
         ],
         "title": "ResaleProductOut",
         "type": "object"
@@ -4328,6 +4396,17 @@
             "title": "Observacao",
             "type": "string"
           },
+          "pedido": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pedido"
+          },
           "preco_unitario": {
             "default": "",
             "title": "Preco Unitario",
@@ -4350,12 +4429,39 @@
         "title": "ResaleSaleIn",
         "type": "object"
       },
+      "ResaleSaleOrderOut": {
+        "description": "De qual pedido saíram as unidades de uma venda.",
+        "properties": {
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id",
+          "units",
+          "chosen"
+        ],
+        "title": "ResaleSaleOrderOut",
+        "type": "object"
+      },
       "ResaleSaleOut": {
         "properties": {
-          "cost": {
-            "title": "Cost",
-            "type": "number"
-          },
           "customer": {
             "title": "Customer",
             "type": "string"
@@ -4381,13 +4487,27 @@
             "title": "Note",
             "type": "string"
           },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleSaleOrderOut"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
           "product": {
             "title": "Product",
             "type": "string"
-          },
-          "profit": {
-            "title": "Profit",
-            "type": "number"
           },
           "quantity": {
             "title": "Quantity",
@@ -4400,10 +4520,6 @@
           "unit_price": {
             "title": "Unit Price",
             "type": "number"
-          },
-          "unknown_cost": {
-            "title": "Unknown Cost",
-            "type": "boolean"
           }
         },
         "required": [
@@ -4415,11 +4531,10 @@
           "unit_price",
           "freight",
           "received",
-          "cost",
-          "profit",
-          "unknown_cost",
           "for_me",
-          "note"
+          "note",
+          "order_id",
+          "orders"
         ],
         "title": "ResaleSaleOut",
         "type": "object"
@@ -4541,16 +4656,6 @@
             "title": "Custos Unitarios",
             "type": "string"
           },
-          "frete_max": {
-            "default": "",
-            "title": "Frete Max",
-            "type": "string"
-          },
-          "frete_min": {
-            "default": "",
-            "title": "Frete Min",
-            "type": "string"
-          },
           "id": {
             "default": 0,
             "title": "Id",
@@ -4631,14 +4736,6 @@
       "ResaleSupplierProfileOut": {
         "description": "Fornecedor do cadastro, com os números dos pedidos dele (id 0 = aparece em pedidos, sem cadastro).",
         "properties": {
-          "freight_max": {
-            "title": "Freight Max",
-            "type": "number"
-          },
-          "freight_min": {
-            "title": "Freight Min",
-            "type": "number"
-          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -4698,8 +4795,6 @@
           "id",
           "name",
           "unit_costs",
-          "freight_min",
-          "freight_max",
           "min_units",
           "pix_names",
           "note",
@@ -4713,14 +4808,6 @@
       },
       "ResaleTotalsOut": {
         "properties": {
-          "cash": {
-            "title": "Cash",
-            "type": "number"
-          },
-          "for_me_cost": {
-            "title": "For Me Cost",
-            "type": "number"
-          },
           "for_me_units": {
             "title": "For Me Units",
             "type": "integer"
@@ -4732,17 +4819,6 @@
           "freight_paid": {
             "title": "Freight Paid",
             "type": "number"
-          },
-          "margin_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Margin Pct"
           },
           "on_hand": {
             "title": "On Hand",
@@ -4764,16 +4840,16 @@
             "title": "Sales",
             "type": "integer"
           },
-          "sold_cost": {
-            "title": "Sold Cost",
-            "type": "number"
-          },
           "spent": {
             "title": "Spent",
             "type": "number"
           },
-          "stock_value": {
-            "title": "Stock Value",
+          "to_pay": {
+            "title": "To Pay",
+            "type": "number"
+          },
+          "to_receive": {
+            "title": "To Receive",
             "type": "number"
           },
           "units_ordered": {
@@ -4788,10 +4864,8 @@
         "required": [
           "profit",
           "for_me_units",
-          "for_me_cost",
           "received",
           "freight_charged",
-          "sold_cost",
           "sales",
           "units_sold",
           "orders",
@@ -4799,9 +4873,8 @@
           "spent",
           "freight_paid",
           "on_hand",
-          "stock_value",
-          "cash",
-          "margin_pct"
+          "to_receive",
+          "to_pay"
         ],
         "title": "ResaleTotalsOut",
         "type": "object"
@@ -5763,6 +5836,13 @@
             ],
             "title": "Last Sale"
           },
+          "lots": {
+            "items": {
+              "$ref": "#/components/schemas/StockLotOut"
+            },
+            "title": "Lots",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -5791,17 +5871,6 @@
             "title": "Stock Value",
             "type": "number"
           },
-          "unit_cost": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit Cost"
-          },
           "unit_expected": {
             "anyOf": [
               {
@@ -5819,7 +5888,7 @@
           "bought",
           "sold",
           "available",
-          "unit_cost",
+          "lots",
           "unit_expected",
           "stock_value",
           "expected_profit",
@@ -5827,6 +5896,42 @@
           "last_sale"
         ],
         "title": "StockItemOut",
+        "type": "object"
+      },
+      "StockLotOut": {
+        "description": "Unidades que restam de uma importação, pelo que custaram.",
+        "properties": {
+          "importacao": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importacao"
+          },
+          "old": {
+            "title": "Old",
+            "type": "boolean"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "unit_cost": {
+            "title": "Unit Cost",
+            "type": "number"
+          }
+        },
+        "required": [
+          "importacao",
+          "quantity",
+          "unit_cost",
+          "old"
+        ],
+        "title": "StockLotOut",
         "type": "object"
       },
       "StockTotalsOut": {
@@ -6245,6 +6350,17 @@
             "title": "Name",
             "type": "string"
           },
+          "next_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cost"
+          },
           "share_pct": {
             "anyOf": [
               {
@@ -6259,17 +6375,6 @@
           "stock_value": {
             "title": "Stock Value",
             "type": "number"
-          },
-          "unit_cost": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit Cost"
           },
           "unit_expected": {
             "anyOf": [
@@ -6286,7 +6391,7 @@
         "required": [
           "name",
           "available",
-          "unit_cost",
+          "next_cost",
           "unit_expected",
           "stock_value",
           "first_in",
@@ -9865,6 +9970,47 @@
           }
         },
         "summary": "Upload Sheet",
+        "tags": [
+          "mercado-livre"
+        ]
+      }
+    },
+    "/api/mercado-livre/recebimento": {
+      "post": {
+        "operationId": "change_release_api_mercado_livre_recebimento_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Release",
         "tags": [
           "mercado-livre"
         ]

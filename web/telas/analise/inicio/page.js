@@ -1,8 +1,8 @@
-/** Tela Início: /api/inicio/resumo. Um número que manda (quanto dá para gastar) e o mínimo em volta dele. */
+/** Início · O que fazer com o dinheiro: /api/inicio/resumo. O que guardar e o que deixar na conta em cada entrada. */
 
 import { h } from "/assets/js/core/dom.js";
 import { competence, dateBr, money } from "/assets/js/core/format.js";
-import { button, page, panel, screen } from "/assets/js/core/ui.js";
+import { button, moneyInput, page, panel, readReais, screen } from "/assets/js/core/ui.js";
 
 const WEEKDAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const MONTHS = [
@@ -25,10 +25,6 @@ export async function mount(root, { get, post }) {
     load: () => get("/api/inicio/resumo"),
     draw: (data) =>
       draw(data, {
-        saveBill: async (card, value) => {
-          await post("/api/patrimonio/fatura-aberta", { card, value });
-          await view.refresh();
-        },
         setMonthly: async (name, value) => {
           await post("/api/fixas/valor", { name, value });
           await view.refresh();
@@ -55,8 +51,6 @@ const lower = (c) => competence(c).toLowerCase();
 function draw(data, acts) {
   return page(
     h("p", { class: "fine", style: "margin:0" }, longDate(data.today)),
-    data.spend ? spendHero(data.spend, acts.saveBill) : null,
-    data.home ? homeCard(data.home) : null,
     data.cash.steps.length ? cashTotals(data.cash, data.spend, data.save, data.today) : null,
     data.cash.steps.length ? cashPanel(data.cash, acts) : null,
     data.pending.length
@@ -67,65 +61,6 @@ function draw(data, acts) {
           ),
         )
       : null,
-  );
-}
-
-/** O número que manda: quanto ainda dá para gastar no dia a dia até a véspera do próximo salário. */
-function spendHero(s, saveBill) {
-  const used = s.budget ? Math.min(s.spent / s.budget, 1) : 0;
-  const over = s.left < 0;
-  return h(
-    "section",
-    { class: "panel", style: "padding:var(--s5,28px)" },
-    h(
-      "p",
-      { style: "margin:0;color:var(--muted)" },
-      s.upcoming
-        ? `A partir de ${short(s.start)}, até ${short(s.end)}, você pode gastar`
-        : `Até ${short(s.end)} você ainda pode gastar`,
-    ),
-    h(
-      "div",
-      {
-        style: `font-size:3rem;font-weight:700;line-height:1.1;margin:8px 0;color:${over ? "var(--danger)" : "var(--text)"}`,
-      },
-      money(s.left),
-    ),
-    h(
-      "div",
-      { style: "height:10px;background:var(--border);border-radius:6px;overflow:hidden" },
-      h("div", {
-        style: `height:100%;width:${used * 100}%;background:${over ? "var(--danger)" : "var(--primary)"}`,
-      }),
-    ),
-    h(
-      "p",
-      { class: "fine", style: "margin:8px 0 0" },
-      s.upcoming
-        ? `${money(s.budget)} do salário para o dia a dia${s.card ? `, tudo no ${s.card}` : ""}. Use o benefício primeiro: ele não entra nessa conta.`
-        : `Gastou ${money(s.spent)} de ${money(s.budget)}${s.card ? ` no ${s.card}` : ""}${s.live_day ? ` (fatura aberta em ${short(s.live_day)})` : s.read_until ? ` (lido até ${short(s.read_until)})` : ""}.`,
-    ),
-    s.card ? billForm(s.card, saveBill) : null,
-  );
-}
-
-/** O gasto de agora: quanto a fatura aberta mostra no app do banco. */
-function billForm(card, saveBill) {
-  const input = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00", style: "width:120px" });
-  const apply = button("Atualizar", () => {
-    const v = Number(input.value.replace(/\./g, "").replace(",", "."));
-    if (input.value.trim() && Number.isFinite(v) && v >= 0) saveBill(card, v);
-  });
-  return h(
-    "div",
-    { class: "form-row", style: "justify-content:flex-start;align-items:flex-end;gap:12px;margin-top:16px" },
-    h(
-      "label",
-      { class: "field", style: "flex:0 0 auto" },
-      `Fatura aberta do ${card} agora (como aparece no app)`,
-      input,
-    ),
-    apply,
   );
 }
 
@@ -152,8 +87,9 @@ function byMonth(steps, today) {
 function cashTotals(c, spend, goal, today) {
   const sum = (f) => c.steps.reduce((t, st) => t + f(st), 0);
   const last = c.steps.at(-1).day;
-  const inn = sum((st) => Math.max(st.amount, 0));
-  const out = sum((st) => Math.max(-st.amount, 0));
+  const ahead = (st, value) => (st.day < today ? 0 : Math.max(value, 0)); // o que já passou não "ainda entra"
+  const inn = sum((st) => ahead(st, st.amount));
+  const out = sum((st) => ahead(st, -st.amount));
   const saved = sum((st) => st.save) - sum((st) => st.withdraw);
   return h(
     "div",
@@ -254,24 +190,19 @@ function todoOf(st) {
 
 /** Conta fixa errada: corrigir o valor de todo mês ou dizer que não é fixa. */
 function fixedActions(st, acts) {
-  const input = h("input", {
-    type: "text",
-    inputmode: "decimal",
-    placeholder: money(Math.abs(st.amount)).replace("R$", "").trim(),
-    style: "width:110px",
-  });
+  const input = moneyInput({ placeholder: money(Math.abs(st.amount)), style: "width:140px" });
   const save = button(
     "Salvar valor",
     () => {
-      const v = Number(input.value.replace(/\./g, "").replace(",", "."));
-      if (input.value.trim() && Number.isFinite(v) && v > 0) acts.setMonthly(st.label, v);
+      const v = readReais(input.value);
+      if (v != null && v > 0) acts.setMonthly(st.label, v);
     },
     { small: true },
   );
   return h(
     "div",
     { class: "form-row", style: "justify-content:flex-start;align-items:flex-end;gap:8px;margin-top:8px" },
-    h("label", { class: "field", style: "flex:0 0 auto" }, "Valor de todo mês (R$)", input),
+    h("label", { class: "field", style: "flex:0 0 auto" }, "Valor de todo mês", input),
     save,
     button("Não é conta fixa", () => acts.notFixed(st.fixed_id), { small: true }),
   );
@@ -300,22 +231,5 @@ function stepRow(st, acts) {
       todo ? h("p", { style: "margin:4px 0 0 60px;font-weight:600" }, todo) : null,
     ),
     why(st, acts),
-  );
-}
-
-function homeCard(g) {
-  return panel(
-    { title: "Para o imóvel" },
-    h("div", { class: "tile-value" }, g.now == null ? "-" : money(g.now)),
-    h(
-      "p",
-      { style: "margin:8px 0 0" },
-      g.target == null ? "" : `Seguindo o plano: ${money(g.target)} em ${lower(g.target_month)}.`,
-    ),
-    h(
-      "p",
-      { class: "fine", style: "margin:4px 0 0" },
-      g.savings == null ? "Cofrinho + FGTS, hoje." : `Hoje: cofrinho ${money(g.savings)} + FGTS ${money(g.fgts ?? 0)}.`,
-    ),
   );
 }

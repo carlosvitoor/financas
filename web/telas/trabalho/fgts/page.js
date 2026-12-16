@@ -12,6 +12,7 @@ import {
   disclosure,
   dot,
   empty,
+  moneyInput,
   page,
   pageHead,
   panel,
@@ -162,7 +163,7 @@ function columns(data) {
 }
 
 function informPanel(data, ctx) {
-  const value = h("input", { type: "text", inputmode: "decimal", placeholder: "16.070,83", autocomplete: "off" });
+  const value = moneyInput({ placeholder: "R$ 16.070,83" });
   const day = h("input", { type: "date", value: data.today, max: data.today });
   const error = h("div");
   const submit = button("Salvar saldo", null, { variant: "primary", type: "submit" });

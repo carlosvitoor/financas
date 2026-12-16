@@ -70,13 +70,16 @@ function connect(url) {
   return new Promise((resolve) => socket.addEventListener("open", () => resolve({ send, evaluate, errors, socket })));
 }
 
-async function renderedState(cdp) {
+async function renderedState(cdp, id) {
   const deadline = Date.now() + RENDER_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const state = await cdp.evaluate(`(() => {
       const view = document.getElementById("view");
       const loading = !!view?.querySelector(".skeleton, [aria-busy='true']");
-      return { loading, title: view?.querySelector("h1")?.textContent ?? null, alert: view?.querySelector(".alert")?.textContent ?? null };
+      // a tela anterior fica à vista até a nova estar pronta: só vale quando a tela à vista é a pedida
+      const here = view?.dataset.screen === ${JSON.stringify(id)};
+      const heading = view?.querySelector("h1") ?? view?.querySelector(".page h2, .page p"); // o Início não tem h1
+      return { loading: loading || !here, title: heading?.textContent ?? null, alert: view?.querySelector(".alert")?.textContent ?? null };
     })()`);
     if (state && !state.loading && (state.title || state.alert)) return state;
     await sleep(200);
@@ -92,7 +95,7 @@ async function main() {
   for (const id of screens) {
     cdp.errors.length = 0;
     await cdp.send("Page.navigate", { url: `${base}/#/${id}` });
-    const state = await renderedState(cdp);
+    const state = await renderedState(cdp, id);
     if (!state) failures.push(`${id}: a tela não terminou de desenhar em ${RENDER_TIMEOUT_MS / 1000}s`);
     for (const error of cdp.errors) failures.push(`${id}: ${error}`);
     process.stdout.write(

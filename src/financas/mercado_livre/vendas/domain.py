@@ -104,16 +104,45 @@ def in_period(sales: Sequence[Sale], year: int | None) -> list[Sale]:
 
 
 @dataclass(frozen=True)
+class Lot:
+    """Unidades de um produto que vieram juntas, pelo que custaram de verdade (com frete e imposto)."""
+
+    quantity: int
+    cost: Decimal  # total do lote
+    order: int | None = None  # número da importação
+    old: bool = False  # estoque antigo, já pago (custo zero)
+
+    @property
+    def unit_cost(self) -> Decimal:
+        return (self.cost / self.quantity).quantize(D("0.01"))
+
+    def without(self, units: int) -> Lot:
+        """O que resta do lote depois de vender `units` (o custo vendido + o que resta = o pago, sem sobra)."""
+        sold = (self.cost * units / self.quantity).quantize(D("0.01"))
+        return Lot(self.quantity - units, self.cost - sold, self.order, self.old)
+
+
+def take(lots: Sequence[Lot], units: int) -> list[Lot]:
+    """O que resta dos lotes depois de saírem `units`, sempre do lote mais antigo para o mais novo."""
+    left = []
+    for lot in lots:
+        used = min(units, lot.quantity)
+        units -= used
+        if used < lot.quantity:
+            left.append(lot.without(used))
+    return left
+
+
+@dataclass(frozen=True)
 class StockItem:
     key: str
     name: str
     bought: int
     sold: int
-    bought_cost: Decimal  # total pago em todas as entradas, com frete e imposto
+    lots: tuple[Lot, ...]  # o que ainda está no estoque, do mais antigo para o mais novo
     last_purchase: date | None
     last_sale: date | None
-    expected_units: int = 0  # unidades de entradas que informaram o recebido previsto
-    expected_total: Decimal = D(0)
+    unit_expected: Decimal | None = None  # quanto espera receber do ML por unidade (a última entrada que informou)
     old_units: int = 0  # unidades do estoque antigo (custo zero)
     old_paid: Decimal = D(0)  # quanto o estoque antigo custou, só para consulta
 
@@ -122,9 +151,13 @@ class StockItem:
         return self.bought - self.sold
 
     @property
-    def unit_cost(self) -> Decimal | None:
-        """Custo médio por unidade, com frete e imposto."""
-        return (self.bought_cost / self.bought).quantize(D("0.01")) if self.bought else None
+    def next_cost(self) -> Decimal | None:
+        """Quanto custou a próxima unidade a sair, com frete e imposto."""
+        return self.lots[0].unit_cost if self.lots else None
+
+    def cost_of(self, quantity: int) -> Decimal:
+        """Quanto custaram de verdade as próximas `quantity` unidades a sair."""
+        return self.stock_value - sum((lot.cost for lot in take(self.lots, quantity)), D(0))
 
     @property
     def old_unit_paid(self) -> Decimal | None:
@@ -132,48 +165,41 @@ class StockItem:
         return (self.old_paid / self.old_units).quantize(D("0.01")) if self.old_units else None
 
     @property
-    def unit_expected(self) -> Decimal | None:
-        """Quanto espera receber do ML por unidade (média das entradas que informaram)."""
-        return (self.expected_total / self.expected_units).quantize(D("0.01")) if self.expected_units else None
-
-    @property
     def stock_value(self) -> Decimal:
-        """Dinheiro parado no estoque (disponível x custo médio)."""
-        return max(self.available, 0) * (self.unit_cost or D(0))
+        """Dinheiro parado no estoque (o que custaram as unidades que restam)."""
+        return sum((lot.cost for lot in self.lots), D(0))
 
     @property
     def expected_profit(self) -> Decimal | None:
         """Lucro previsto do que ainda está no estoque."""
-        if self.unit_expected is None or self.unit_cost is None:
+        if self.unit_expected is None:
             return None
-        return max(self.available, 0) * (self.unit_expected - self.unit_cost)
+        return max(self.available, 0) * self.unit_expected - self.stock_value
 
 
 def stock(purchases: Sequence[Purchase], sales: Sequence[Sale]) -> list[StockItem]:
     """Disponível por produto = tudo que entrou - tudo que foi vendido (sempre, sem filtro de ano)."""
     keys: dict[str, str] = {}
     bought: dict[str, int] = {}
-    cost: dict[str, Decimal] = {}
+    lots: dict[str, list[Lot]] = {}
     sold: dict[str, int] = {}
     last_in: dict[str, date] = {}
     last_out: dict[str, date] = {}
-    exp_units: dict[str, int] = {}
-    exp_total: dict[str, Decimal] = {}
+    expected: dict[str, Decimal] = {}
     old_units: dict[str, int] = {}
     old_paid: dict[str, Decimal] = {}
-    for p in purchases:
+    for p in sorted(purchases, key=lambda p: (not p.old, p.day or date.min, p.row)):  # o antigo sai primeiro
         if p.personal:
             continue  # item seu: não é estoque
         k = _key(p.product)
         keys.setdefault(k, p.product)
         bought[k] = bought.get(k, 0) + p.quantity
-        cost[k] = cost.get(k, D(0)) + p.full_cost
+        lots.setdefault(k, []).append(Lot(p.quantity, p.full_cost, p.order, p.old))
         if p.old:
             old_units[k] = old_units.get(k, 0) + p.quantity
             old_paid[k] = old_paid.get(k, D(0)) + p.cost
         if p.received is not None:
-            exp_units[k] = exp_units.get(k, 0) + p.quantity
-            exp_total[k] = exp_total.get(k, D(0)) + p.received
+            expected[k] = (p.received / p.quantity).quantize(D("0.01"))
         if p.day and (k not in last_in or p.day > last_in[k]):
             last_in[k] = p.day
     for s in sales:
@@ -188,11 +214,10 @@ def stock(purchases: Sequence[Purchase], sales: Sequence[Sale]) -> list[StockIte
             keys[k],
             bought.get(k, 0),
             sold.get(k, 0),
-            cost.get(k, D(0)),
+            tuple(take(lots.get(k, []), sold.get(k, 0))),
             last_in.get(k),
             last_out.get(k),
-            exp_units.get(k, 0),
-            exp_total.get(k, D(0)),
+            expected.get(k),
             old_units.get(k, 0),
             old_paid.get(k, D(0)),
         )

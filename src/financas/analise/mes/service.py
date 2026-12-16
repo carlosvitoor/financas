@@ -24,6 +24,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import ROUND_CEILING, Decimal
 
+from financas.analise.patrimonio.api import cash_now
 from financas.core.errors import AppError
 from financas.core.money import brl
 from financas.core.months import START, clamp, month_start, same_day_next_month, span
@@ -332,6 +333,7 @@ class _Builder:
         if report is None:
             return
         key = f"{v.first:%Y-%m}"
+        open_bills = cash_now(self.ctx, v.today).open_bills
         last: dict[str, date] = {}
         for s in load_cards(self.ctx).statements:
             last[s.bank] = max(last.get(s.bank, s.due), s.due)
@@ -340,11 +342,17 @@ class _Builder:
             parcels = [p for p in report.parcels if p.origin == origin and p.ends >= key]
             subs = [f for f in report.items if not f.hidden and f.origins and f.origins[0] == origin]
             amount = sum((p.amount for p in parcels), ZERO) + sum((f.monthly for f in subs), ZERO)
+            opened = next((b for b in open_bills if b.bank == bank and f"{b.due:%Y-%m}" == key), None)
+            paid_ahead = opened is not None and opened.certain < amount
+            if opened is not None:  # a fatura aberta agora: o mesmo valor do Início e do Plano
+                amount = opened.certain
             if not amount:
                 continue
             parts = ([f"{len(parcels)} parcela(s) já comprada(s)"] if parcels else []) + (
                 [f"{len(subs)} assinatura(s)"] if subs else []
             )
+            if paid_ahead:
+                parts = ["só o que ainda cai até fechar (o resto você já pagou)"]
             ending = [p.name for p in parcels if p.ends == key]
             detail = " + ".join(parts) + "; compras novas ainda não entram"
             if ending:

@@ -33,6 +33,7 @@ from financas.mercado_livre.vendas.schemas import (
     ProductOut,
     SaleOut,
     StockItemOut,
+    StockLotOut,
     StockTotalsOut,
     SummaryOut,
     TotalsOut,
@@ -76,7 +77,10 @@ def _stock_item(i: StockItem) -> StockItemOut:
         bought=i.bought,
         sold=i.sold,
         available=i.available,
-        unit_cost=to_float(i.unit_cost),
+        lots=[
+            StockLotOut(importacao=lot.order, quantity=lot.quantity, unit_cost=to_float(lot.unit_cost), old=lot.old)
+            for lot in i.lots
+        ],
         unit_expected=to_float(i.unit_expected),
         stock_value=to_float(i.stock_value),
         expected_profit=to_float(i.expected_profit),
@@ -212,7 +216,7 @@ def _analysis(state: State, found: list[Import], items: list[StockItem], today) 
             TurnoverOut(
                 name=t.item.name,
                 available=t.item.available,
-                unit_cost=to_float(t.item.unit_cost),
+                next_cost=to_float(t.item.next_cost),
                 unit_expected=to_float(t.item.unit_expected),
                 stock_value=to_float(t.item.stock_value),
                 first_in=t.first_in,

@@ -1,7 +1,7 @@
 /**
  * Entradas · Mercado Livre: mês, vendas e estoque (vendas.xlsx + estoque.xlsx).
  * Importação: os produtos entram no estoque com a sua parte do frete e do imposto (proporcional ao custo).
- * Venda: escolhe um produto do estoque; o custo vem do custo médio (com frete e imposto) e baixa o estoque.
+ * Venda: escolhe um produto do estoque; o custo é o que a unidade custou na importação dela.
  * Mês (de dez/2026 em diante): sai a importação no dia da compra; entra o dinheiro da venda no dia em que libera.
  */
 
@@ -19,6 +19,7 @@ import {
   empty,
   field,
   formGrid,
+  moneyInput,
   monthNav,
   page,
   pageHead,
@@ -26,6 +27,8 @@ import {
   pill,
   preview,
   progress,
+  readReais,
+  reais,
   rows,
   screen,
   segmented,
@@ -36,16 +39,6 @@ import {
 
 const API = "/api/mercado-livre";
 const COLORS = { cost: "var(--cat-outros)", profit: "var(--ok)", loss: "var(--danger)" };
-
-/** "89,90" -> 89.9 (mesma regra do servidor, para o resumo ao vivo). */
-function toNumber(text) {
-  let raw = String(text ?? "").replace(/R\$|\s/g, "");
-  if (raw.includes(",")) raw = raw.replace(/\./g, "").replace(",", ".");
-  else if (/^\d{1,3}(\.\d{3})+$/.test(raw)) raw = raw.replace(/\./g, "");
-  const value = Number(raw);
-  return raw && Number.isFinite(value) ? value : null;
-}
-const toInput = (value) => (value == null ? "" : value.toFixed(2).replace(".", ","));
 
 /** Mesma divisão do servidor (domain.split): proporcional aos pesos (quantidade no frete, valor no imposto); tudo zero = partes iguais. */
 function split(total, weights) {
@@ -67,7 +60,7 @@ export async function mount(root, { get, post, send, path = [] }) {
   // links diretos: #/mercado-livre/estoque, #/mercado-livre/vendas/registrar, #/mercado-livre/estoque/entrada
   const section = SECTIONS.includes(path[0]) ? path[0] : "mes";
   const form = path[1] === "registrar" ? "sale" : path[1] === "entrada" ? "purchase" : null;
-  const ui = { section, year: null, month: null, form, preset: null, messages: [], margin: savedMargin() };
+  const ui = { section, year: null, month: null, form, preset: null, messages: [], saved: null, margin: savedMargin() };
   const pickers = Object.fromEntries(
     ["vendas", "estoque"].map((kind) => {
       const input = h("input", { type: "file", accept: ".xlsx", hidden: true });
@@ -93,8 +86,14 @@ export async function mount(root, { get, post, send, path = [] }) {
   const actions = {
     refresh: () => view.refresh(),
     set(patch) {
-      Object.assign(ui, patch);
-      view.refresh();
+      Object.assign(ui, { saved: null }, patch);
+      if ("year" in patch) view.refresh();
+      else view.redraw();
+    },
+    async changeRelease(sale, day) {
+      await post(`${API}/recebimento`, { linha: sale.row, produto: sale.product, recebimento: day });
+      ui.saved = sale.row;
+      await view.refresh();
     },
     say(message, variant = "ok") {
       ui.messages = [alert(message, variant)];
@@ -103,6 +102,7 @@ export async function mount(root, { get, post, send, path = [] }) {
       const result = await post(`${API}/${path}`, body);
       ui.form = null;
       ui.preset = null;
+      ui.saved = null;
       actions.say(result.message);
       await view.refresh();
     },
@@ -149,8 +149,12 @@ function draw(data, ui, act) {
       sub: "Lucro = o que você recebe (já sem tarifas) menos o custo com frete e imposto",
       actions: [
         isSales ? segmented(years, data.year ?? "todos", (y) => act.set({ year: y })) : null,
-        button("Nova importação", () => act.set({ form: "purchase", preset: null })),
-        button("Registrar venda", () => act.set({ form: "sale", preset: null }), { variant: "primary" }),
+        isSales
+          ? button("Registrar venda", () => act.set({ form: "sale", preset: null }), { variant: "primary" })
+          : null,
+        ui.section === "estoque"
+          ? button("Nova importação", () => act.set({ form: "purchase", preset: null }), { variant: "primary" })
+          : null,
       ].filter(Boolean),
     }),
     tabs(
@@ -190,14 +194,30 @@ function draw(data, ui, act) {
 function sectionFor(data, ui, act) {
   if (ui.section === "mes") return cashSection(data, ui, act);
   if (ui.section === "analise") return analysisSection(data, ui, act);
-  return ui.section === "vendas" ? salesSection(data) : stockSection(data, act);
+  return ui.section === "vendas" ? salesSection(data, ui, act) : stockSection(data, act);
 }
 
 // ---- formulários -------------------------------------------------------------------------
 
 function errorBox() {
   const box = h("div", { class: "gap-top" });
-  return { box, show: (message) => box.replaceChildren(alert(message, "error")), clear: () => box.replaceChildren() };
+  const show = (message) => {
+    box.replaceChildren(alert(message, "error"));
+    box.scrollIntoView({ block: "center" }); // não salvou: o motivo nunca fica fora da tela
+  };
+  return { box, show, clear: () => box.replaceChildren() };
+}
+
+/** Quanto custaram as próximas n unidades a sair (da importação mais antiga para a mais nova). */
+function costOf(lots, n) {
+  let left = n;
+  let total = 0;
+  for (const lot of lots) {
+    const used = Math.min(left, lot.quantity);
+    total += used * lot.unit_cost;
+    left -= used;
+  }
+  return total;
 }
 
 function saleForm(data, inStock, ui, act) {
@@ -209,7 +229,7 @@ function saleForm(data, inStock, ui, act) {
         "div",
         { class: "form-actions" },
         button("Cancelar", () => act.set({ form: null })),
-        button("Nova importação", () => act.set({ section: "estoque", form: "purchase" }), { variant: "primary" }),
+        button("Nova importação", () => act.set({ form: "purchase", preset: null }), { variant: "primary" }),
       ),
     );
   }
@@ -221,7 +241,7 @@ function saleForm(data, inStock, ui, act) {
     ),
   );
   const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
-  const received = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
+  const received = moneyInput();
   const day = h("input", { type: "date", value: data.today, max: data.today });
   const release = h("input", { type: "date", min: data.today });
   day.addEventListener("change", () => {
@@ -237,26 +257,20 @@ function saleForm(data, inStock, ui, act) {
     const i = item();
     qty.max = i.available;
     const n = Math.max(1, Number(qty.value) || 1);
-    if (!touched) received.value = i.unit_expected != null ? toInput(i.unit_expected * n) : "";
-    const cost = (i.unit_cost ?? 0) * n;
-    const value = toNumber(received.value);
+    if (!touched) received.value = i.unit_expected != null ? reais(i.unit_expected * n) : "";
+    const cost = costOf(i.lots, n);
+    const value = readReais(received.value);
     summary.replaceChildren(
       h(
         "span",
         {},
         "Custo ",
         h("b", {}, money(cost)),
-        h(
-          "span",
-          { class: "muted" },
-          i.old_units === i.bought
-            ? " (estoque antigo: custo zero, a venda é lucro inteiro)"
-            : ` (médio ${money(i.unit_cost ?? 0)}/un., com frete e imposto)`,
-        ),
+        h("span", { class: "muted" }, i.lots[0]?.old ? " (estoque antigo, já pago)" : " (com frete e imposto)"),
       ),
       value != null
         ? h("span", {}, "Lucro ", h("b", { class: value - cost < 0 ? "loss" : "pos" }, money(value - cost)))
-        : null,
+        : "",
       h("span", { class: "muted" }, `Estoque depois: ${i.available - n} un.`),
     );
   }
@@ -278,7 +292,7 @@ function saleForm(data, inStock, ui, act) {
       [
         field("Produto do estoque", select, { wide: true }),
         field("Quantidade", qty),
-        field("Recebido (R$)", received, { hint: "total da venda, já sem tarifas" }),
+        field("Recebido", received, { hint: "total da venda, já sem tarifas" }),
         field("Data da venda", day),
         field("Dinheiro libera em", release, { hint: "em branco = no dia da venda" }),
         field("Observação", note),
@@ -294,7 +308,7 @@ function saleForm(data, inStock, ui, act) {
     const n = Number(qty.value);
     if (!Number.isInteger(n) || n < 1) return errors.show("Quantidade inválida.");
     if (n > item().available) return errors.show(`Só há ${item().available} unidade(s) de ${item().name}.`);
-    if (toNumber(received.value) == null) return errors.show("Informe quanto você recebeu (ex.: 89,90).");
+    if (readReais(received.value) == null) return errors.show("Informe quanto você recebeu (ex.: 89,90).");
     if (release.value && release.value < day.value) return errors.show("O dinheiro não pode liberar antes da venda.");
     submit.disabled = true;
     try {
@@ -312,7 +326,7 @@ function saleForm(data, inStock, ui, act) {
     }
   });
   update();
-  queueMicrotask(() => qty.focus());
+  queueMicrotask(() => qty.focus({ preventScroll: true }));
   return panel({ title: "Registrar venda", aside: "sai do estoque ao salvar", variant: "form" }, form);
 }
 
@@ -320,8 +334,8 @@ function importForm(data, ui, act) {
   const listId = "ml-produtos";
   const datalist = h("datalist", { id: listId }, ...data.stock.map((i) => h("option", { value: i.name })));
   const lines = h("div", { class: "stack" });
-  const freight = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
-  const tax = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
+  const freight = moneyInput();
+  const tax = moneyInput();
   const day = h("input", { type: "date", value: data.today, max: data.today });
   const note = h("input", { type: "text", placeholder: "fornecedor, rastreio... (opcional)" });
   const summary = preview();
@@ -331,8 +345,8 @@ function importForm(data, ui, act) {
   function addLine(name = "") {
     const product = h("input", { type: "text", list: listId, placeholder: "nome do produto", value: name });
     const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
-    const unitCost = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
-    const unitExpected = h("input", { type: "text", inputmode: "decimal", placeholder: "opcional" });
+    const unitCost = moneyInput();
+    const unitExpected = moneyInput({ placeholder: "opcional" });
     const personal = h("input", { type: "checkbox" });
     const line = { product, qty, unitCost, unitExpected, personal };
     const remove = button(
@@ -349,22 +363,21 @@ function importForm(data, ui, act) {
       { class: "form-grid" },
       field("Produto", product, { wide: true, hint: "escolha um existente ou digite um novo" }),
       field("Quantidade", qty),
-      field("Valor pago por unidade (R$)", unitCost, { hint: "em reais; 0 se veio sem custo" }),
-      field("Recebe por unidade (R$)", unitExpected, { hint: "opcional, já sem tarifas" }),
+      field("Valor pago por unidade", unitCost, { hint: "em reais; 0 se veio sem custo" }),
+      field("Recebe por unidade", unitExpected, { hint: "opcional, já sem tarifas" }),
       field("Pessoal", personal, { hint: "é seu, não é para venda" }),
       h("div", { class: "field" }, " ", remove),
     );
     product.addEventListener("change", () => {
       const known = data.stock.find((i) => i.name.toLowerCase() === product.value.trim().toLowerCase());
-      if (known && !unitExpected.value && known.unit_expected != null)
-        unitExpected.value = toInput(known.unit_expected);
+      if (known && !unitExpected.value && known.unit_expected != null) unitExpected.value = reais(known.unit_expected);
       update();
     });
     for (const input of [qty, unitCost, unitExpected]) input.addEventListener("input", update);
     personal.addEventListener("change", update);
     items.push(line);
     lines.append(line.node);
-    queueMicrotask(() => product.focus());
+    queueMicrotask(() => product.focus({ preventScroll: true }));
     update();
   }
 
@@ -372,7 +385,7 @@ function importForm(data, ui, act) {
     return items.map((l) => ({
       name: l.product.value.trim(),
       qty: Math.max(1, Number(l.qty.value) || 1),
-      unit: toNumber(l.unitCost.value) ?? 0,
+      unit: readReais(l.unitCost.value) ?? 0,
       personal: l.personal.checked,
     }));
   }
@@ -381,10 +394,10 @@ function importForm(data, ui, act) {
     const list = values();
     const weights = list.map((v) => v.unit * v.qty);
     const f = split(
-      toNumber(freight.value) ?? 0,
+      readReais(freight.value) ?? 0,
       list.map((v) => v.qty),
     ); // frete por unidade
-    const t = split(toNumber(tax.value) ?? 0, weights); // imposto pelo valor
+    const t = split(readReais(tax.value) ?? 0, weights); // imposto pelo valor
     const total = weights.reduce((a, b) => a + b, 0) + f.reduce((a, b) => a + b, 0) + t.reduce((a, b) => a + b, 0);
     summary.replaceChildren(
       h("span", {}, "Total da importação ", h("b", {}, money(total))),
@@ -415,8 +428,8 @@ function importForm(data, ui, act) {
     formGrid(
       [
         field("Data da compra", day),
-        field("Frete (R$)", freight, { hint: "total da importação" }),
-        field("Imposto (R$)", tax, { hint: "total da importação" }),
+        field("Frete", freight, { hint: "total da importação" }),
+        field("Imposto", tax, { hint: "total da importação" }),
         field("Observação", note, { wide: true }),
       ],
       [button("Cancelar", () => act.set({ form: null })), submit],
@@ -425,7 +438,7 @@ function importForm(data, ui, act) {
     h(
       "p",
       { class: "fine" },
-      "O frete se divide por unidade (é cobrado por peso, não por valor); o imposto, proporcional ao valor pago, como a Receita cobra. Os dois entram no custo médio.",
+      "O frete se divide por unidade (é cobrado por peso, não por valor); o imposto, proporcional ao valor pago, como a Receita cobra. Os dois entram no custo de cada produto.",
     ),
     errors.box,
   );
@@ -462,12 +475,12 @@ function importForm(data, ui, act) {
 function taxForm(data, ui, act) {
   const found = data.imports.find((i) => i.id === ui.preset);
   if (!found) return null;
-  const value = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
+  const value = moneyInput();
   const summary = preview();
   const errors = errorBox();
   function update() {
     const parts = split(
-      toNumber(value.value) ?? 0,
+      readReais(value.value) ?? 0,
       found.items.map((x) => x.cost),
     );
     summary.replaceChildren(
@@ -487,7 +500,7 @@ function taxForm(data, ui, act) {
     {},
     formGrid(
       [
-        field("Imposto pago (R$)", value, {
+        field("Imposto pago", value, {
           hint: found.tax ? `soma aos ${money(found.tax)} já lançados` : "total da importação",
         }),
       ],
@@ -499,7 +512,7 @@ function taxForm(data, ui, act) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     errors.clear();
-    if (!toNumber(value.value)) return errors.show("Informe quanto pagou de imposto (ex.: 146,51).");
+    if (!readReais(value.value)) return errors.show("Informe quanto pagou de imposto (ex.: 146,51).");
     submit.disabled = true;
     try {
       await act.save("imposto", { importacao: found.id, valor: value.value });
@@ -509,7 +522,7 @@ function taxForm(data, ui, act) {
     }
   });
   update();
-  queueMicrotask(() => value.focus());
+  queueMicrotask(() => value.focus({ preventScroll: true }));
   const names = found.items.map((x) => `${x.quantity}x ${x.product}`).join(" · ");
   return panel(
     { title: `Imposto da importação #${found.id} (${dateBr(found.day)})`, aside: names, variant: "form" },
@@ -517,9 +530,53 @@ function taxForm(data, ui, act) {
     h(
       "p",
       { class: "fine" },
-      "Divide entre os produtos da importação proporcionalmente ao valor pago (como a Receita cobra) e entra no custo médio.",
+      "Divide entre os produtos da importação proporcionalmente ao valor pago (como a Receita cobra) e entra no custo de cada um.",
     ),
   );
+}
+
+/**
+ * Quando o dinheiro da venda cai, com "Mudar data" na própria linha: o campo abre no lugar da etiqueta,
+ * sem redesenhar a tela. Salvar atualiza os números e marca a linha.
+ */
+function releaseCell(sale, data, ui, act) {
+  const day = sale.paid_on ?? sale.day;
+  const label = day.slice(0, 4) === data.today.slice(0, 4) ? dayMonth(day) : dateBr(day); // outro ano: mostra o ano
+  const cell = h("div", { class: "inline" });
+  const closed = [
+    day > data.today ? pill(`libera ${label}`, "projected") : pill(`liberou ${label}`, "ok"),
+    button("Mudar data", edit, { small: true }),
+    ui.saved === sale.row ? pill("salvo", "ok") : null,
+  ].filter(Boolean);
+  const close = () => {
+    cell.replaceChildren(...closed);
+    closed[1].focus({ preventScroll: true });
+  };
+  function edit() {
+    const input = h("input", { type: "date", min: sale.day, value: day, "aria-label": "Dinheiro libera em" });
+    const errors = errorBox();
+    const save = button("Salvar", submit, { small: true, variant: "primary" });
+    async function submit() {
+      errors.clear();
+      if (!input.value) return errors.show("Escolha o dia.");
+      save.disabled = true;
+      try {
+        await act.changeRelease(sale, input.value);
+      } catch (error) {
+        errors.show(error.message);
+        save.disabled = false;
+      }
+    }
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") submit();
+      if (event.key === "Escape") close();
+    });
+    const controls = h("span", { class: "confirm" }, input, save, button("Cancelar", close, { small: true }));
+    cell.replaceChildren(controls, errors.box);
+    input.focus({ preventScroll: true });
+  }
+  cell.append(...closed);
+  return cell;
 }
 
 /** O que impede salvar a importação (ou null). */
@@ -529,7 +586,7 @@ function importProblem(list) {
   for (const { l, name, n } of list) {
     if (!name) return "Informe o nome de todos os produtos.";
     if (!Number.isInteger(n) || n < 1) return `${name}: quantidade inválida.`;
-    if (l.unitCost.value && toNumber(l.unitCost.value) == null) return `${name}: valor inválido (ex.: 35,00).`;
+    if (l.unitCost.value && readReais(l.unitCost.value) == null) return `${name}: valor inválido (ex.: 35,00).`;
   }
   return null;
 }
@@ -587,7 +644,7 @@ function priceTable(list, ui, act) {
     act.set({ margin: value });
   });
   const control = h("label", { class: "form-row" }, "Margem-alvo ", input, " % sobre o custo");
-  const expectedMargin = (t) => (t.unit_expected != null && t.unit_cost ? t.unit_expected / t.unit_cost - 1 : null);
+  const expectedMargin = (t) => (t.unit_expected != null && t.next_cost ? t.unit_expected / t.next_cost - 1 : null);
   return panel(
     { title: "Preço mínimo e giro", aside: control },
     dataTable(
@@ -602,14 +659,14 @@ function priceTable(list, ui, act) {
         {
           title: "Empata em",
           num: true,
-          render: (t) => (t.unit_cost != null ? money(t.unit_cost) : "-"),
+          render: (t) => (t.next_cost != null ? money(t.next_cost) : "-"),
           muted: () => true,
         },
         {
           title: `Receber p/ ${ui.margin}%`,
           num: true,
           strong: true,
-          render: (t) => (t.unit_cost != null ? money(t.unit_cost * (1 + m)) : "-"),
+          render: (t) => (t.next_cost != null ? money(t.next_cost * (1 + m)) : "-"),
         },
         {
           title: "Previsto",
@@ -628,7 +685,7 @@ function priceTable(list, ui, act) {
     h(
       "p",
       { class: "fine" },
-      "Valores por unidade, em recebido líquido (já sem as tarifas do Mercado Livre). Empata em = custo médio com frete e imposto. Produtos sem imposto lançado ainda vão subir.",
+      "Valores por unidade, em recebido líquido (já sem as tarifas do Mercado Livre). Empata em = quanto a próxima unidade a vender custou, com frete e imposto. Produtos sem imposto lançado ainda vão subir.",
     ),
   );
 }
@@ -722,10 +779,7 @@ function cashSection(data, ui, act) {
           },
           {
             title: "Dinheiro",
-            render: (v) =>
-              future(v.paid_on)
-                ? pill(`libera ${dayMonth(v.paid_on)}`, "projected")
-                : pill(`liberou ${dayMonth(v.paid_on)}`, "ok"),
+            render: (v) => releaseCell(v, data, ui, act),
           },
         ],
         chosen.sales,
@@ -865,7 +919,7 @@ function importsTable(list, act) {
 
 // ---- seção Vendas ------------------------------------------------------------------------
 
-function salesSection(data) {
+function salesSection(data, ui, act) {
   const t = data.totals;
   const period = data.year ? String(data.year) : "todo o período";
   if (!t.sales)
@@ -890,9 +944,9 @@ function salesSection(data) {
       tile({ label: "Recebido", value: money(t.received), foot: `já sem tarifas · ${t.sales} venda(s)` }),
       tile({ label: "Custo dos produtos", value: money(t.cost), foot: `${t.units} unidade(s) vendida(s)` }),
       tile({
-        label: "Lucro médio por venda",
-        value: money(t.avg_profit ?? 0),
-        foot: best ? `melhor mês: ${competence(best.month)} (${money(best.profit)})` : "",
+        label: "Melhor mês",
+        value: best ? competence(best.month) : "-",
+        foot: best ? `lucro de ${money(best.profit)}` : "",
       }),
     ),
     panel(
@@ -946,7 +1000,7 @@ function salesSection(data) {
                 ? [pill("prejuízo", "warn"), " ", h("span", { class: "loss" }, money(s.profit))]
                 : money(s.profit),
           },
-          { title: "Libera em", render: (s) => dateBr(s.paid_on ?? s.day), muted: () => true },
+          { title: "Dinheiro", render: (s) => releaseCell(s, data, ui, act) },
         ],
         data.recent,
       ),
@@ -981,12 +1035,30 @@ function availability(i) {
   return h("b", {}, String(i.available));
 }
 
-/** Custo médio; o estoque antigo (já pago) conta zero e mostra o que custou só como anotação. */
-function averageCost(i) {
-  if (!i.old_units) return i.unit_cost != null ? money(i.unit_cost) : "-";
-  const note = i.old_unit_paid ? `antigo: pago ${money(i.old_unit_paid)}/un.` : "estoque antigo";
-  const paid = h("div", { class: "muted fine" }, note);
-  return h("div", {}, i.old_units === i.bought ? "zero" : money(i.unit_cost), paid);
+/** Quanto custou cada unidade que está no estoque; se as importações custaram diferente, uma linha para cada. */
+function realCost(i) {
+  const bought = i.lots.filter((lot) => !lot.old);
+  const same = new Set(bought.map((lot) => lot.unit_cost)).size === 1;
+  const lines = same
+    ? [h("div", {}, money(bought[0].unit_cost))]
+    : bought.map((lot) =>
+        h(
+          "div",
+          {},
+          money(lot.unit_cost),
+          " ",
+          h("span", { class: "muted fine" }, `${lot.quantity} un. da #${lot.importacao}`),
+        ),
+      );
+  const old = i.lots.some((lot) => lot.old)
+    ? h(
+        "div",
+        { class: "muted fine" },
+        i.old_unit_paid ? `antigo: pago ${money(i.old_unit_paid)}/un.` : "antigo, já pago",
+      )
+    : null;
+  const all = [...lines, old].filter(Boolean);
+  return all.length ? h("div", {}, ...all) : "-";
 }
 
 function stockSection(data, act) {
@@ -1005,7 +1077,7 @@ function stockSection(data, act) {
         variant: "hero",
         foot: `${t.products} produto(s) disponível(is)`,
       }),
-      tile({ label: "Dinheiro parado", value: money(t.value), foot: "disponível x custo médio" }),
+      tile({ label: "Dinheiro parado", value: money(t.value), foot: "o que você pagou no que ainda não vendeu" }),
       tile({
         label: "Lucro previsto do estoque",
         value: t.expected_profit != null ? h("span", { class: "pos" }, money(t.expected_profit)) : "-",
@@ -1021,14 +1093,14 @@ function stockSection(data, act) {
       }),
     ),
     panel(
-      { title: "Produtos no estoque", aside: "disponível = entradas - vendas · custo médio com frete e imposto" },
+      { title: "Produtos no estoque", aside: "disponível = entradas - vendas · custo com frete e imposto" },
       dataTable(
         [
           { title: "Produto", render: (i) => i.name },
           { title: "Disponível", num: true, render: availability },
           { title: "Entrou", num: true, render: (i) => i.bought, muted: () => true },
           { title: "Vendido", num: true, render: (i) => i.sold, muted: () => true },
-          { title: "Custo médio", num: true, render: averageCost }, // com frete e imposto; estoque antigo conta zero
+          { title: "Custou (un.)", num: true, render: realCost },
           {
             title: "Recebe/un.",
             num: true,
@@ -1047,7 +1119,7 @@ function stockSection(data, act) {
             num: true,
             render: (i) =>
               i.available > 0
-                ? button("Vender", () => act.set({ section: "vendas", form: "sale", preset: i.name }), { small: true })
+                ? button("Vender", () => act.set({ form: "sale", preset: i.name }), { small: true })
                 : button("Repor", () => act.set({ form: "purchase", preset: i.name }), { small: true }),
           },
         ],

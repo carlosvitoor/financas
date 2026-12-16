@@ -38,35 +38,100 @@ export const loading = () =>
     h("div", { style: "height:280px" }),
   );
 
+const OPENING_MS = 180;
+const SCROLL_GAP = 16;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const scrollBehavior = () => (calm() ? "auto" : "smooth");
+/** Blocos recolhíveis pelo título: para continuarem abertos depois de redesenhar. */
+const foldKey = (details) => details.querySelector("summary")?.firstChild?.textContent;
+
+/** Formulário que acabou de abrir: cresce no lugar (só a altura, sem camada da placa de vídeo) e fica à vista. */
+function reveal(form) {
+  if (!calm()) {
+    const full = `${form.offsetHeight}px`;
+    form.animate(
+      [
+        { height: "0px", overflow: "hidden" },
+        { height: full, overflow: "hidden" },
+      ],
+      {
+        duration: OPENING_MS,
+        easing: "ease-out",
+      },
+    );
+  }
+  const top = form.getBoundingClientRect().top;
+  if (top < 0 || top > innerHeight / 2) scrollTo({ top: scrollY + top - SCROLL_GAP, behavior: scrollBehavior() });
+}
+
 /**
  * Ciclo padrão de tela: carrega, desenha, atualiza a cada minuto e ao voltar para a aba.
- * load() -> dados; draw(dados) -> Node. Devolve { refresh, dispose }.
+ * load() -> dados; draw(dados) -> Node. Devolve { refresh, redraw, dispose }.
+ * - refresh(): busca no servidor. A tela de antes fica à vista até a nova estar pronta (nunca fica em branco).
+ * - redraw(): redesenha na hora com os dados que já tem. Use para abrir formulário, trocar de aba, filtrar.
  * Telas com formulário usam auto: false, para não apagar o que está sendo digitado.
  */
 export function screen(root, { load, draw, everyMs = 60_000, auto = true }) {
   const view = h("div");
   root.append(view);
   view.append(loading());
-  let busy = false;
-  async function refresh(data) {
-    if (busy && !data) return;
-    busy = true;
-    try {
-      clear(view).append(draw(data ?? (await load())));
-    } catch (error) {
-      clear(view).append(page(alert(error.message, "error")));
-    } finally {
-      busy = false;
+  let last; // dados desenhados por último
+  let turn = 0; // só o pedido mais novo desenha
+  let before = null; // rolagem de antes de abrir o formulário, para voltar ao cancelar
+
+  function show(node) {
+    const open = new Set([...view.querySelectorAll("details[open]")].map(foldKey));
+    const hadForm = view.querySelector(".panel--form");
+    const position = scrollY;
+    view.replaceChildren(node);
+    for (const details of view.querySelectorAll("details")) if (open.has(foldKey(details))) details.open = true;
+    const form = view.querySelector(".panel--form");
+    if (form && !hadForm && view.isConnected) {
+      before = position;
+      reveal(form);
+    } else if (!form && hadForm && before != null) {
+      // salvou: fica onde está a confirmação; cancelou: volta para onde estava
+      if (!view.querySelector(".alert--ok")) scrollTo({ top: before, behavior: scrollBehavior() });
+      before = null;
     }
   }
-  const onVisible = () => !document.hidden && refresh();
-  if (auto) document.addEventListener("visibilitychange", onVisible);
-  const timer = auto && everyMs ? setInterval(refresh, everyMs) : null;
+
+  async function refresh(data) {
+    turn += 1;
+    const mine = turn;
+    try {
+      const fresh = data ?? (await load());
+      if (mine !== turn) return;
+      last = fresh;
+      show(draw(fresh));
+    } catch (error) {
+      if (mine === turn) show(page(alert(error.message, "error")));
+    }
+  }
+
+  function redraw() {
+    if (last === undefined) return refresh();
+    return refresh(last);
+  }
+
+  /** Atualização sozinha: não mexe na tela se nada mudou nem se a pessoa está digitando. */
+  async function quietRefresh() {
+    const typing = () => view.contains(document.activeElement) && document.activeElement.matches("input, select");
+    if (document.hidden || typing()) return;
+    const mine = turn;
+    const fresh = await load().catch(() => null); // falhou: a tela de antes continua valendo
+    if (!fresh || mine !== turn || typing() || JSON.stringify(fresh) === JSON.stringify(last)) return;
+    await refresh(fresh);
+  }
+  if (auto) document.addEventListener("visibilitychange", quietRefresh);
+  const timer = auto && everyMs ? setInterval(quietRefresh, everyMs) : null;
   return {
     refresh,
+    redraw,
     dispose() {
+      turn += 1; // resposta que chegar depois não desenha mais
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", quietRefresh);
     },
   };
 }
@@ -224,7 +289,7 @@ export function disclosure({ title, aside, reload = false }, content) {
  * columns: [{ title, render(row), num?: bool (alinha à direita), strong?, muted?(row) }]
  * footer: linha de total opcional (um objeto como as linhas, renderizado com as mesmas colunas).
  */
-export function dataTable(columns, rows, { emptyText = "Nada a mostrar.", footer } = {}) {
+export function dataTable(columns, rows, { emptyText = "Nada a mostrar.", footer, detail } = {}) {
   if (!rows.length) return empty(emptyText);
   const cls = (c, row) => [c.num && "num", c.strong && "strong", c.muted?.(row) && "muted"].filter(Boolean).join(" ");
   return h(
@@ -237,7 +302,17 @@ export function dataTable(columns, rows, { emptyText = "Nada a mostrar.", footer
       h(
         "tbody",
         {},
-        ...rows.map((row) => h("tr", {}, ...columns.map((c) => h("td", { class: cls(c, row) }, c.render(row))))),
+        ...rows.flatMap((row) => {
+          const more = detail?.(row); // linha extra embaixo, na largura toda
+          return [
+            h(
+              "tr",
+              { class: more ? "has-detail" : "" },
+              ...columns.map((c) => h("td", { class: cls(c, row) }, c.render(row))),
+            ),
+            more ? h("tr", { class: "detail" }, h("td", { colspan: columns.length }, more)) : null,
+          ].filter(Boolean);
+        }),
       ),
       footer
         ? h("tfoot", {}, h("tr", {}, ...columns.map((c) => h("td", { class: c.num ? "num" : "" }, c.render(footer)))))
@@ -367,18 +442,45 @@ export function groupedSelect(
 /** Linha de controles lado a lado (campo + botão, filtros...), com espaço e alinhamento padrão. */
 export const inline = (...children) => h("div", { class: "inline" }, ...children.flat());
 
+/** "R$ 1.234,56" -> 1234.56; null se não é um valor (mesma regra do servidor). */
+export function readReais(text) {
+  let raw = String(text ?? "").replace(/R\$|\s/g, "");
+  if (raw.includes(",")) raw = raw.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(raw)) raw = raw.replace(/\./g, "");
+  const value = Number(raw);
+  return raw && Number.isFinite(value) ? value : null;
+}
+
+/** 1234.5 -> "R$ 1.234,50" (para pôr num campo de valor); sem valor, vazio. */
+export const reais = (value) =>
+  value == null ? "" : `R$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 /**
- * Campo de valor em reais (aceita "1.234,56"). Enter chama onEnter.
- * size: "md" (padrão, 9rem) | "sm" (5rem, para porcentagem e números curtos).
+ * Campo de valor em reais, igual em todas as telas: o "R$" aparece ao digitar e, ao sair do campo, "35" vira
+ * "R$ 35,00". Leia com readReais(campo.value); o servidor também entende o texto. Enter chama onEnter.
  */
-export function moneyInput({ value = null, placeholder = "0,00", label, size = "md", onEnter } = {}) {
+export function moneyInput({ value = null, placeholder = "R$ 0,00", label, style, onEnter } = {}) {
   const input = h("input", {
-    class: `input--${size}`,
+    class: "input--md",
     type: "text",
     inputmode: "decimal",
+    autocomplete: "off",
     placeholder,
-    value: value == null ? "" : String(value).replace(".", ","),
-    "aria-label": label ?? placeholder,
+    style,
+    value: reais(value),
+    "aria-label": label,
+  });
+  input.addEventListener("focus", () => input.select());
+  input.addEventListener("input", () => {
+    const after = input.value.length - input.selectionEnd; // o cursor continua no mesmo lugar
+    const typed = input.value.replace(/[^\d.,]/g, "");
+    input.value = typed ? `R$ ${typed}` : "";
+    const at = Math.max(0, input.value.length - after);
+    input.setSelectionRange(at, at);
+  });
+  input.addEventListener("blur", () => {
+    const number = readReais(input.value);
+    if (number != null) input.value = reais(number);
   });
   if (onEnter) input.addEventListener("keydown", (e) => e.key === "Enter" && onEnter(input.value.trim()));
   return input;

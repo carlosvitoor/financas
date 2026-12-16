@@ -33,7 +33,7 @@ from financas.trabalho.api import SALARIO_SPEC as SALARIO
 
 # Menu: cada área é um item; as telas dela viram abas, nesta ordem, com o nome da aba.
 _MENU = (
-    ("Início", ((INICIO, "Início"),)),
+    ("Início", ((MES, "Mês a mês"), (INICIO, "O que fazer com o dinheiro"))),
     (
         "Gastos",
         (
@@ -46,7 +46,7 @@ _MENU = (
     ),
     (
         "Contas e assinaturas",
-        ((FIXAS, "Fixas e assinaturas"), (MES, "Calendário"), (BENEFICIOS, "Cartão de benefícios")),
+        ((FIXAS, "Fixas e assinaturas"), (BENEFICIOS, "Cartão de benefícios")),
     ),
     (
         "Meta do imóvel",

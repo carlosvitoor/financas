@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
 from financas.analise.patrimonio.cash import Flow, Step, plan_cash
 from financas.analise.patrimonio.cycles import Event, Pay
-from financas.analise.patrimonio.events import OpenBill, extra_income_events, salary_events
+from financas.analise.patrimonio.events import OpenBill, extra_income_events, normal_month, salary_events
 from financas.analise.patrimonio.service import build as _build
 from financas.analise.patrimonio.service import open_bill_readings, save_open_bill
 from financas.core.snapshot import remembered
@@ -36,11 +36,12 @@ def savings_at(ctx, today: date, day: date) -> tuple[Decimal, date | None] | Non
 
 @dataclass(frozen=True)
 class CashNow:
-    account: Decimal  # saldo da conta pelo extrato mais recente
+    account: Decimal  # saldo de hoje: o do extrato mais recente e o que já passou da data depois dele
     savings: Decimal | None  # cofrinho
     events: list[Event]  # entradas e contas certas de hoje em diante
     open_bills: list[OpenBill]  # a fatura aberta de cada cartão
     fgts: Decimal | None = None  # FGTS de hoje
+    unread: list[Event] = field(default_factory=list)  # já passou da data, mas o extrato ainda não chegou
 
 
 @remembered("caixa")
@@ -49,7 +50,9 @@ def cash_now(ctx, today: date) -> CashNow:
     r = build(ctx, today)
     events = [e for c in r.cycles for e in (*c.salary, *c.extras, *c.bills)]
     ahead = sorted((e for e in events if e.day >= today), key=lambda e: (e.day, e.amount < 0))
-    return CashNow(r.account or Decimal(0), r.savings, ahead, list(r.open_bills), r.fgts)
+    unread = sorted((e for e in events if e.day < today), key=lambda e: (e.day, e.amount < 0))
+    account = (r.account or Decimal(0)) + sum((e.amount for e in unread), Decimal(0))
+    return CashNow(account, r.savings, ahead, list(r.open_bills), r.fgts, unread)
 
 
 def _fixed_info(ctx, today: date) -> dict[str, dict]:
@@ -73,7 +76,7 @@ def _flows(ctx, cash: CashNow, today: date) -> list[Flow]:
     until = advances[0] - timedelta(days=1) if advances else today + timedelta(days=45)
     fixed = _fixed_info(ctx, today)
     out = []
-    for e in cash.events:
+    for e in (*cash.unread, *cash.events):
         if e.day > until:
             break
         extra = fixed.get(e.label, {}) if e.kind == "conta fixa" else {}
@@ -87,7 +90,8 @@ def cash_steps(ctx, today: date) -> tuple[CashNow, list[Step]]:
     """O dinheiro de agora e o que fazer com cada entrada até a véspera do primeiro adiantamento depois de 3
     semanas. A mesma lista para o Início e para o Plano (mês de hoje)."""
     cash = cash_now(ctx, today)
-    return cash, plan_cash(cash.account, _flows(ctx, cash, today))
+    statement = cash.account - sum((e.amount for e in cash.unread), Decimal(0))  # o que passou entra como passo
+    return cash, plan_cash(statement, _flows(ctx, cash, today))
 
 
 def upcoming(ctx, today: date) -> list[Event]:
@@ -105,6 +109,7 @@ __all__ = [
     "cash_now",
     "cash_steps",
     "extra_income_events",
+    "normal_month",
     "open_bill_readings",
     "salary_events",
     "save_open_bill",
