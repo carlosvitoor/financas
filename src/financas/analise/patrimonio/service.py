@@ -5,7 +5,8 @@
 - FGTS: o saldo estimado da aba FGTS (não dá para sacar quando quiser; fica à parte do "disponível").
 - Caixa pelo calendário do salário, nos próximos 3 meses, só com o certo (eventos: events.py; cálculo: cycles.py):
   entradas: salário anunciado pelo banco, holerites previstos (adiantamento, 13º, folha) e, depois deles,
-            o salário de um mês normal nos dias de sempre;
+            o salário de um mês normal nos dias de sempre; extras certos: hora extra já batida que cai no
+            ano seguinte e vendas do Mercado Livre já feitas (no dia em que liberam);
   saídas:   faturas já fechadas no vencimento; das próximas faturas, só parcelas já contratadas e
             assinaturas; contas fixas da conta (aluguel, condomínio, luz...) no dia em que você costuma pagar.
   Quando um vencimento não cabe no que entrou, a diferença sai do cofrinho naquele dia.
@@ -15,15 +16,22 @@ O que você informa (cofrinho, faturas abertas) fica em store.py.
 
 from __future__ import annotations
 
-from calendar import monthrange
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
 from financas.analise.patrimonio.cycles import Cycle, Event, Pay, cycles
-from financas.analise.patrimonio.events import OpenBill, add_months, card_events, fixed_bill_events, salary_events
+from financas.analise.patrimonio.events import (
+    OpenBill,
+    card_events,
+    extra_income_events,
+    fixed_bill_events,
+    normal_month,
+    salary_events,
+)
 from financas.analise.patrimonio.store import Saved, Store
-from financas.core.errors import AppError
+from financas.core.errors import AppError, InvalidFileError
+from financas.core.months import clamp, month_start
 from financas.gastos.api import Tag, load_account
 
 D = Decimal
@@ -63,7 +71,7 @@ class Report:
 
 
 def build(ctx, today: date) -> Report:
-    store = Store(ctx.settings.sources.processed / "patrimonio.json")
+    store = _store(ctx)
     informed = store.load()
     loaded, account = load_account(ctx)
     last = loaded.statements[-1] if loaded.statements else None
@@ -88,9 +96,9 @@ def build(ctx, today: date) -> Report:
     if account is None or account_now is None or account_day is None:
         return report
 
-    end_month = add_months(account_day, MONTHS_AHEAD)
-    until = date(end_month.year, end_month.month, monthrange(end_month.year, end_month.month)[1])
-    horizon = add_months(end_month, 1)
+    end_month = month_start(account_day, MONTHS_AHEAD)
+    until = clamp(end_month.year, end_month.month, 31)
+    horizon = month_start(end_month, 1)
     until_events = date(horizon.year, horizon.month, 20)  # o último ciclo vai até a véspera do adiantamento seguinte
     announced = [
         Event(
@@ -107,16 +115,38 @@ def build(ctx, today: date) -> Report:
     bills, report.open_bills = card_events(ctx, account_day, until_events, store.open_bills())
     events = (
         salary_events(ctx, account_day, until_events, announced)
+        + extra_income_events(ctx, account_day, until_events)
         + bills
         + fixed_bill_events(ctx, account, account_day, until_events, today)
     )
-    from financas.analise.economia.api import normal_salary
-
-    normal = normal_salary(ctx, account_day.year)
-    report.normal_salary = normal[0] if normal else D(0)
+    normal = normal_month(ctx, account_day.year)
+    report.normal_salary = sum(normal, D(0)) if normal else D(0)
     events.sort(key=lambda e: (e.day, e.amount < 0))  # no mesmo dia, o que entra vem antes do que sai
     report.cycles = cycles(events, account_now, savings or D(0), account_day, until)
     if report.cycles:
         until = report.cycles[-1].end
     report.until = until
     return report
+
+
+def _store(ctx) -> Store:
+    return Store(ctx.data_file("patrimonio"))
+
+
+def save_savings(ctx, value: Decimal, day: date) -> None:
+    """Saldo do cofrinho informado por você."""
+    if value < 0:
+        raise InvalidFileError("O saldo não pode ser negativo.")
+    _store(ctx).save(value, day)
+
+
+def open_bill_readings(ctx, card: str) -> list[tuple[date, Decimal]]:
+    """Leituras da fatura aberta do cartão, da mais antiga para a mais nova: (dia, valor)."""
+    return [(r.day, r.value) for r in _store(ctx).readings(card) if r.day and r.value is not None]
+
+
+def save_open_bill(ctx, card: str, value: Decimal | None, today: date) -> None:
+    """Parcial da fatura aberta (None apaga)."""
+    if value is not None and value < 0:
+        raise InvalidFileError("O valor não pode ser negativo.")
+    _store(ctx).save_open_bill(card, value, today)

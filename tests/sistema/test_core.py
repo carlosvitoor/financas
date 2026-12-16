@@ -66,3 +66,29 @@ def test_unknown_document_explains_what_is_supported(tmp_path):
     with pytest.raises(InvalidFileError, match="Itaú, Nubank"):
         readers.read(tmp_path / "x.pdf")
     assert isinstance(readers.all()[0], Reader)
+
+
+def test_months_math():
+    from datetime import date
+
+    from financas.core.months import add, clamp, gap, month_start, same_day_next_month, shift, span
+
+    assert shift("2026-12", 1) == "2027-01"
+    assert shift("2027-01", -1) == "2026-12"
+    assert gap("2026-11", "2027-01") == 2
+    assert span("2026-11", "2027-02") == ["2026-11", "2026-12", "2027-01", "2027-02"]
+    assert clamp(2027, 2, 31) == date(2027, 2, 28)
+    assert same_day_next_month(date(2027, 1, 31)) == date(2027, 2, 28)
+    assert month_start(date(2026, 12, 20), 1) == date(2027, 1, 1)
+    assert add(date(2026, 12, 21), 2) == date(2027, 2, 21)
+
+
+def test_money_format():
+    from decimal import Decimal
+
+    from financas.core.money import brl, brl_number, to_float
+
+    assert brl(Decimal("1234.5")) == "R$ 1.234,50"
+    assert brl_number(-12) == "-12,00"
+    assert to_float(Decimal("1.005")) == 1.0
+    assert to_float(None) is None

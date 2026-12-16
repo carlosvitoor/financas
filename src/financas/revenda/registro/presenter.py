@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from datetime import date
 
-from financas.revenda.registro.domain import PRODUCT, SELF, ZERO, ResaleReport, Supplier, name_key
+from financas.revenda.registro.domain import PRODUCT, SELF, ZERO, OrderResult, ResaleReport, Supplier, name_key
 from financas.revenda.registro.schemas import (
     ResaleCustomerOut,
     ResaleMonthOut,
     ResaleOrderItemOut,
     ResaleOrderOut,
+    ResaleOrderSaleOut,
     ResaleProductOut,
+    ResaleSaleOrderOut,
     ResaleSaleOut,
     ResaleSummaryOut,
     ResaleSupplierOut,
@@ -31,8 +33,6 @@ def _registry(report: ResaleReport, suppliers: list[Supplier]) -> list[ResaleSup
                 id=s.id,
                 name=s.name,
                 unit_costs=[float(c) for c in s.unit_costs],
-                freight_min=float(s.freight_min),
-                freight_max=float(s.freight_max),
                 min_units=s.min_units,
                 pix_names=list(s.pix_names),
                 note=s.note,
@@ -47,8 +47,6 @@ def _registry(report: ResaleReport, suppliers: list[Supplier]) -> list[ResaleSup
             id=0,
             name=line.name,
             unit_costs=[],
-            freight_min=0,
-            freight_max=0,
             min_units=0,
             pix_names=[],
             note="",
@@ -62,27 +60,46 @@ def _registry(report: ResaleReport, suppliers: list[Supplier]) -> list[ResaleSup
     return out
 
 
+def _result(r: OrderResult) -> dict:
+    """Quanto o pedido vendeu, sobrou, recebeu e lucrou, com as vendas dele."""
+    return {
+        "sold": r.sold,
+        "for_me": r.for_me,
+        "left": r.left,
+        "received": float(r.received),
+        "to_receive": float(r.to_receive),
+        "profit": float(r.profit),
+        "sales": [
+            ResaleOrderSaleOut(
+                sale_id=p.sale.id,
+                day=p.sale.day,
+                customer=p.sale.customer,
+                units=p.units,
+                received=float(p.received),
+                for_me=p.sale.for_me,
+                chosen=p.chosen,
+            )
+            for p in sorted(r.parts, key=lambda p: (p.sale.day, p.sale.id))
+        ],
+    }
+
+
 def present(report: ResaleReport, today: date, suppliers: list[Supplier] | None = None) -> ResaleSummaryOut:
-    received = report.received
-    profit = report.profit
-    to_customers = [r for r in report.sales if not r.sale.for_me]
+    to_customers = [s for s in report.sales if not s.for_me]
     totals = ResaleTotalsOut(
-        profit=float(profit),
-        for_me_units=sum(r.sale.quantity for r in report.for_me),
-        for_me_cost=float(report.for_me_cost),
-        received=float(received),
-        freight_charged=float(sum((r.sale.freight for r in to_customers), ZERO)),
-        sold_cost=float(sum((r.cost for r in to_customers), ZERO)),
+        profit=float(report.profit),
+        for_me_units=sum(s.quantity for s in report.for_me),
+        received=float(report.received),
+        freight_charged=float(sum((s.freight for s in to_customers), ZERO)),
         sales=len(to_customers),
-        units_sold=sum(r.sale.quantity for r in to_customers),
+        units_sold=sum(s.quantity for s in to_customers),
         orders=len(report.orders),
         units_ordered=sum(o.units for o in report.orders),
         spent=float(report.spent),
         freight_paid=float(sum((o.freight for o in report.orders), ZERO)),
         on_hand=sum(max(p.on_hand, 0) for p in report.products),
-        stock_value=float(sum((p.stock_value for p in report.products), ZERO)),
-        cash=float(received - report.spent),
-        margin_pct=float(profit / received * 100) if received else None,
+        to_receive=float(sum((s.received for s in report.next_sales), ZERO)),
+        to_pay=float(sum((o.total for o in report.next_orders), ZERO)),
     )
     return ResaleSummaryOut(
         today=today,
@@ -97,7 +114,6 @@ def present(report: ResaleReport, today: date, suppliers: list[Supplier] | None 
                 spent=float(m.spent),
                 received=float(m.received),
                 profit=float(m.profit),
-                for_me_cost=float(m.for_me_cost),
                 sales=m.sales,
                 units=m.units,
             )
@@ -109,9 +125,6 @@ def present(report: ResaleReport, today: date, suppliers: list[Supplier] | None 
                 ordered=p.ordered,
                 sold=p.sold,
                 on_hand=p.on_hand,
-                unit_cost=float(p.unit_cost) if p.unit_cost is not None else None,
-                avg_price=float(p.avg_price) if p.avg_price is not None else None,
-                stock_value=float(p.stock_value),
             )
             for p in report.products
         ],
@@ -133,7 +146,6 @@ def present(report: ResaleReport, today: date, suppliers: list[Supplier] | None 
                 sales=c.sales,
                 units=c.units,
                 received=float(c.received),
-                profit=float(c.profit),
                 last_sale=c.last_sale,
             )
             for c in report.customers
@@ -155,25 +167,29 @@ def present(report: ResaleReport, today: date, suppliers: list[Supplier] | None 
                 freight=float(o.freight),
                 total=float(o.total),
                 note=o.note,
+                **_result(report.by_order[o.id]),
             )
-            for o in report.orders
+            for o in [*reversed(report.next_orders), *report.orders]
         ],
         sales=[
             ResaleSaleOut(
-                id=r.sale.id,
-                day=r.sale.day,
-                customer=r.sale.customer,
-                product=r.sale.product,
-                quantity=r.sale.quantity,
-                unit_price=float(r.sale.unit_price),
-                freight=float(r.sale.freight),
-                received=float(r.sale.received),
-                cost=float(r.cost),
-                profit=float(r.profit),
-                unknown_cost=r.unknown_cost,
-                for_me=r.sale.for_me,
-                note=r.sale.note,
+                id=s.id,
+                day=s.day,
+                customer=s.customer,
+                product=s.product,
+                quantity=s.quantity,
+                unit_price=float(s.unit_price),
+                freight=float(s.freight),
+                received=float(s.received),
+                for_me=s.for_me,
+                note=s.note,
+                order_id=s.order_id,
+                orders=[
+                    ResaleSaleOrderOut(order_id=p.order_id, units=p.units, chosen=p.chosen)
+                    for p in report.parts
+                    if p.sale.id == s.id
+                ],
             )
-            for r in report.sales
+            for s in [*reversed(report.next_sales), *report.sales]
         ],
     )

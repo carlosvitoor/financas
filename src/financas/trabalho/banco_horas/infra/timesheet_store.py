@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import json
-import os
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
+from financas.core.jsonfile import JsonFile
 from financas.trabalho.banco_horas.domain.ledger import DayChange, StoredDay
 from financas.trabalho.banco_horas.domain.models import DayRecord
 
@@ -40,15 +39,11 @@ class TimesheetStore:
 
     def save(self, ledger: CycleLedger) -> None:
         """Grava de forma atômica, para não corromper o arquivo se algo falhar no meio."""
-        self._root.mkdir(parents=True, exist_ok=True)
-        path = self._root / f"{ledger.start.isoformat()}.json"
-        temp = path.with_suffix(".tmp")
-        temp.write_text(json.dumps(_to_json(ledger), ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(temp, path)
+        JsonFile(self._root / f"{ledger.start.isoformat()}.json").write(_to_json(ledger))
 
     @staticmethod
     def _read(path: Path) -> CycleLedger:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = JsonFile(path).read(dict)
         days = {
             date.fromisoformat(k): StoredDay(
                 DayRecord(date.fromisoformat(k), tuple(v["p"]), v.get("t", "")),

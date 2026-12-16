@@ -2,36 +2,52 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from starlette.concurrency import run_in_threadpool
 
 from financas.api.deps import get_context
 from financas.context import AppContext
 from financas.core.errors import InvalidFileError
+from financas.core.money import brl_number
 from financas.gastos.cartoes.categories import CategoryStore
-from financas.gastos.cartoes.repository import StatementRepository
-from financas.gastos.cartoes.schemas import CategoryIn, SavedOut, SummaryOut
+from financas.gastos.cartoes.gestao import BudgetStore
+from financas.gastos.cartoes.schemas import BudgetIn, CategoryIn, SavedOut, SummaryOut
 from financas.gastos.cartoes.service import CartoesService
+from financas.gastos.cartoes.sources import card_file, card_source
 
 router = APIRouter(prefix="/api/cartoes", tags=["cartoes"])
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 
 def get_service(ctx: AppContext = Depends(get_context)) -> CartoesService:
-    root = ctx.settings.sources.cartoes
-    # cache por processo: ler um PDF leva ~1s, então cada fatura só é lida de novo se mudar
-    cache = ctx.file_cache("cartoes")
     return CartoesService(
-        StatementRepository(root, cache, ctx.settings.start),
-        CategoryStore(root / "categorias.json"),
+        card_source(ctx),
+        CategoryStore(card_file(ctx, "categorias")),
         date.today(),
         ctx.taxonomy(),
+        BudgetStore(card_file(ctx, "teto")),
     )
 
 
 @router.get("/resumo", response_model=SummaryOut)
-def summary(cartao: str | None = None, service: CartoesService = Depends(get_service)) -> SummaryOut:
-    return service.summary(cartao)
+def summary(
+    cartao: str | None = None,
+    mes: str | None = Query(
+        None, pattern=r"^\d{4}-\d{2}$", description="AAAA-MM (mês da fatura); sem ele, o mais recente"
+    ),
+    service: CartoesService = Depends(get_service),
+) -> SummaryOut:
+    return service.summary(cartao, mes)
+
+
+@router.post("/teto", response_model=SavedOut)
+def set_budget(body: BudgetIn, service: CartoesService = Depends(get_service)) -> SavedOut:
+    category, amount = service.set_budget(body.categoria, body.valor)
+    where = f"de {category}" if category else "do mês (pessoal)"
+    if amount is None:
+        return SavedOut(message=f"Teto {where} retirado.")
+    value = brl_number(amount)
+    return SavedOut(message=f"Teto {where}: R$ {value}.")
 
 
 @router.post("/categorias", response_model=SavedOut)

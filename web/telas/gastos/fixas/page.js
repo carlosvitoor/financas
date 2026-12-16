@@ -3,31 +3,27 @@
  * conta corrente e cartões. Você ajusta: junta pagadores, renomeia, inclui ou tira.
  */
 import { h } from "/assets/js/core/dom.js";
-import { compact, competence, dateBr, money, monthShort, percent } from "/assets/js/core/format.js";
+import { cleanName, compact, competence, dateBr, money } from "/assets/js/core/format.js";
 import {
   alert,
   alerts,
-  breakdown,
   button,
   dataTable,
   disclosure,
   empty,
   fine,
-  insights,
+  list,
   page,
   pageHead,
   panel,
   pill,
-  progress,
-  rows,
   screen,
-  stamp,
   tile,
   tiles,
 } from "/assets/js/core/ui.js";
 
 const API = "/api/fixas";
-const PALETTE = [
+const _PALETTE = [
   "Alimentação",
   "Transporte",
   "Lazer",
@@ -41,7 +37,7 @@ const PALETTE = [
   "Pets",
   "IOF e taxas",
 ];
-const EXTRA = ["var(--danger)", "var(--info)", "var(--warn)", "var(--cat-plr)", "var(--cat-13)"];
+const _EXTRA = ["var(--danger)", "var(--info)", "var(--warn)", "var(--cat-plr)", "var(--cat-13)"];
 
 export async function mount(root, { get, post }) {
   const ui = { messages: [], editing: null, filter: "" };
@@ -63,7 +59,7 @@ export async function mount(root, { get, post }) {
     refresh: () => view.refresh(),
     edit(id) {
       ui.editing = ui.editing === id ? null : id;
-      view.refresh();
+      view.redraw();
     },
     hide: (item, hidden) => run(item.name, () => post(`${API}/ocultar`, { id: item.id, hidden })),
     group: (payer, name) => run(payer.name, () => post(`${API}/grupo`, { payer_id: payer.id, name })),
@@ -71,25 +67,6 @@ export async function mount(root, { get, post }) {
   };
   await view.refresh();
   return view;
-}
-
-function colors(categories) {
-  const map = new Map();
-  let n = 0;
-  for (const c of categories) {
-    if (c === "Sem categoria") map.set(c, "var(--cat-outros)");
-    else if (PALETTE.includes(c)) map.set(c, `var(--exp-${PALETTE.indexOf(c) + 1})`);
-    else map.set(c, EXTRA[n++ % EXTRA.length]);
-  }
-  return (c) => map.get(c) ?? "var(--cat-outros)";
-}
-
-/** "valor fixo" quando é sempre o mesmo; senão, a faixa paga. */
-function variation(i) {
-  if (i.low == null) return "-";
-  const spread = i.high - i.low;
-  if (spread <= Math.max(1, i.high * 0.05)) return pill("valor fixo", "ok");
-  return pill(`varia ${compact(i.low)}–${compact(i.high)}`, "info");
 }
 
 /** Campo de nome com sugestões (despesas que já existem e as comuns). */
@@ -109,8 +86,8 @@ function editor(item, data, act) {
   input.addEventListener("keydown", (e) => e.key === "Enter" && save.click());
   return h(
     "div",
-    { class: "stack", style: "gap:8px;padding:8px 0" },
-    h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, input, list, save),
+    { class: "stack stack--tight gap-top" },
+    h("div", { class: "inline" }, input, list, save),
     dataTable(
       [
         { title: "Pagador", render: (p) => [p.name, h("div", { class: "fine" }, p.origin)] },
@@ -125,153 +102,80 @@ function editor(item, data, act) {
 }
 
 function draw(data, ui, act) {
-  const active = data.items.filter((i) => !i.hidden);
+  const active = data.items.filter((i) => !i.hidden).sort((a, b) => b.monthly - a.monthly);
   const hidden = data.items.filter((i) => i.hidden);
-  const color = colors(data.by_category.map((g) => g.label));
-  const committed = data.fixed_month + data.parcels_month;
   return page(
-    pageHead({
-      eyebrow: "Saídas",
-      title: "Despesas fixas",
-      sub: "O que sai todo mês, na conta corrente e nos cartões · parcelas à parte, porque acabam",
-      actions: [stamp(), button("Atualizar", act.refresh)],
-    }),
+    pageHead({ title: "Fixas e assinaturas", sub: "O que sai todo mês · parcelas à parte, porque acabam" }),
     alerts(...ui.messages, ...data.problems.map((p) => alert(p, "warn"))),
     tiles(
       tile({
         label: "Fixas por mês",
         value: money(data.fixed_month),
         variant: "hero",
-        foot: `${active.length} despesa(s) · ${money(data.fixed_month * 12)} por ano`,
+        foot: `${active.length} despesas`,
       }),
-      tile({
-        label: "Parcelas por mês",
-        value: money(data.parcels_month),
-        foot: `${data.parcels.length} compra(s) parcelada(s) em andamento`,
-      }),
-      tile({
-        label: "Do salário",
-        value: data.share != null ? h("span", { class: data.share > 60 ? "delta-up" : "" }, percent(data.share)) : "-",
-        extra: data.salary_month
-          ? progress(
-              [
-                { value: data.fixed_month, color: "var(--primary)" },
-                { value: data.parcels_month, color: "var(--warn)" },
-              ],
-              Math.max(data.salary_month, committed),
-            )
-          : null,
-        foot: data.salary_month ? `fixas + parcelas de um salário típico de ${money(data.salary_month)}` : "",
-      }),
-      tile({
-        label: "Sobra do salário",
-        value: data.salary_month ? money(data.salary_month - committed) : "-",
-        foot: "para mercado, transporte, lazer, imprevistos...",
-      }),
+      tile({ label: "Parcelas por mês", value: money(data.parcels_month), foot: `${data.parcels.length} compras` }),
     ),
-    panel({ title: "O que as fixas dizem" }, insights(data.insights)),
     panel(
-      {
-        title: `Despesas fixas (${active.length})`,
-        aside: 'quanto foi pago em cada mês · "por mês" = média dos últimos 3 meses com cobrança',
-      },
-      dataTable(
-        [
-          {
-            title: "Despesa",
-            render: (i) =>
-              i.footer
-                ? h("b", {}, "Total")
-                : [
-                    h("b", {}, i.name),
-                    " ",
-                    i.source === "você" ? pill("sua", "info") : null,
-                    h(
-                      "div",
-                      { class: "fine" },
-                      `${i.category} · ${i.payers.map((p) => p.name).join(" + ")} · ${i.origins.join(" / ")}`,
-                    ),
-                    ui.editing === i.id ? editor(i, data, act) : null,
-                  ],
-          },
-          ...data.months.map((m, k) => ({
-            title: monthShort(m),
-            num: true,
-            render: (i) => (i.history[k] ? compact(i.history[k]) : "–"),
-            muted: (i) => !i.history[k],
-          })),
-          { title: "Por mês", num: true, strong: true, render: (i) => money(i.monthly) },
-          { title: "Valor", render: (i) => (i.footer ? null : variation(i)) },
-          {
-            title: "",
-            render: (i) =>
-              i.footer
-                ? null
-                : h(
-                    "span",
-                    { style: "display:flex;gap:6px" },
-                    button(ui.editing === i.id ? "Fechar" : "Ajustar", () => act.edit(i.id), { small: true }),
-                    button("Não é fixa", () => act.hide(i, true), { small: true }),
-                  ),
-          },
-        ],
-        active,
-        {
-          emptyText: "Nenhuma despesa fixa encontrada ainda.",
-          footer: {
-            footer: true,
-            monthly: data.fixed_month,
-            history: data.months.map((_, k) => active.reduce((s, i) => s + (i.history[k] ?? 0), 0)),
-          },
-        },
-      ),
-      fine(
-        'Cada coluna é o que foi pago naquele mês (no cartão, o mês da fatura). "–" = não teve cobrança. Entram pela categoria (Aluguel, Condomínio, Luz, Celular, Terapia, Academia, Streaming... da tela Categorias) ou porque se repetem todo mês.',
+      { title: "Todo mês" },
+      list(
+        active.map((i) => ({
+          title: i.name,
+          tag:
+            i.low != null && i.high != null && i.low !== i.high
+              ? pill(`varia ${compact(i.low)}–${compact(i.high)}`, "info")
+              : null,
+          sub: `${i.category} · ${i.origins.join(" / ")}`,
+          value: money(i.monthly),
+          actions: [
+            button(ui.editing === i.id ? "Fechar" : "Ajustar", () => act.edit(i.id), { small: true }),
+            button("Não é fixa", () => act.hide(i, true), { small: true }),
+          ],
+          extra: ui.editing === i.id ? editor(i, data, act) : null,
+        })),
+        { emptyText: "Nenhuma despesa fixa encontrada ainda." },
       ),
     ),
-    h(
-      "div",
-      { class: "cols" },
-      panel(
-        { title: "Por categoria", aside: "por mês" },
-        breakdown(
-          data.by_category.map((g) => ({ label: `${g.label} (${g.count})`, value: g.value, color: color(g.label) })),
-          money,
-        ),
-      ),
-      panel(
-        { title: "De onde sai", aside: "por mês" },
-        rows(data.by_origin.map((g) => [`${g.label} · ${g.count} despesa(s)`, money(g.value)])),
-      ),
-    ),
-    addPanel(data, ui, act),
+    benefitPanel(data),
     panel(
-      { title: `Parcelas em andamento (${data.parcels.length})`, aside: "fixas até acabar" },
-      dataTable(
-        [
-          { title: "Compra", render: (p) => [p.name, h("div", { class: "fine" }, p.origin)] },
-          { title: "Parcela", num: true, render: (p) => `${p.current}/${p.total}` },
-          { title: "Por mês", num: true, strong: true, render: (p) => money(p.amount) },
-          { title: "Falta", num: true, render: (p) => money(p.remaining_total) },
-          { title: "Última em", render: (p) => competence(p.ends), muted: () => true },
-        ],
-        data.parcels,
+      { title: "Parcelas", aside: `${money(data.parcels_month)} por mês` },
+      list(
+        data.parcels.map((p) => ({
+          title: cleanName(p.name),
+          sub: `${p.current} de ${p.total} · ${p.origin} · última em ${competence(p.ends).toLowerCase()}`,
+          value: money(p.amount),
+        })),
         { emptyText: "Nenhuma compra parcelada em andamento." },
       ),
     ),
+    addPanel(data, ui, act),
     hidden.length
       ? disclosure(
           { title: `Marcadas como "não é fixa" (${hidden.length})` },
-          dataTable(
-            [
-              { title: "Despesa", render: (i) => i.name },
-              { title: "Por mês", num: true, render: (i) => money(i.monthly) },
-              { title: "", render: (i) => button("Voltar a contar", () => act.hide(i, false), { small: true }) },
-            ],
-            hidden,
+          list(
+            hidden.map((i) => ({
+              title: i.name,
+              value: money(i.monthly),
+              actions: [button("Voltar a contar", () => act.hide(i, false), { small: true })],
+            })),
           ),
         )
       : null,
+  );
+}
+
+/** Pagas com o cartão de benefícios: não saem da conta, então ficam fora dos totais acima. */
+function benefitPanel(data) {
+  if (!data.benefit_items.length) return null;
+  return panel(
+    { title: "Pagas com o cartão de benefícios", aside: "fora dos totais: não saem da conta" },
+    list(
+      data.benefit_items.map((f) => ({
+        title: f.name,
+        sub: `${f.category} · ${f.every > 1 ? `a cada ${f.every} meses` : f.next_due ? `próximo ${dateBr(f.next_due)}` : "todo mês"}`,
+        value: money(f.monthly),
+      })),
+    ),
   );
 }
 
@@ -311,7 +215,7 @@ function addPanel(data, ui, act) {
                     small: true,
                   });
                   input.addEventListener("keydown", (e) => e.key === "Enter" && add.click());
-                  return h("span", { style: "display:flex;gap:6px;align-items:center" }, input, list2, add);
+                  return h("span", { class: "inline" }, input, list2, add);
                 },
               },
             ],
@@ -328,6 +232,6 @@ function addPanel(data, ui, act) {
       title: "Incluir despesa fixa",
       aside: "faltou alguma? escolha o pagador e dê o nome (use um nome que já existe para juntar)",
     },
-    h("div", { class: "stack", style: "gap:8px" }, search, holder),
+    h("div", { class: "stack stack--tight" }, search, holder),
   );
 }

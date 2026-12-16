@@ -10,7 +10,14 @@ from financas.gastos import __main__ as entry
 from financas.gastos.api import SPECS
 from financas.settings import Settings
 
-GASTOS = ["cartoes", "categorias", "conta", "fixas"]
+GASTOS = [
+    "beneficios",
+    "cartoes",
+    "categorias",
+    "economizar",
+    "fixas",
+    "gastos",
+]  # Conta corrente é tela da análise (separa o que é de outras telas)
 
 
 @pytest.fixture
@@ -37,7 +44,13 @@ def test_menu_lists_only_gastos_screens(client):
 def test_gastos_screens_work_and_other_subjects_are_absent(client):
     for screen in GASTOS:
         assert client.get(f"/api/{screen}/resumo").status_code == 200, screen
-    for other in ("/api/salario/resumo", "/api/banco-horas/resumo", "/api/mercado-livre/resumo", "/api/fluxo/resumo"):
+    for other in (
+        "/api/salario/resumo",
+        "/api/banco-horas/resumo",
+        "/api/mercado-livre/resumo",
+        "/api/mes/resumo",
+        "/api/conta/resumo",
+    ):
         assert client.get(other).status_code == 404, other
 
 

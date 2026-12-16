@@ -12,28 +12,27 @@ Parcelas ficam à parte: são fixas até acabar.
 
 from __future__ import annotations
 
-import json
-import os
 import re
 import statistics
 import threading
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
-from pathlib import Path
 
+from financas.core.months import clamp, month_start
 from financas.gastos.cartoes.api import (
-    CategoryStore,
-    StatementRepository,
     add_months,
+    card_rules,
     categorize,
     display_names,
     installments,
+    load_cards,
     subscriptions,
 )
 from financas.gastos.conta.api import SAIDA, Tag, load_account
+from financas.gastos.fixas.store import FixedStore
 
 D = Decimal
 CARD_WINDOW = 7  # faturas olhadas para achar assinaturas
@@ -57,6 +56,7 @@ FIXED_BY_NATURE = {
 }
 VALUE_MONTHS = 3  # o valor por mês é a média dos últimos meses com cobrança
 HISTORY_MONTHS = 6  # meses mostrados na tabela
+MEDIAN_FROM = 3  # com 3 meses pagos ou mais, o valor é a mediana deles
 _LOCK = threading.Lock()
 
 # (nome da despesa, categoria, padrão no nome do pagador)
@@ -129,6 +129,8 @@ class Fixed:
     source: str  # "você" | "catálogo" | "automática"
     hidden: bool = False
     history: tuple[Decimal, ...] = ()  # valor pago em cada mês de FixedReport.months
+    known: tuple[tuple[str, Decimal], ...] = ()  # (mês, valor) da cobrança que você já sabe antes do extrato
+    schedule: tuple[tuple[date, int, Decimal], ...] = ()  # sessões semanais: (dia do Pix, sessões, valor) de cada mês
 
 
 @dataclass(frozen=True)
@@ -166,53 +168,6 @@ class FixedReport:
     months: list[str] = field(default_factory=list)  # os últimos meses mostrados na tabela
 
 
-class FixedStore:
-    """data/processado/fixas.json: {"grupos": {pagador: despesa}, "nao_fixas": [ids]}."""
-
-    def __init__(self, path: Path) -> None:
-        self._path = path
-
-    def load(self) -> dict:
-        if not self._path.exists():
-            return {"grupos": {}, "nao_fixas": []}
-        data = json.loads(self._path.read_text(encoding="utf-8"))
-        return {"grupos": dict(data.get("grupos", {})), "nao_fixas": list(data.get("nao_fixas", []))}
-
-    def _save(self, data: dict) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self._path.with_suffix(".tmp")
-        body = {"grupos": dict(sorted(data["grupos"].items())), "nao_fixas": sorted(set(data["nao_fixas"]))}
-        temp.write_text(json.dumps(body, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(temp, self._path)
-
-    def hide(self, item_id: str, hidden: bool) -> None:
-        with _LOCK:
-            data = self.load()
-            ids = set(data["nao_fixas"])
-            (ids.add if hidden else ids.discard)(item_id)
-            data["nao_fixas"] = list(ids)
-            self._save(data)
-
-    def group(self, payer_id: str, name: str | None) -> None:
-        with _LOCK:
-            data = self.load()
-            if name:
-                data["grupos"][payer_id] = name
-                data["nao_fixas"] = [i for i in data["nao_fixas"] if i not in (payer_id, f"grupo:{name}")]
-            else:
-                data["grupos"].pop(payer_id, None)
-            self._save(data)
-
-    def rename(self, old: str, new: str, payer_ids: list[str]) -> None:
-        """Renomeia uma despesa: todos os pagadores dela passam a apontar para o novo nome."""
-        with _LOCK:
-            data = self.load()
-            for pid in payer_ids:
-                data["grupos"][pid] = new
-            data["nao_fixas"] = [f"grupo:{new}" if i == f"grupo:{old}" else i for i in data["nao_fixas"]]
-            self._save(data)
-
-
 def _how(kind: str) -> str:
     kind = kind.upper()
     if "DÉBITO" in kind or "DEBITO" in kind:
@@ -229,7 +184,56 @@ def _clean(name: str) -> str:
     return re.sub(r"^(EBN|MP|PG|PAG|IFD|DL|HTM|EC)\s*\*\s*", "", name.strip(), flags=re.I).strip() or name
 
 
-def _payers(ctx, cartoes_root, card_cache) -> tuple[list[Payer], list[Parcel], Decimal | None, list[str]]:
+def session_bills(pay_days: list[date], price: Decimal, weekday: int, until: date) -> list[tuple[date, int, Decimal]]:
+    """Sessões semanais pagas por Pix uma vez por mês, no dia de sempre: cada Pix paga as sessões (no dia da
+    semana delas, 0 = segunda) que caíram desde o Pix anterior: 4 ou 5, nunca média.
+    (dia do Pix, sessões, valor) de cada mês depois do último Pix, até `until`."""
+    typical = int(statistics.median(d.day for d in pay_days[-3:]))
+    prev, month, out = pay_days[-1], month_start(pay_days[-1], 1), []
+    while month <= until:
+        due = clamp(month.year, month.month, typical)
+        sessions = sum(1 for k in range(1, (due - prev).days + 1) if (prev + timedelta(days=k)).weekday() == weekday)
+        out.append((due, sessions, price * sessions))
+        prev, month = due, month_start(month, 1)
+    return out
+
+
+def _sessions(
+    days: list[date], price: Decimal | None, weekday: int | None, known: dict[str, str], today: date
+) -> tuple[tuple[date, int, Decimal], ...]:
+    """Sessões semanais: o valor de cada mês é sessões do mês x preço (4 ou 5, nunca média); o que você informou
+    para um mês vale mais."""
+    if price is None or weekday is None or not days:
+        return ()
+    return tuple(
+        (due, n, D(known[f"{due:%Y-%m}"]) if f"{due:%Y-%m}" in known else value)
+        for due, n, value in session_bills(days, price, weekday, date(today.year + 3, 12, 31))
+    )
+
+
+def _sum_months(parts) -> dict[str, Decimal]:
+    out: dict[str, Decimal] = defaultdict(Decimal)
+    for part in parts:
+        for month, value in part.items():
+            out[month] += value
+    return out
+
+
+def _account_full(ctx) -> tuple[dict[str, dict[str, Decimal]], dict[str, list[date]]]:
+    """Em todos os extratos da conta (inclusive antes do começo dos dados): pago por mês e dias de cada pagamento a
+    cada destinatário. É o que diz o valor de uma conta fixa quando o período lido tem só um pagamento (ou um
+    atrasado, dobrado) e em que dia as sessões semanais costumam ser pagas."""
+    _, whole = load_account(ctx, full=True)
+    by_month: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+    days: dict[str, list[date]] = defaultdict(list)
+    for m in whole.moves if whole else []:
+        if m.direction == SAIDA and m.counted:
+            by_month[m.key][m.month] += m.value
+            days[m.key].append(m.entry.day)
+    return by_month, days
+
+
+def _payers(ctx) -> tuple[list[Payer], list[Parcel], Decimal | None, list[str]]:
     payers: list[Payer] = []
     parcels: list[Parcel] = []
     problems: list[str] = []
@@ -267,9 +271,9 @@ def _payers(ctx, cartoes_root, card_cache) -> tuple[list[Payer], list[Parcel], D
         if salaries:
             salary_month = D(str(statistics.median(salaries.values()))).quantize(D("0.01"))
 
-    cards = StatementRepository(cartoes_root, card_cache, ctx.settings.start).load()
+    cards = load_cards(ctx)
     problems += cards.problems
-    rules = CategoryStore(cartoes_root / "categorias.json").load()
+    rules = card_rules(ctx)
     by_card = defaultdict(list)
     for s in cards.statements:
         by_card[s.card].append(s)
@@ -317,6 +321,19 @@ def _payers(ctx, cartoes_root, card_cache) -> tuple[list[Payer], list[Parcel], D
     return payers, parcels, salary_month, problems
 
 
+def _monthly(by_month: dict[str, Decimal], weekly: Decimal | None, mine: str | None) -> Decimal:
+    """Valor de todo mês: o que você disse > sessões semanais > média dos últimos meses com cobrança."""
+    if mine is not None:
+        return D(mine)
+    if weekly is not None:
+        return (weekly * 52 / 12).quantize(D("0.01"))
+    paid = [v for _, v in sorted(by_month.items()) if v > 0][-HISTORY_MONTHS:]
+    if len(paid) >= MEDIAN_FROM:  # mediana: um pagamento atrasado (dois meses juntos) não puxa o valor
+        return D(str(statistics.median(paid))).quantize(D("0.01"))
+    recent = _recent_months(by_month, VALUE_MONTHS)
+    return (sum((by_month[m] for m in recent), D(0)) / len(recent)).quantize(D("0.01")) if recent else D(0)
+
+
 def _last_months(today: date, n: int) -> list[str]:
     index = today.year * 12 + today.month - 1
     return [f"{(index - k) // 12}-{(index - k) % 12 + 1:02d}" for k in range(n - 1, -1, -1)]
@@ -327,12 +344,11 @@ def _recent_months(by_month: dict[str, Decimal], n: int) -> list[str]:
 
 
 def build(ctx, today: date) -> FixedReport:
-    store = FixedStore(ctx.settings.sources.processed / "fixas.json")
+    store = FixedStore(ctx.data_file("fixas"))
     saved = store.load()
     hidden = set(saved["nao_fixas"])
     weekly = ctx.preferences().sessoes_semanais
-    cartoes_root = ctx.settings.sources.cartoes
-    payers, parcels, salary_month, problems = _payers(ctx, cartoes_root, ctx.file_cache("cartoes"))
+    payers, parcels, salary_month, problems = _payers(ctx)
 
     # cada pagador vai para uma despesa: sua escolha > catálogo > repetição automática
     groups: dict[str, list[Payer]] = defaultdict(list)
@@ -359,18 +375,20 @@ def build(ctx, today: date) -> FixedReport:
             meta[name] = (category, source)
 
     months = _last_months(today, HISTORY_MONTHS)
+    account_history, account_days = _account_full(ctx)
     items = []
     for name, members in groups.items():
         if not any(p.recent for p in members):
             continue  # todos pararam de cobrar
-        by_month: dict[str, Decimal] = defaultdict(Decimal)
-        for p in members:
-            for month, value in p.by_month.items():
-                by_month[month] += value
-        recent = _recent_months(by_month, VALUE_MONTHS)
-        monthly = (sum((by_month[m] for m in recent), D(0)) / len(recent)).quantize(D("0.01")) if recent else D(0)
-        if name in weekly:
-            monthly = (weekly[name] * 52 / 12).quantize(D("0.01"))
+        by_month = _sum_months(p.by_month for p in members)
+        history = _sum_months(account_history.get(p.id.removeprefix("conta:"), {}) for p in members)
+        days = sorted(d for p in members for d in account_days.get(p.id.removeprefix("conta:"), []))
+        schedule = _sessions(
+            days, weekly.get(name), ctx.preferences().session_weekday(name), saved["valores"].get(name, {}), today
+        )
+        monthly = (
+            schedule[0][2] if schedule else _monthly(history or by_month, weekly.get(name), saved["mensal"].get(name))
+        )
         last_months = sorted(by_month)[-4:]
         category, source = meta[name]
         if category == "Sem categoria":
@@ -390,6 +408,8 @@ def build(ctx, today: date) -> FixedReport:
                 source,
                 f"grupo:{name}" in hidden,
                 tuple(by_month.get(m, D(0)) for m in months),
+                tuple((m, D(v)) for m, v in sorted(saved["valores"].get(name, {}).items())),
+                schedule,
             )
         )
     items.sort(key=lambda i: i.monthly, reverse=True)

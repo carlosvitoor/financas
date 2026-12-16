@@ -44,6 +44,68 @@ class BankHoursSettings(BaseModel):
     projection: bool = False
 
 
+class BenefitFixedSettings(BaseModel):
+    """Despesa fixa paga com o cartão de benefícios."""
+
+    name: str
+    category: str  # categoria do cartão que paga (ids em gastos/beneficios/domain.py)
+    amount: Decimal  # valor de cada pagamento
+    every: int = 1  # a cada quantos meses
+    day: int | None = None  # dia do mês (ou o próximo dia útil); vazio = sem dia certo
+    first: str | None = None  # "AAAA-MM" de um mês com pagamento (para quem é a cada 2 meses ou mais)
+
+
+class BenefitSettings(BaseModel):
+    """Cartão de benefícios: crédito por mês em cada categoria (ids em gastos/beneficios/domain.py)."""
+
+    name: str = "Cartão de benefícios"
+    monthly: dict[str, Decimal] = Field(default_factory=dict)
+    fixed: list[BenefitFixedSettings] = Field(default_factory=list)
+
+
+class WatchSettings(BaseModel):
+    """Lugar acompanhado em Onde economizar: casa pelo nome do lançamento ou pela categoria."""
+
+    name: str
+    words: list[str] = Field(default_factory=list)
+    categories: list[str] = Field(default_factory=list)
+
+
+class EstimateSettings(BaseModel):
+    """Entrada que ainda não é certa, para o plano de economia (ex.: hora extra que ainda não foi feita)."""
+
+    month: str  # "AAAA-MM"
+    label: str
+    amount: Decimal
+    day: int | None = None  # None: no dia da folha daquele mês
+
+
+class ApartmentSettings(BaseModel):
+    """Meta do apartamento: o imóvel que se quer e as regras do financiamento (confira numa simulação no banco)."""
+
+    price: Decimal = Decimal(0)  # 0: sem meta
+    down_min: Decimal = Decimal("0.20")  # entrada mínima exigida
+    costs: Decimal = Decimal("0.05")  # ITBI, cartório, registro e avaliação, sobre o preço (só em dinheiro)
+    rate_year: Decimal = Decimal("0.105")  # juros ao ano
+    months: int = 420
+    income_share: Decimal = Decimal("0.30")  # parte da renda bruta que a parcela pode usar
+    insurance: Decimal = Decimal(150)  # seguros obrigatórios por mês
+    condo: Decimal = Decimal(0)  # condomínio esperado no apartamento novo
+    yearly_extra: Decimal = Decimal(0)  # quanto amortizar por ano depois de comprar (13º, banco de horas)
+    fgts_every: int = 24  # meses entre usos do FGTS para amortizar (a lei pede no mínimo 2 anos)
+    housing: list[str] = Field(default_factory=lambda: ["Aluguel", "Condomínio"])  # moradia de hoje, nas fixas
+
+
+class PlanSettings(BaseModel):
+    """Plano de economia: quanto fica para o dia a dia por mês, até quando, e entradas estimadas."""
+
+    daily: Decimal = Decimal(0)
+    card: str | None = None  # pasta do cartão do dia a dia (ex.: "nubank"); None: cartões e conta juntos
+    start: date | None = None  # dia em que o plano começou; None: hoje
+    until: str | None = None  # "AAAA-MM"; None: 12 meses a partir do atual
+    estimates: list[EstimateSettings] = Field(default_factory=list)
+
+
 class Settings(BaseModel):
     # Começo dos dados: o que é de antes fica nas pastas, mas o sistema não lê nem usa.
     start: date | None = None
@@ -54,6 +116,11 @@ class Settings(BaseModel):
     payroll: PayrollSettings = Field(default_factory=PayrollSettings)
     calendar: CalendarSettings = Field(default_factory=CalendarSettings)
     banco_horas: BankHoursSettings = Field(default_factory=BankHoursSettings)
+    beneficio: BenefitSettings = Field(default_factory=BenefitSettings)
+    economizar: list[WatchSettings] = Field(default_factory=list)
+    plano: PlanSettings = Field(default_factory=PlanSettings)
+    apartamento: ApartmentSettings = Field(default_factory=ApartmentSettings)
+    config_path: Path | None = Field(default=None, exclude=True)  # de onde foi lido (para reler quando mudar)
 
     @classmethod
     def load(cls, path: Path | None = None) -> Settings:
@@ -68,6 +135,7 @@ class Settings(BaseModel):
         settings.sources.cartoes = _resolve(settings.sources.cartoes)
         settings.sources.conta = _resolve(settings.sources.conta)
         settings.sources.revenda = _resolve(settings.sources.revenda)
+        settings.config_path = config_path
         return settings
 
 

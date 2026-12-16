@@ -4,7 +4,7 @@
  * Links diretos: #/categorias/lista
  */
 import { h } from "/assets/js/core/dom.js";
-import { compact, money, percent } from "/assets/js/core/format.js";
+import { cleanName, compact, money, percent } from "/assets/js/core/format.js";
 import {
   alert,
   alerts,
@@ -20,7 +20,6 @@ import {
   pill,
   rows,
   screen,
-  stamp,
   tabs,
   tile,
   tiles,
@@ -44,7 +43,7 @@ export async function mount(root, { get, post, path = [] }) {
     refresh: () => view.refresh(),
     set(patch) {
       Object.assign(ui, patch);
-      view.refresh();
+      view.redraw();
     },
     classify: (p, category) =>
       run(() => post(`${API}/classificar`, { source: p.source, key: p.key, direction: p.direction, category })),
@@ -95,7 +94,7 @@ function newCategoryForm(data, act, direction, preset = {}) {
   );
   return h(
     "div",
-    { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" },
+    { class: "inline" },
     name,
     group,
     h("datalist", { id: listId }, ...groups.map((g) => h("option", { value: g }))),
@@ -110,7 +109,7 @@ function pendingTable(list, data, act) {
       {
         title: "Nome",
         render: (p) => [
-          p.name,
+          cleanName(p.name),
           h("div", { class: "fine" }, `${p.origin} · ${p.count} lançamento(s) · hoje: ${p.category}`),
         ],
       },
@@ -148,8 +147,10 @@ function classifySection(data, ui, act) {
     const term = search.value.trim().toLowerCase();
     const list = (ui.side === "saida" ? out : ins).filter((p) => !term || p.name.toLowerCase().includes(term));
     holder.replaceChildren(
-      pendingTable(list.slice(0, 60), data, act),
-      list.length > 60 ? fine(`Mostrando 60 de ${list.length}. Use a busca.`) : null,
+      ...[
+        pendingTable(list.slice(0, 60), data, act),
+        list.length > 60 ? fine(`Mostrando 60 de ${list.length}. Use a busca.`) : null,
+      ].filter(Boolean),
     );
   };
   search.addEventListener("input", render);
@@ -160,7 +161,7 @@ function classifySection(data, ui, act) {
         title: "A classificar",
         aside: h(
           "span",
-          { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" },
+          { class: "inline" },
           button(`Saídas (${out.length})`, () => act.set({ side: "saida" }), {
             small: true,
             variant: ui.side === "saida" ? "primary" : undefined,
@@ -200,7 +201,7 @@ function wordsEditor(c, act) {
     { small: true },
   );
   input.addEventListener("keydown", (e) => e.key === "Enter" && save.click());
-  return h("span", { style: "display:flex;gap:6px;align-items:center" }, input, save);
+  return h("span", { class: "inline" }, input, save);
 }
 
 function listSection(data, ui, act) {
@@ -208,7 +209,7 @@ function listSection(data, ui, act) {
   return page(
     h(
       "div",
-      { style: "display:flex;gap:8px" },
+      { class: "inline" },
       button("Saídas", () => act.set({ side: "saida" }), {
         small: true,
         variant: ui.side === "saida" ? "primary" : undefined,
@@ -268,7 +269,7 @@ function draw(data, ui, act) {
       eyebrow: "Visão geral",
       title: "Categorias",
       sub: `Uma lista só, para o extrato da conta e os cartões · ${data.year}`,
-      actions: [stamp(), button("Atualizar", act.refresh)],
+      actions: [],
     }),
     alerts(...ui.messages, ...data.problems.map((p) => alert(p, "warn"))),
     tiles(
@@ -305,7 +306,7 @@ function draw(data, ui, act) {
         ["Uma lista só", "as mesmas categorias valem para o extrato e para os dois cartões"],
         ["Dois níveis", "grupo (Locomoção) → categoria (Uber, 99, Metrô...); as telas somam por grupo"],
         ["Ordem", "sua escolha para um nome > suas palavras-chave > reconhecimento automático > categoria do banco"],
-        ["Onde muda", "Entradas x Saídas, Conta corrente, Cartões e Onde economizar usam esta lista na hora"],
+        ["Onde muda", "Mês a mês, Conta corrente e Cartões usam esta lista na hora"],
       ]),
     ),
     !data.groups.length ? empty("Sem dados.") : null,

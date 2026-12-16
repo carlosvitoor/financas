@@ -42,7 +42,7 @@ financas/
 │   │   ├── api.py                # porta de entrada
 │   │   └── registro/             # pedidos aos fornecedores e vendas aos clientes (data/revenda/revenda.json)
 │   └── analise/                  # ANÁLISE: telas que juntam os assuntos (porta: analise/api.py)
-│       └── fluxo/ entradas/ extrato/ negocios/ economia/ patrimonio/ explorar/
+│       └── mes/ patrimonio/ conferencia/
 ├── web/                          # front-end sem build
 │   ├── index.html                # casca com menu
 │   ├── assets/css, assets/js/core/   # utilitários compartilhados
@@ -54,8 +54,8 @@ financas/
 ## Assuntos isolados
 
 O sistema é dividido em **assuntos**: Trabalho, Gastos, Mercado Livre e Revenda. Cada um guarda só os próprios dados.
-A camada que junta (Entradas x Saídas, Resumo mensal, Extrato explicado, Negócios, Onde economizar, Patrimônio, Monte sua visão) fica em `analise/` e usa os assuntos só pelas portas deles. `telas.py` junta as portas de todos e monta o menu.
-Conferências entre assuntos moram nela: salário do holerite x depósito na conta (Extrato explicado); Pix de compradores e fornecedores da atividade de vendas (Negócios, que lê só a conta).
+A camada que junta (Painel, Mês a mês, Conta corrente, Patrimônio) fica em `analise/` e usa os assuntos só pelas portas deles. `telas.py` junta as portas de todos e monta o menu. A Conta corrente é de `analise/` porque separa o que já é de outras telas (fixas, Revenda, Mercado Livre); `gastos/conta` ficou só com os dados (extratos, regras) e publica `load_account`, `set_account_rule` e `add_account_statement`. O Painel usa o Mês a mês (sobra), Cartões (`card_month`) e a Conta corrente (`account_buckets`) pelas portas `analise/*/api.py` e `gastos/api.py`; as metas ficam em `data/processado/metas.json`.
+Conferências entre assuntos moram nela, sem tela própria: salário do holerite x depósito na conta e o salário de um mês normal (`analise/conferencia/`, usadas pelo Patrimônio).
 `tests/sistema/test_architecture.py` garante a cada execução:
 
 1. a infraestrutura comum (`core`, `api`, `context`, `settings`) não conhece nenhum assunto nem a análise;
@@ -64,7 +64,7 @@ Conferências entre assuntos moram nela: salário do holerite x depósito na con
 4. dentro do assunto (e da análise), uma área só usa outra pela porta dela (`<área>/api.py`), sem nomes privados e sem ciclos;
 5. só a montagem (`app`, `telas`, `__main__`) e a análise usam `financas.telas`.
 
-Cada assunto cria os próprios objetos (ex.: `trabalho/holerites/access.py`); o contexto só guarda as instâncias.
+Cada área cria os próprios objetos no seu conector (`sources.py`, ex.: `trabalho/holerites/sources.py`); o contexto só guarda as instâncias. Visão completa do sistema e regras de negócio: `SISTEMA.md`.
 `create_app(modules=...)` monta o sistema com as telas pedidas: o sistema inteiro, ou um assunto sozinho (`python -m financas.trabalho`, porta 8766; `python -m financas.gastos`, porta 8767; `python -m financas.mercado_livre`, porta 8768; `python -m financas.revenda`, porta 8769).
 
 ## Fluxo de ingestão (ponto)
@@ -115,13 +115,6 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 - Lançamentos da conta têm `tag` (`Tag.SALARY`, `Tag.CARD_BILL`, `Tag.INVESTMENT`...); pagamentos de salário na projeção têm `pay` (`Pay.ADVANCE`, `Pay.PAYROLL`, `Pay.EXTRA`). A lógica decide pelo marcador; o texto (`reason`, `label`) é só para exibir e pode mudar à vontade.
 
-## Dados exploráveis (Monte sua visão)
-
-- `core/datasets.py` define o contrato: um módulo declara `datasets` no `ModuleSpec` (tupla de `DatasetSpec`), cada um devolvendo uma tabela plana com campos tipados (data, mês, texto, sim/não, dinheiro, horas, número).
-- O módulo `explorar` não conhece nenhum módulo: o motor (`explorar/domain.py`, puro) filtra, agrupa (com faixas de data) e mede qualquer fonte. As visões salvas ficam em `data/processado/visoes.json`.
-- Fonte nova: crie `<módulo>/datasets.py` com `DATASETS = (DatasetSpec(...),)` e ligue-a ao `SPEC` na porta do assunto (`<assunto>/api.py`), como em `flows`. A tela passa a oferecer a fonte sozinha.
-- A fonte "Entradas e saídas" usa `FluxoService.counted`, a mesma regra (`_role`) dos totais da tela Entradas x Saídas, e um teste confere que os números batem.
-
 ## Desempenho: cache por versão dos dados
 
 - `core/snapshot.py`: a versão dos dados é a impressão digital (caminho, modificação, tamanho) de todas as pastas de `data/` (menos `processado/cache`) mais o dia de hoje. Calcular leva ~3 ms.
@@ -152,11 +145,15 @@ Cada tipo de documento tem uma pasta `readers/` com um arquivo por emissor e um 
 
 - Cada tela mora em `web/telas/<assunto>/<id>/page.js` e a API diz onde (`/api/modules` devolve `page`); o menu só carrega esse endereço.
 - Componentes usados por mais de uma tela ficam em `web/assets/js/core/` (ex.: `groupedSelect` em `ui.js`). Uma tela não importa outra.
+- Design system: tokens e classes em `web/assets/css/base.css`, componentes em `web/assets/js/core/ui.js`. Tela não escreve `style=` (a única exceção é a cor dinâmica de categoria por token, `--c`) nem usa `window.prompt/confirm/alert`.
+- Peças prontas: `monthNav` (barra ‹ mês › Hoje fixa, com `aria-label`), `cached` (cache por chave + pré-carregar vizinhos, para trocar de mês sem piscar), `moneyInput`, `confirmButton` (Sim/Não dentro da tela), `inlinePrompt` (texto curto no lugar do campo; Esc cancela), `inline`, `tile`, `panel`, `disclosure`.
 
 ## Convenções
 
 - Código em inglês; texto de tela, mensagens e documentação em português. URLs de módulos em português (`/api/banco-horas`).
 - Dinheiro e fração de tempo em `Decimal`; tempo em minutos inteiros; `float` só na fronteira da API, já arredondado.
+- Um lugar para cada conta repetida: `core/money.py` (`brl`, `brl_number`, `to_float`, `parse_money`) e `core/months.py` (`shift`, `gap`, `span`, `clamp`, `add`, `month_start`). `tests/sistema/test_architecture.py` reprova cópias locais.
+- Formato de cada área: `router.py` fino (recebe, chama o serviço, responde; até 25 linhas por rota, sem classes), `schemas.py` com os modelos da API, `presenter.py` (resultado → schema) e `service.py`/`domain` com a lógica. Também conferido em `test_architecture.py`.
 - Datas em ISO (`2026-11-30`) na API; formatadas só no front-end.
 - Erros esperados herdam de `AppError` (código estável + status HTTP) e saem como `{"error": {"code", "message"}}`.
 - Configuração técnica em `config/settings.json`; decisões pessoais em `data/processado/preferencias.json`. Ambas validadas por Pydantic.

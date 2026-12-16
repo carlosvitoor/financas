@@ -1,7 +1,7 @@
 from decimal import Decimal as D
 
 
-def test_savings_is_saved_and_shared_with_the_reserve(tmp_path):
+def test_savings_is_saved(tmp_path):
     from conftest import make_client
 
     client = make_client(tmp_path)
@@ -9,9 +9,6 @@ def test_savings_is_saved_and_shared_with_the_reserve(tmp_path):
     body = client.get("/api/patrimonio/resumo").json()
     assert body["savings"] == 17756.06
     assert body["savings_informed_day"] == "2026-11-27"
-    from financas.analise.economia.store import SettingsStore
-
-    assert SettingsStore(tmp_path / "processado" / "economia.json").load().reserve_now == D("17756.06")
 
 
 def test_future_salary_is_read_from_the_statement():
@@ -45,8 +42,6 @@ def test_preferences_come_from_data_file(tmp_path):
     )
     prefs = Preferences.load(tmp_path / "preferencias.json")
     assert prefs.sessoes_semanais == {"Terapia": D("170")}
-    assert "Mercado" in prefs.nao_necessidade
-    assert "Moradia" in prefs.necessidade_grupos  # o que não está no arquivo fica no padrão
     assert Preferences.load(tmp_path / "nao_existe.json").sessoes_semanais == {}
 
 

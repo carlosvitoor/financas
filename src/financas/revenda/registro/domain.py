@@ -2,13 +2,12 @@
 
 Regras:
 - um pedido tem um ou mais itens (produto, quantidade, custo por unidade) e um frete só;
-- o frete do pedido é repartido entre os itens pela quantidade de unidades;
-- custo por unidade de um produto = tudo o que foi pago nos pedidos dele (itens + parte do frete) / unidades pedidas;
 - recebido de uma venda = preço por unidade x quantidade + frete cobrado do cliente;
-- lucro de uma venda = recebido - quantidade x custo por unidade do produto;
-- venda para o cliente "Eu" = unidades do pedido que ficaram para você: não recebe nada (preço e
-  frete zerados), então o custo delas sai do lucro;
-- em mãos = unidades pedidas - unidades vendidas.
+- lucro = recebido dos clientes - pago aos fornecedores (itens + frete). Só fatos: sem custo médio nem custo
+  estimado por venda, porque não se sabe de qual pedido saiu cada unidade;
+- venda para o cliente "Eu" = unidades que ficaram com você: não recebe nada (preço e frete zerados);
+- em mãos = unidades pedidas - unidades vendidas;
+- pedido ou venda com data futura está marcado: aparece como a pagar ou a receber e só vira fato no dia.
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from datetime import date
 from decimal import Decimal
 
 ZERO = Decimal("0")
-CENT = Decimal("0.01")
 SELF = "Eu"  # cliente que é você mesmo: ficou com as unidades, o custo sai do lucro
 PRODUCT = "Chaveiro"  # o produto: o tipo de chaveiro não importa, só quanto ele custou
 PARTICLES = {"de", "da", "do", "das", "dos", "e"}
@@ -77,10 +75,6 @@ class Order:
     def total(self) -> Decimal:
         return sum((i.value for i in self.items), ZERO) + self.freight
 
-    def freight_share(self, item: OrderItem) -> Decimal:
-        """Parte do frete deste item, pela quantidade de unidades (sem arredondar)."""
-        return self.freight * item.quantity / self.units if self.units else ZERO
-
 
 @dataclass(frozen=True)
 class Supplier:
@@ -89,8 +83,6 @@ class Supplier:
     id: int
     name: str
     unit_costs: tuple[Decimal, ...] = ()  # preços por unidade que ele cobra (ex.: 25 e 30)
-    freight_min: Decimal = ZERO  # frete que ele cobra por pedido: de ... a ...
-    freight_max: Decimal = ZERO
     min_units: int = 0  # pedido mínimo em unidades (0 = sem mínimo)
     pix_names: tuple[str, ...] = ()  # nomes que aparecem no extrato quando você paga (pode ser mais de um)
     note: str = ""  # a regra em palavras (ex.: "20+ a R$ 25; 10 a 19 a R$ 30")
@@ -108,6 +100,7 @@ class Sale:
     unit_price: Decimal
     freight: Decimal  # frete cobrado do cliente
     note: str = ""
+    order_id: int | None = None  # de qual pedido saiu; None = o mais antigo que ainda tem sobra
 
     @property
     def received(self) -> Decimal:
@@ -119,48 +112,102 @@ class Sale:
         return is_self(self.customer)
 
 
+@dataclass(frozen=True)
+class Part:
+    """Unidades de uma venda que saíram de um pedido (uma venda pode pegar o fim de um e o começo de outro)."""
+
+    sale: Sale
+    order_id: int | None  # None: não há pedido com sobra
+    units: int
+    received: Decimal  # o preço dessas unidades; o frete cobrado vai inteiro na primeira parte
+    chosen: bool  # o pedido foi escolhido por você (False: pela ordem das datas)
+
+
+def _with_money(taken: list[tuple[Sale, int | None, int, bool]]) -> list[Part]:
+    """Quanto cada parte recebeu: o preço das unidades dela; o frete da venda conta uma vez só."""
+    parts: list[Part] = []
+    seen: set[int] = set()
+    for sale, order_id, units, chosen in taken:
+        freight = ZERO if sale.id in seen else sale.freight
+        seen.add(sale.id)
+        parts.append(Part(sale, order_id, units, sale.unit_price * units + freight, chosen))
+    return parts
+
+
+def link(orders: list[Order], sales: list[Sale]) -> list[Part]:
+    """De qual pedido saiu cada venda: primeiro as que você escolheu; as outras, do pedido mais antigo com sobra."""
+    orders = sorted(orders, key=lambda o: (o.day, o.id))
+    sales = sorted(sales, key=lambda s: (s.day, s.id))
+    left: dict[tuple[int, str], int] = defaultdict(int)
+    for o in orders:
+        for i in o.items:
+            left[o.id, name_key(i.product)] += i.quantity
+    missing = {s.id: s.quantity for s in sales}
+    taken: list[tuple[Sale, int | None, int, bool]] = []
+
+    def take(sale: Sale, order_id: int, chosen: bool) -> None:
+        key = (order_id, name_key(sale.product))
+        units = min(missing[sale.id], left.get(key, 0))
+        if units > 0:
+            left[key] -= units
+            missing[sale.id] -= units
+            taken.append((sale, order_id, units, chosen))
+
+    for s in sales:
+        if s.order_id is not None:
+            take(s, s.order_id, True)
+    for s in sales:
+        for o in orders:
+            take(s, o.id, False)
+        if missing[s.id] > 0:
+            taken.append((s, None, missing[s.id], False))
+    return _with_money(taken)
+
+
+@dataclass
+class OrderResult:
+    """O que aconteceu com um pedido: vendeu, sobrou, recebeu e lucrou."""
+
+    order: Order
+    parts: list[Part]
+    today: date | None = None
+
+    @property
+    def sold(self) -> int:
+        return sum(p.units for p in self.parts if not p.sale.for_me)
+
+    @property
+    def for_me(self) -> int:
+        return sum(p.units for p in self.parts if p.sale.for_me)
+
+    @property
+    def left(self) -> int:
+        return self.order.units - self.sold - self.for_me
+
+    @property
+    def to_receive(self) -> Decimal:
+        """Das vendas marcadas para depois de hoje."""
+        return sum((p.received for p in self.parts if self.today and p.sale.day > self.today), ZERO)
+
+    @property
+    def received(self) -> Decimal:
+        return sum((p.received for p in self.parts), ZERO) - self.to_receive
+
+    @property
+    def profit(self) -> Decimal:
+        """Tudo que as vendas do pedido rendem (recebido + a receber) menos o que ele custou."""
+        return self.received + self.to_receive - self.order.total
+
+
 @dataclass
 class ProductLine:
     name: str
     ordered: int = 0
     sold: int = 0  # inclui as que ficaram com você (cliente "Eu")
-    for_me: int = 0  # unidades que ficaram com você
-    spent: Decimal = ZERO  # itens + frete dos pedidos
-    received: Decimal = ZERO
-    sold_value: Decimal = ZERO  # preço x quantidade das vendas a clientes, sem o frete
-    last_order: date | None = None
-    last_sale: date | None = None
-
-    @property
-    def avg_price(self) -> Decimal | None:
-        """Preço médio cobrado dos clientes (o que ficou com você não entra)."""
-        to_customers = self.sold - self.for_me
-        return (self.sold_value / to_customers).quantize(CENT) if to_customers else None
 
     @property
     def on_hand(self) -> int:
         return self.ordered - self.sold
-
-    @property
-    def unit_cost(self) -> Decimal | None:
-        """Custo por unidade em centavos, para mostrar. As contas usam cost_of (sem arredondar antes)."""
-        return (self.spent / self.ordered).quantize(CENT) if self.ordered else None
-
-    def cost_of(self, quantity: int) -> Decimal:
-        """Custo de `quantity` unidades, arredondado só no fim."""
-        return (self.spent * quantity / self.ordered).quantize(CENT) if self.ordered else ZERO
-
-    def cost_of_next(self, quantity: int) -> Decimal:
-        """Custo das próximas `quantity` unidades vendidas (depois das `sold` já vendidas).
-
-        É a diferença entre o custo acumulado depois e antes desta venda: os centavos arredondados
-        se compensam e vender tudo custa exatamente o que foi pago nos pedidos.
-        """
-        return self.cost_of(self.sold + quantity) - self.cost_of(self.sold)
-
-    @property
-    def stock_value(self) -> Decimal:
-        return self.cost_of(max(self.on_hand, 0))
 
 
 @dataclass
@@ -179,7 +226,6 @@ class CustomerLine:
     sales: int = 0
     units: int = 0
     received: Decimal = ZERO
-    profit: Decimal = ZERO
     last_sale: date | None = None
 
 
@@ -188,53 +234,54 @@ class MonthLine:
     month: str
     spent: Decimal = ZERO  # pedidos do mês (itens + frete)
     received: Decimal = ZERO
-    profit: Decimal = ZERO  # lucro do mês (já sem o custo do que ficou com você)
-    for_me_cost: Decimal = ZERO  # custo do que ficou com você no mês
     sales: int = 0  # vendas a clientes
     units: int = 0
 
-
-@dataclass(frozen=True)
-class SaleResult:
-    sale: Sale
-    cost: Decimal  # quantidade x custo por unidade
-    profit: Decimal
-    unknown_cost: bool  # produto sem pedido: custo ainda desconhecido
+    @property
+    def profit(self) -> Decimal:
+        return self.received - self.spent
 
 
 @dataclass
 class ResaleReport:
     orders: list[Order]
-    sales: list[SaleResult]
+    sales: list[Sale]
     products: list[ProductLine]
     suppliers: list[SupplierLine]
     customers: list[CustomerLine]
     months: list[MonthLine]
     problems: list[str] = field(default_factory=list)
+    next_orders: list[Order] = field(default_factory=list)  # marcados: ainda vai pagar
+    next_sales: list[Sale] = field(default_factory=list)  # marcadas: ainda vai receber
+    parts: list[Part] = field(default_factory=list)  # de qual pedido saiu cada venda (inclui o marcado)
+    by_order: dict[int, OrderResult] = field(default_factory=dict)
 
     @property
     def profit(self) -> Decimal:
-        """Lucro: vendas a clientes menos o custo do que ficou com você."""
-        return sum((s.profit for s in self.sales), ZERO)
+        """O que entrou menos o que saiu."""
+        return self.received - self.spent
 
     @property
-    def for_me(self) -> list[SaleResult]:
-        return [s for s in self.sales if s.sale.for_me]
-
-    @property
-    def for_me_cost(self) -> Decimal:
-        return sum((s.cost for s in self.for_me), ZERO)
+    def for_me(self) -> list[Sale]:
+        return [s for s in self.sales if s.for_me]
 
     @property
     def received(self) -> Decimal:
-        return sum((s.sale.received for s in self.sales), ZERO)
+        return sum((s.received for s in self.sales), ZERO)
 
     @property
     def spent(self) -> Decimal:
         return sum((o.total for o in self.orders), ZERO)
 
 
-def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
+def build_report(orders: list[Order], sales: list[Sale], today: date | None = None) -> ResaleReport:
+    """Com `today`, o que tem data futura fica só em next_orders/next_sales: não é dinheiro pago nem recebido."""
+    parts = link(orders, sales)
+    by_order = {o.id: OrderResult(o, [p for p in parts if p.order_id == o.id], today) for o in orders}
+    next_orders = sorted((o for o in orders if today and o.day > today), key=lambda x: (x.day, x.id))
+    next_sales = sorted((s for s in sales if today and s.day > today), key=lambda x: (x.day, x.id))
+    orders = [o for o in orders if o not in next_orders]
+    sales = [s for s in sales if s not in next_sales]
     products: dict[str, ProductLine] = {}
     suppliers: dict[str, SupplierLine] = {}
     customers: dict[str, CustomerLine] = {}
@@ -245,10 +292,7 @@ def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
 
     for o in sorted(orders, key=lambda x: (x.day, x.id)):
         for item in o.items:
-            p = product(item.product)
-            p.ordered += item.quantity
-            p.spent += item.value + o.freight_share(item)
-            p.last_order = o.day
+            product(item.product).ordered += item.quantity
         s = suppliers.setdefault(name_key(o.supplier), SupplierLine(" ".join(o.supplier.split())))
         s.orders += 1
         s.units += o.units
@@ -257,48 +301,45 @@ def build_report(orders: list[Order], sales: list[Sale]) -> ResaleReport:
         s.last_order = o.day
         months[o.day.strftime("%Y-%m")].spent += o.total
 
-    results = []
     for sale in sorted(sales, key=lambda x: (x.day, x.id)):
-        p = product(sale.product)
-        cost = p.cost_of_next(sale.quantity)  # antes de somar esta venda em p.sold
-        p.sold += sale.quantity
-        result = SaleResult(sale, cost, sale.received - cost, not p.ordered)
-        results.append(result)
-        m = months[sale.day.strftime("%Y-%m")]
-        m.profit += result.profit
-        if sale.for_me:  # ficou com você: não é cliente nem venda, só custo que sai do lucro
-            p.for_me += sale.quantity
-            m.for_me_cost += cost
+        product(sale.product).sold += sale.quantity
+        if sale.for_me:  # ficou com você: não é cliente nem venda
             continue
-        p.received += sale.received
-        p.sold_value += sale.unit_price * sale.quantity
-        p.last_sale = sale.day
         c = customers.setdefault(name_key(sale.customer), CustomerLine(" ".join(sale.customer.split())))
         c.sales += 1
         c.units += sale.quantity
         c.received += sale.received
-        c.profit += result.profit
         c.last_sale = sale.day
+        m = months[sale.day.strftime("%Y-%m")]
         m.received += sale.received
         m.sales += 1
         m.units += sale.quantity
 
     for month, line in months.items():
         line.month = month
+    # vender antes de o pedido chegar é normal: o pedido marcado também conta
+    coming: dict[str, int] = defaultdict(int)
+    for o in next_orders:
+        for item in o.items:
+            coming[name_key(item.product)] += item.quantity
     problems = [
-        f"{p.name}: {p.sold} vendido(s) e só {p.ordered} pedido(s). Registre o pedido que falta."
-        for p in products.values()
-        if p.ordered and p.on_hand < 0  # produto sem nenhum pedido tem aviso próprio, abaixo
+        f"{p.name}: {p.sold} vendido(s) e só {p.ordered + coming[k]} pedido(s). Registre o pedido que falta."
+        for k, p in products.items()
+        if p.ordered + coming[k] and p.on_hand + coming[k] < 0  # sem nenhum pedido tem aviso próprio, abaixo
     ]
-    unknown = sorted({r.sale.product for r in results if r.unknown_cost})
+    unknown = sorted(p.name for k, p in products.items() if not p.ordered + coming[k])
     if unknown:
-        problems.append(f"Sem pedido registrado, o custo fica zerado e o lucro sai maior: {', '.join(unknown)}.")
+        problems.append(f"Vendido sem pedido registrado, o lucro sai maior: {', '.join(unknown)}.")
     return ResaleReport(
         orders=sorted(orders, key=lambda x: (x.day, x.id), reverse=True),
-        sales=sorted(results, key=lambda r: (r.sale.day, r.sale.id), reverse=True),
+        sales=sorted(sales, key=lambda x: (x.day, x.id), reverse=True),
         products=sorted(products.values(), key=lambda p: p.name.casefold()),
         suppliers=sorted(suppliers.values(), key=lambda s: -s.spent),
         customers=sorted(customers.values(), key=lambda c: -c.received),
         months=[months[k] for k in sorted(months)],
         problems=problems,
+        next_orders=next_orders,
+        next_sales=next_sales,
+        parts=parts,
+        by_order=by_order,
     )

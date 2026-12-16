@@ -12,6 +12,7 @@ import {
   dataTable,
   disclosure,
   fine,
+  list,
   page,
   pageHead,
   panel,
@@ -19,7 +20,6 @@ import {
   projectedPill,
   rows,
   screen,
-  stamp,
   tile,
   tiles,
 } from "/assets/js/core/ui.js";
@@ -79,29 +79,25 @@ function draw(data, ctx) {
   uploadButton.disabled = ctx.uploading;
   return page(
     pageHead({
-      eyebrow: "Entradas",
       title: "Banco de horas",
-      sub: `Ciclo de ${dateBr(data.cycle_start)} a ${dateBr(data.cycle_end)} · ponto lido até ${dateBr(data.as_of)} · arraste o .xlsx do ponto para esta tela`,
-      actions: [stamp(), button("Atualizar", ctx.refresh), uploadButton],
+      sub: `Ciclo de ${dateBr(data.cycle_start)} a ${dateBr(data.cycle_end)} · ponto lido até ${dateBr(data.as_of)}`,
+      actions: [uploadButton],
     }),
-    alerts(
-      ...ctx.uploadAlerts,
-      ...data.warnings.map((w) => alert(w, "warn")),
-      alert(
-        `Todos os valores já incluem o DSR, que soma em média ${data.profile.dsr_pct.toLocaleString("pt-BR")}% ao banco.`,
-      ),
-    ),
+    alerts(...ctx.uploadAlerts, ...data.warnings.map((w) => alert(w, "warn"))),
     kpis(data),
     panel(
-      {
-        title: "O que cai em cada pagamento",
-        aside: "líquido e bruto, com DSR",
-        foot: "O que passa de 50h em um mês é pago no holerite desse mês. O restante do banco é pago no holerite do mês do fechamento.",
-      },
-      paymentsTable(data),
+      { title: "Quando cai", aside: "líquido, já com DSR" },
+      list(
+        data.payments.map((p) => ({
+          title: `Holerite de ${competence(p.competence).toLowerCase()}`,
+          tag: statusPill(p.status, data.projection),
+          sub: `cai em ${dateBr(p.pay_date)} · horas de ${dayMonth(p.period_start)} a ${dayMonth(p.period_end)}`,
+          value: p.gross ? money(p.net) : "-",
+        })),
+      ),
     ),
     hoursPanel(data),
-    panel(
+    disclosure(
       {
         title: "Quanto vale cada hora trabalhada a mais",
         foot: "Dia útil e sábado: 1h vale 1h no banco. Domingo e feriado: 1h vale 1h24 (+40%).",
@@ -118,7 +114,7 @@ function draw(data, ctx) {
         data.hour_values,
       ),
     ),
-    panel(
+    disclosure(
       {
         title: "Já pago pelo banco de horas",
         aside: "lido dos holerites",
@@ -207,25 +203,6 @@ function statusPill(status, projection) {
   if (status === "closed") return pill("fechado", "ok");
   if (status === "running") return pill("em andamento", "info");
   return projection ? projectedPill() : pill("ainda não trabalhado", "projected");
-}
-
-function paymentsTable(data) {
-  return dataTable(
-    [
-      { title: "Holerite", render: (p) => [competence(p.competence), " ", statusPill(p.status, data.projection)] },
-      {
-        title: "Período apurado",
-        render: (p) => `${dayMonth(p.period_start)} a ${dayMonth(p.period_end)}`,
-        muted: () => true,
-      },
-      { title: "Cai em", render: (p) => dateBr(p.pay_date) },
-      { title: "Acima de 50h", num: true, render: (p) => (p.excess_minutes ? hm(p.excess_minutes) : "-") },
-      { title: "Banco pago", num: true, render: (p) => (p.bank_paid_minutes ? hm(p.bank_paid_minutes) : "-") },
-      { title: "Líquido", num: true, strong: true, render: (p) => money(p.net), muted: (p) => !p.gross },
-      { title: "Bruto", num: true, render: (p) => money(p.gross), muted: () => true },
-    ],
-    data.payments,
-  );
 }
 
 function hoursPanel(data) {

@@ -37,13 +37,19 @@ def make_trabalho_client(tmp_path):
 
 def test_menu_lists_only_trabalho_screens(tmp_path):
     client = make_trabalho_client(tmp_path)
-    assert [m["id"] for m in client.get("/api/modules").json()] == ["salario", "banco-horas", "fgts"]
+    assert [m["id"] for m in client.get("/api/modules").json()] == [
+        "salario",
+        "banco-horas",
+        "ferias",
+        "rescisao",
+        "fgts",
+    ]
 
 
 def test_trabalho_screens_work_and_other_subjects_are_absent(tmp_path):
     client = make_trabalho_client(tmp_path)
     assert client.get("/api/banco-horas/resumo").status_code == 200
-    for other in ("/api/cartoes/resumo", "/api/conta/resumo", "/api/mercado-livre/resumo", "/api/extrato/resumo"):
+    for other in ("/api/cartoes/resumo", "/api/conta/resumo", "/api/mercado-livre/resumo", "/api/mes/resumo"):
         assert client.get(other).status_code == 404, other
 
 
@@ -56,4 +62,4 @@ def test_command_line_serves_only_trabalho(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.argv", ["financas.trabalho", "--config", str(config), "--porta", "9123"])
     entry.main()
     assert served["port"] == 9123
-    assert [m.id for m in served["app"].state.modules] == ["salario", "banco-horas", "fgts"]
+    assert [m.id for m in served["app"].state.modules] == ["salario", "banco-horas", "ferias", "rescisao", "fgts"]

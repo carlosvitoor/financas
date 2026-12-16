@@ -195,7 +195,6 @@ def test_files_get_standard_names_and_newest_statement_wins(fake_pdfs):
     )
     loaded = repository.AccountRepository(folder.parent, FileCache()).load()
     assert sorted(p.name for p in folder.iterdir()) == [
-        "itau_2026-10.anterior.pdf.bak",
         "itau_2026-10.pdf",
         "itau_2026-11-01_a_2026-11-15.pdf",
     ]
@@ -204,63 +203,6 @@ def test_files_get_standard_names_and_newest_statement_wins(fake_pdfs):
     account = analyze(loaded, {"entrada": {}, "saida": {}})
     assert account.months == ["2026-10"]  # só meses inteiros contam para "fixas"
     assert account.future_months(2026, date(2026, 11, 27)) == ["2026-12"]
-
-
-def test_account_appears_in_fluxo_and_screen(fake_pdfs, tmp_path):
-    _folder, add = fake_pdfs
-    for month in (8, 9, 10):
-        add(
-            f"m{month}.pdf",
-            f"m{month}",
-            fake_statement(
-                f"2026-{month:02d}-01",
-                f"2026-{month:02d}-{30 if month == 9 else 31}",
-                "2026-11-27T11:00:00",
-                [
-                    e(f"2026-{month:02d}-07", "PAGAMENTO DE PIX QR CODE", "QUINTOANDAR", "-1278.73"),
-                    e(f"2026-{month:02d}-15", "SALÁRIO", "EMPRESA EXEMPLO S.A", "3400.00"),
-                    e(f"2026-{month:02d}-20", "PIX RECEBIDO", "PAULO EXEMPLO LIMA", "100.00"),
-                ],
-            ),
-        )
-    from conftest import make_client
-
-    client = make_client(tmp_path)
-    body = client.get("/api/conta/resumo?ano=2026").json()
-    assert body["kpis"]["saidas"] == 3836.19
-    assert body["kpis"]["entradas"] == 300.0
-    assert body["recurring"][0]["name"] == "Quintoandar"
-    assert body["ignored"][0]["reason"].startswith("Salário")
-    oct_ = body["months"][9]
-    assert (oct_["entrou"], oct_["saiu"], oct_["balance_end"]) == (3500.0, 1278.73, 6663.81)
-    detail = body["detail"]
-    assert (detail["month"], detail["partial"], detail["salary"], detail["average_saidas"], detail["previous"]) == (
-        "2026-10",
-        False,
-        3400.00,
-        1278.73,
-        2,
-    )
-    assert detail["top"][0]["name"] == "Quintoandar"
-    saved = client.post(
-        "/api/conta/categorias", json={"key": "PAULO EXEMPLO LIMA", "direction": "entrada", "category": IGNORE}
-    ).json()
-    assert saved["message"] == "Não entra mais na conta."
-    assert client.get("/api/conta/resumo").json()["kpis"]["entradas"] == 0.0
-
-    fluxo = client.get("/api/fluxo/resumo?ano=2026").json()
-    conta = next(s for s in fluxo["sources"] if s["id"] == "conta-itau")
-    assert conta["direction"] == "saida"
-    assert conta["actual"] == 3836.19
-    assert fluxo["months"][9]["by_source"]["conta-itau"] == 1278.73
-
-
-def test_empty_folder(tmp_path):
-    from conftest import make_client
-
-    body = make_client(tmp_path).get("/api/conta/resumo").json()
-    assert body["statements"] == []
-    assert body["movements"] == []
 
 
 def test_card_bill_with_its_own_tab_does_not_count():

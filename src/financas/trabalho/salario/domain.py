@@ -14,6 +14,8 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 
+from financas.core.errors import MissingDataError
+from financas.core.money import brl_number
 from financas.core.payroll import BusinessCalendar, payday
 from financas.trabalho.holerites.api import Payslip, PayslipKind
 from financas.trabalho.salario.irrf import irrf
@@ -235,6 +237,14 @@ def salary_changes(docs: Sequence[Payslip]) -> list[tuple[str, Decimal]]:
 # -- o que deve entrar até dezembro ------------------------------------------------------
 
 
+def require_basis(docs: Sequence[Payslip], year: int) -> Basis:
+    """A base do salário pelos holerites; sem holerite de folha com salário, um erro que a tela mostra."""
+    basis = build_basis(docs, year)
+    if basis is None:
+        raise MissingDataError("Nenhum holerite de salário encontrado. Coloque os PDFs na pasta de holerites.")
+    return basis
+
+
 def build_basis(docs: Sequence[Payslip], year: int) -> Basis | None:
     folhas = sorted((p for p in docs if p.kind is PayslipKind.FOLHA), key=lambda p: p.competence)
     with_salary = [p for p in docs if p.base_salary]
@@ -250,11 +260,14 @@ def build_basis(docs: Sequence[Payslip], year: int) -> Basis | None:
 
 
 def _other_deductions(p: Payslip) -> Decimal:
-    """Descontos recorrentes da folha (refeição, contribuição, coparticipação, empréstimo...)."""
+    """Descontos recorrentes da folha (refeição, contribuição, empréstimo...).
+
+    A coparticipação médica fica de fora: varia com o uso e só entra quando o extrato dela chega.
+    """
     total = D(0)
     for line in p.lines:
         desc = _plain(line.description)
-        if any(k in desc for k in ("INSS", "I.N.S.S", "IRRF", "I.R.R.F", "ADIANTAMENTO", "FERIAS")):
+        if any(k in desc for k in ("INSS", "I.N.S.S", "IRRF", "I.R.R.F", "ADIANTAMENTO", "FERIAS", "COPART")):
             continue
         total += line.deduction
     return total
@@ -392,8 +405,8 @@ def _project_thirteenth(
     note = ""
     if day >= today:
         detail = (
-            f"13º de {int(avos)}/12 avos com média de variáveis de R$ {_br(averages)}/mês, "
-            f"menos 1ª parcela, INSS e IR. Sem as médias: R$ {_br(plain)}."
+            f"13º de {int(avos)}/12 avos com média de variáveis de R$ {brl_number(averages)}/mês, "
+            f"menos 1ª parcela, INSS e IR. Sem as médias: R$ {brl_number(plain)}."
         )
         entries.append(Entry(day, Category.DECIMO, "13º · 2ª parcela", second_net, True, detail))
         note = detail
@@ -435,7 +448,3 @@ def _add_year(day: date) -> date:
         return day.replace(year=day.year + 1)
     except ValueError:  # 29/02
         return day.replace(year=day.year + 1, day=28)
-
-
-def _br(value: Decimal) -> str:
-    return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
