@@ -1,4 +1,4 @@
-"""Assunto Trabalho: holerites, salário, banco de horas e FGTS.
+"""Assunto Trabalho: holerites, salário, banco de horas, férias e FGTS.
 
 Tudo o que é deste assunto mora aqui. O resto do sistema só enxerga o que `financas.trabalho.api`
 publica (o teste de arquitetura barra qualquer outro caminho), e este pacote não usa nenhum outro

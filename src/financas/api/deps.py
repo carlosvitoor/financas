@@ -6,4 +6,4 @@ from financas.context import AppContext
 
 
 def get_context(request: Request) -> AppContext:
-    return request.app.state.ctx
+    return request.app.state.ctx.fresh()

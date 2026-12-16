@@ -32,7 +32,7 @@ def _affects_reading(rel: Path) -> bool:
 def code_version() -> str:
     """Muda quando o código que lê os arquivos muda: um leitor corrigido não usa cache velho."""
     root = Path(__file__).resolve().parents[1]
-    digest = hashlib.sha1(usedforsecurity=False)
+    digest = hashlib.sha256()
     for path in sorted(root.rglob("*.py")):
         rel = path.relative_to(root)
         if "__pycache__" in rel.parts or not _affects_reading(rel):
@@ -73,9 +73,7 @@ class FileCache(Generic[T]):
     def _disk_path(self, path: Path, signature: tuple[int, int]) -> Path | None:
         if self._folder is None:
             return None
-        key = hashlib.sha1(
-            f"{path.resolve()}|{signature[0]}|{signature[1]}".encode(), usedforsecurity=False
-        ).hexdigest()
+        key = hashlib.sha256(f"{path.resolve()}|{signature[0]}|{signature[1]}".encode()).hexdigest()
         return self._folder / f"{key}.pkl"
 
     @staticmethod

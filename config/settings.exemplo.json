@@ -23,5 +23,16 @@
   },
   "banco_horas": {
     "projection": false
+  },
+  "beneficio": {
+    "name": "Cartão de benefícios",
+    "monthly": {},
+    "fixed": []
+  },
+  "economizar": [],
+  "plano": {
+    "daily": 0,
+    "until": null,
+    "estimates": []
   }
 }

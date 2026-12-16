@@ -17,7 +17,7 @@ from financas.api import system
 from financas.context import AppContext
 from financas.core.errors import AppError
 from financas.core.modules import ModuleSpec
-from financas.core.snapshot import VersionedCache, data_version, watched_paths
+from financas.core.snapshot import VersionedCache, data_version, reading, watched_paths
 from financas.settings import PROJECT_ROOT, Settings
 from financas.telas import MODULES
 
@@ -34,7 +34,7 @@ def versioned_index(web_dir: Path) -> str:
 
     def url(path: Path) -> str:
         st = path.stat()
-        tag = hashlib.sha1(f"{st.st_mtime_ns}|{st.st_size}".encode(), usedforsecurity=False).hexdigest()[:10]
+        tag = hashlib.sha256(f"{st.st_mtime_ns}|{st.st_size}".encode()).hexdigest()[:10]
         return f"/{path.relative_to(web_dir).as_posix()}?v={tag}"
 
     scripts = {}
@@ -81,13 +81,14 @@ def create_app(
             if path.startswith(("/assets/", "/telas/")):
                 response.headers["Cache-Control"] = "no-cache"
             return response
-        version = await run_in_threadpool(data_version, watched_paths(settings))
+        version = await run_in_threadpool(data_version, watched_paths(app.state.ctx.fresh().settings))
         key = str(request.url.include_query_params())
         hit = responses.get(version, key)
         if hit is not None:
             body, media_type = hit
             return Response(body, media_type=media_type, headers={"X-Cache": "hit"})
-        response = await call_next(request)
+        with reading(version):
+            response = await call_next(request)
         if response.status_code != 200 or not response.headers.get("content-type", "").startswith("application/json"):
             return response
         body = b"".join([chunk async for chunk in response.body_iterator])

@@ -2,26 +2,22 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
-from financas.analise.economia import SPEC as ECONOMIA_SPEC
-from financas.analise.entradas import SPEC as ENTRADAS_SPEC
-from financas.analise.explorar import SPEC as EXPLORAR_SPEC
-from financas.analise.extrato import SPEC as EXTRATO_SPEC
-from financas.analise.fluxo import SPEC as _FLUXO
-from financas.analise.fluxo.datasets import DATASETS as _FLUXO_DATA
-from financas.analise.negocios import SPEC as NEGOCIOS_SPEC
+from financas.analise.apartamento import SPEC as APARTAMENTO_SPEC
+from financas.analise.conta import SPEC as CONTA_SPEC
+from financas.analise.financiamento import SPEC as FINANCIAMENTO_SPEC
+from financas.analise.inicio import SPEC as INICIO_SPEC
+from financas.analise.mes import SPEC as MES_SPEC
+from financas.analise.painel import SPEC as PAINEL_SPEC
 from financas.analise.patrimonio import SPEC as PATRIMONIO_SPEC
-
-# Entradas x Saídas também publica a tabela "Entradas e saídas" para Monte sua visão.
-FLUXO_SPEC = replace(_FLUXO, datasets=_FLUXO_DATA)
+from financas.analise.plano import SPEC as PLANO_SPEC
 
 __all__ = [
-    "ECONOMIA_SPEC",
-    "ENTRADAS_SPEC",
-    "EXPLORAR_SPEC",
-    "EXTRATO_SPEC",
-    "FLUXO_SPEC",
-    "NEGOCIOS_SPEC",
+    "APARTAMENTO_SPEC",
+    "CONTA_SPEC",
+    "FINANCIAMENTO_SPEC",
+    "INICIO_SPEC",
+    "MES_SPEC",
+    "PAINEL_SPEC",
     "PATRIMONIO_SPEC",
+    "PLANO_SPEC",
 ]

@@ -1,6 +1,5 @@
-"""Módulo Conta: extrato da conta corrente (Pix, boletos, débitos) como fonte de saídas e entradas."""
+"""Conta corrente (dados): extratos do banco, classificados por suas regras, para as telas que usam a conta.
 
-from financas.core.modules import ModuleSpec
-from financas.gastos.conta.router import router
-
-SPEC = ModuleSpec(id="conta", title="Conta corrente", router=router, subject="gastos", group="Saídas")
+Não é uma tela: a tela Conta corrente é analise/conta. Daqui saem `load_account` e o que a conta grava
+(`set_account_rule`, `add_account_statement`), publicados na porta do assunto (gastos/api.py).
+"""

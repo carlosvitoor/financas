@@ -17,6 +17,7 @@ class Transaction:
     installment: tuple[int, int] | None = None  # (parcela atual, total)
     international: bool = False
     kind: str = "compra"  # "compra" | "iof" | "estorno"
+    prepaid: bool = False  # parcela de compra já quitada antes (antecipada): não projeta as próximas
 
 
 @dataclass

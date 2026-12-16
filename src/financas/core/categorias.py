@@ -14,13 +14,13 @@ Nomes antigos (de antes dos grupos, ex.: "Transporte") continuam valendo: são t
 
 from __future__ import annotations
 
-import json
-import os
 import re
 import threading
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from financas.core.jsonfile import JsonFile
 
 SAIDA, ENTRADA = "saida", "entrada"
 UNCATEGORIZED = "Sem categoria"
@@ -345,16 +345,11 @@ class Taxonomy:
 
     @staticmethod
     def _read(path: Path | None) -> dict:
-        if path is None or not path.exists():
-            return {}
-        return json.loads(path.read_text(encoding="utf-8"))
+        return {} if path is None else JsonFile(path).read(dict)
 
     def _write(self, data: dict) -> None:
         assert self.path is not None
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
-        temp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(temp, self.path)
+        JsonFile(self.path).write(data)
 
     def save_category(self, name: str, group: str, direction: str, words: list[str] | None = None) -> None:
         """Cria (ou muda de grupo / de palavras) uma categoria."""

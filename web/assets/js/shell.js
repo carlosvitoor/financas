@@ -3,7 +3,7 @@
  * Convenção: cada tela tem web/telas/<assunto>/<id>/page.js (o endereço vem em /api/modules, campo page) exportando mount(root, ctx) -> { dispose? }.
  */
 import { get, post, send } from "./core/api.js";
-import { clear, h } from "./core/dom.js";
+import { h } from "./core/dom.js";
 import { alert, page } from "./core/ui.js";
 
 const notice = (message) => page(alert(message, "error"));
@@ -12,50 +12,95 @@ const nav = document.getElementById("nav");
 const view = document.getElementById("view");
 let modules = [];
 let current = null;
+let visit = 0; // só a última tela pedida aparece
+const WAIT_MS = 250; // passou disso, mostra a tela nova ainda carregando
+
+/** As áreas do menu, na ordem: cada uma com as telas dela (as abas). */
+function areas() {
+  const out = [];
+  for (const m of modules.filter((x) => x.menu !== false)) {
+    const area = out.at(-1)?.name === m.group ? out.at(-1) : out[out.push({ name: m.group, items: [] }) - 1];
+    area.items.push(m);
+  }
+  return out;
+}
 
 function menu() {
-  const groups = [];
-  for (const m of modules) {
-    const group =
-      groups.at(-1)?.name === m.group ? groups.at(-1) : groups[groups.push({ name: m.group, items: [] }) - 1];
-    group.items.push(m);
-  }
-  return groups.map((g) =>
+  return [
     h(
       "div",
       { class: "nav-group" },
-      h("div", { class: "nav-label" }, g.name),
-      ...g.items.map((m) => h("a", { href: `#/${m.id}`, "data-id": m.id }, m.title)),
+      ...areas().map((a) => h("a", { href: `#/${a.items[0].id}`, "data-area": a.name }, a.name)),
+    ),
+  ];
+}
+
+/** Abas da área (quando ela tem mais de uma tela). */
+function areaTabs(module) {
+  const area = areas().find((a) => a.name === module.group);
+  if (!area || area.items.length < 2) return null;
+  return h(
+    "nav",
+    { class: "area-tabs", "aria-label": area.name },
+    ...area.items.map((m) =>
+      h(
+        "a",
+        {
+          href: `#/${m.id}`,
+          class: m.id === module.id ? "active" : "",
+          "aria-current": m.id === module.id ? "page" : null,
+        },
+        m.title,
+      ),
     ),
   );
 }
+
+const SCREEN_FILE = /^\/telas\/[a-z_]+\/[a-z-]+\/page\.js$/; // só arquivos de tela do próprio sistema
 
 async function route() {
   // #/<módulo>/<seção>/<ação>: o resto do caminho vai para a tela (links diretos).
   const [first, ...path] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const id = first || modules[0]?.id;
+  const area = modules.find((m) => m.id === id)?.group;
   for (const link of nav.querySelectorAll("a")) {
-    const active = link.dataset.id === id;
+    const active = link.dataset.area === area;
     link.classList.toggle("active", active);
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   current?.dispose?.();
   current = null;
-  clear(view);
-  window.scrollTo(0, 0);
+  visit += 1;
+  const mine = visit;
   const module = modules.find((m) => m.id === id);
   if (!module) {
-    view.append(notice("Tela não encontrada."));
+    view.replaceChildren(notice("Tela não encontrada."));
     return;
   }
   document.title = `${module.title} · Finanças`;
+  const tabs = areaTabs(module);
+  const root = h("div", {});
+  let shown = false;
+  const show = () => {
+    if (shown || mine !== visit) return;
+    shown = true;
+    view.replaceChildren(...[tabs, root].filter(Boolean));
+    view.dataset.screen = id; // qual tela está à vista (usado pelo teste de fumaça)
+    window.scrollTo(0, 0);
+  };
+  const timer = setTimeout(show, WAIT_MS);
   try {
+    if (!SCREEN_FILE.test(module.page)) throw new Error("Endereço de tela inválido.");
     const screen = await import(module.page);
-    current = await screen.mount(view, { get, post, send, module, path });
+    const mounted = await screen.mount(root, { get, post, send, module, path });
+    if (mine === visit) current = mounted;
+    else mounted?.dispose?.(); // a pessoa já foi para outra tela
   } catch (error) {
-    view.append(notice(error.message));
+    root.append(notice(error.message));
   }
+  clearTimeout(timer);
+  show();
 }
 
 // ---- arrastar e soltar arquivo ---------------------------------------------------------

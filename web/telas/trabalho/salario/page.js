@@ -1,6 +1,6 @@
 /**
- * Tela Salário: /api/salario/resumo (líquido, real + previsto). A conciliação com a conta fica no Extrato explicado
- * ligado ao holerite que o explica: salário, hora extra, 13º, férias, PLR e descontos).
+ * Tela Salário: /api/salario/resumo (líquido, real + previsto), cada valor ligado ao holerite que o
+ * explica: salário, hora extra, 13º, férias, PLR e descontos.
  */
 
 import { columnsChart } from "/assets/js/core/charts.js";
@@ -9,8 +9,6 @@ import { compact, competence, dateBr, dayMonth, dayParts, money, monthShort, per
 import {
   alert,
   alerts,
-  breakdown,
-  button,
   catColor,
   chip,
   chips,
@@ -27,7 +25,6 @@ import {
   rows,
   screen,
   segmented,
-  stamp,
   tile,
   tiles,
 } from "/assets/js/core/ui.js";
@@ -71,8 +68,6 @@ function draw(data, ctx) {
               ctx.setYear,
             )
           : null,
-        stamp(),
-        button("Atualizar", ctx.refresh),
       ].filter(Boolean),
     }),
     alerts(...data.warnings.map((w) => alert(w, "warn"))),
@@ -93,7 +88,7 @@ function draw(data, ctx) {
         },
         timeline(data, label, isCurrent),
       ),
-      h("div", { class: "stack" }, composition(data), essentials(data)),
+      essentials(data),
     ),
     data.assumptions.length
       ? disclosure(
@@ -281,14 +276,6 @@ function timeline(data, label, isCurrent) {
   );
 }
 
-function composition(data) {
-  const items = data.categories.map((c) => ({ id: c.id, label: c.label, value: c.actual + c.projected }));
-  return panel(
-    { title: "De onde vem o ano", aside: money(items.reduce((s, i) => s + i.value, 0)) },
-    breakdown(items, money),
-  );
-}
-
 function essentials(data) {
   const fixed = data.kpis.fixed_month;
   const items = fixed
@@ -302,5 +289,5 @@ function essentials(data) {
     [`INSS retido em ${data.year}`, money(data.taxes.inss ?? 0)],
     [`IR retido em ${data.year}`, money(data.taxes.irrf ?? 0)],
   );
-  return panel({ title: "Números de apoio" }, rows(items));
+  return disclosure({ title: "Números de apoio" }, rows(items));
 }

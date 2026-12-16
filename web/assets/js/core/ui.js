@@ -16,7 +16,7 @@ export const pageHead = ({ eyebrow, title, sub, actions = [] }) =>
       "div",
       {},
       eyebrow && h("div", { class: "eyebrow" }, eyebrow),
-      h("h1", {}, title),
+      title && h("h1", {}, title),
       sub && h("p", { class: "page-sub" }, sub),
     ),
     actions.length ? h("div", { class: "actions" }, ...actions) : null,
@@ -38,35 +38,100 @@ export const loading = () =>
     h("div", { style: "height:280px" }),
   );
 
+const OPENING_MS = 180;
+const SCROLL_GAP = 16;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const scrollBehavior = () => (calm() ? "auto" : "smooth");
+/** Blocos recolhíveis pelo título: para continuarem abertos depois de redesenhar. */
+const foldKey = (details) => details.querySelector("summary")?.firstChild?.textContent;
+
+/** Formulário que acabou de abrir: cresce no lugar (só a altura, sem camada da placa de vídeo) e fica à vista. */
+function reveal(form) {
+  if (!calm()) {
+    const full = `${form.offsetHeight}px`;
+    form.animate(
+      [
+        { height: "0px", overflow: "hidden" },
+        { height: full, overflow: "hidden" },
+      ],
+      {
+        duration: OPENING_MS,
+        easing: "ease-out",
+      },
+    );
+  }
+  const top = form.getBoundingClientRect().top;
+  if (top < 0 || top > innerHeight / 2) scrollTo({ top: scrollY + top - SCROLL_GAP, behavior: scrollBehavior() });
+}
+
 /**
  * Ciclo padrão de tela: carrega, desenha, atualiza a cada minuto e ao voltar para a aba.
- * load() -> dados; draw(dados) -> Node. Devolve { refresh, dispose }.
+ * load() -> dados; draw(dados) -> Node. Devolve { refresh, redraw, dispose }.
+ * - refresh(): busca no servidor. A tela de antes fica à vista até a nova estar pronta (nunca fica em branco).
+ * - redraw(): redesenha na hora com os dados que já tem. Use para abrir formulário, trocar de aba, filtrar.
  * Telas com formulário usam auto: false, para não apagar o que está sendo digitado.
  */
 export function screen(root, { load, draw, everyMs = 60_000, auto = true }) {
   const view = h("div");
   root.append(view);
   view.append(loading());
-  let busy = false;
-  async function refresh(data) {
-    if (busy && !data) return;
-    busy = true;
-    try {
-      clear(view).append(draw(data ?? (await load())));
-    } catch (error) {
-      clear(view).append(page(alert(error.message, "error")));
-    } finally {
-      busy = false;
+  let last; // dados desenhados por último
+  let turn = 0; // só o pedido mais novo desenha
+  let before = null; // rolagem de antes de abrir o formulário, para voltar ao cancelar
+
+  function show(node) {
+    const open = new Set([...view.querySelectorAll("details[open]")].map(foldKey));
+    const hadForm = view.querySelector(".panel--form");
+    const position = scrollY;
+    view.replaceChildren(node);
+    for (const details of view.querySelectorAll("details")) if (open.has(foldKey(details))) details.open = true;
+    const form = view.querySelector(".panel--form");
+    if (form && !hadForm && view.isConnected) {
+      before = position;
+      reveal(form);
+    } else if (!form && hadForm && before != null) {
+      // salvou: fica onde está a confirmação; cancelou: volta para onde estava
+      if (!view.querySelector(".alert--ok")) scrollTo({ top: before, behavior: scrollBehavior() });
+      before = null;
     }
   }
-  const onVisible = () => !document.hidden && refresh();
-  if (auto) document.addEventListener("visibilitychange", onVisible);
-  const timer = auto && everyMs ? setInterval(refresh, everyMs) : null;
+
+  async function refresh(data) {
+    turn += 1;
+    const mine = turn;
+    try {
+      const fresh = data ?? (await load());
+      if (mine !== turn) return;
+      last = fresh;
+      show(draw(fresh));
+    } catch (error) {
+      if (mine === turn) show(page(alert(error.message, "error")));
+    }
+  }
+
+  function redraw() {
+    if (last === undefined) return refresh();
+    return refresh(last);
+  }
+
+  /** Atualização sozinha: não mexe na tela se nada mudou nem se a pessoa está digitando. */
+  async function quietRefresh() {
+    const typing = () => view.contains(document.activeElement) && document.activeElement.matches("input, select");
+    if (document.hidden || typing()) return;
+    const mine = turn;
+    const fresh = await load().catch(() => null); // falhou: a tela de antes continua valendo
+    if (!fresh || mine !== turn || typing() || JSON.stringify(fresh) === JSON.stringify(last)) return;
+    await refresh(fresh);
+  }
+  if (auto) document.addEventListener("visibilitychange", quietRefresh);
+  const timer = auto && everyMs ? setInterval(quietRefresh, everyMs) : null;
   return {
     refresh,
+    redraw,
     dispose() {
+      turn += 1; // resposta que chegar depois não desenha mais
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", quietRefresh);
     },
   };
 }
@@ -224,7 +289,7 @@ export function disclosure({ title, aside, reload = false }, content) {
  * columns: [{ title, render(row), num?: bool (alinha à direita), strong?, muted?(row) }]
  * footer: linha de total opcional (um objeto como as linhas, renderizado com as mesmas colunas).
  */
-export function dataTable(columns, rows, { emptyText = "Nada a mostrar.", footer } = {}) {
+export function dataTable(columns, rows, { emptyText = "Nada a mostrar.", footer, detail } = {}) {
   if (!rows.length) return empty(emptyText);
   const cls = (c, row) => [c.num && "num", c.strong && "strong", c.muted?.(row) && "muted"].filter(Boolean).join(" ");
   return h(
@@ -237,7 +302,17 @@ export function dataTable(columns, rows, { emptyText = "Nada a mostrar.", footer
       h(
         "tbody",
         {},
-        ...rows.map((row) => h("tr", {}, ...columns.map((c) => h("td", { class: cls(c, row) }, c.render(row))))),
+        ...rows.flatMap((row) => {
+          const more = detail?.(row); // linha extra embaixo, na largura toda
+          return [
+            h(
+              "tr",
+              { class: more ? "has-detail" : "" },
+              ...columns.map((c) => h("td", { class: cls(c, row) }, c.render(row))),
+            ),
+            more ? h("tr", { class: "detail" }, h("td", { colspan: columns.length }, more)) : null,
+          ].filter(Boolean);
+        }),
       ),
       footer
         ? h("tfoot", {}, h("tr", {}, ...columns.map((c) => h("td", { class: c.num ? "num" : "" }, c.render(footer)))))
@@ -361,3 +436,144 @@ export function groupedSelect(
   select.addEventListener("change", () => onChange(select.value));
   return select;
 }
+
+// ---- controles compartilhados ------------------------------------------------------------
+
+/** Linha de controles lado a lado (campo + botão, filtros...), com espaço e alinhamento padrão. */
+export const inline = (...children) => h("div", { class: "inline" }, ...children.flat());
+
+/** "R$ 1.234,56" -> 1234.56; null se não é um valor (mesma regra do servidor). */
+export function readReais(text) {
+  let raw = String(text ?? "").replace(/R\$|\s/g, "");
+  if (raw.includes(",")) raw = raw.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(raw)) raw = raw.replace(/\./g, "");
+  const value = Number(raw);
+  return raw && Number.isFinite(value) ? value : null;
+}
+
+/** 1234.5 -> "R$ 1.234,50" (para pôr num campo de valor); sem valor, vazio. */
+export const reais = (value) =>
+  value == null ? "" : `R$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * Campo de valor em reais, igual em todas as telas: o "R$" aparece ao digitar e, ao sair do campo, "35" vira
+ * "R$ 35,00". Leia com readReais(campo.value); o servidor também entende o texto. Enter chama onEnter.
+ */
+export function moneyInput({ value = null, placeholder = "R$ 0,00", label, style, onEnter } = {}) {
+  const input = h("input", {
+    class: "input--md",
+    type: "text",
+    inputmode: "decimal",
+    autocomplete: "off",
+    placeholder,
+    style,
+    value: reais(value),
+    "aria-label": label,
+  });
+  input.addEventListener("focus", () => input.select());
+  input.addEventListener("input", () => {
+    const after = input.value.length - input.selectionEnd; // o cursor continua no mesmo lugar
+    const typed = input.value.replace(/[^\d.,]/g, "");
+    input.value = typed ? `R$ ${typed}` : "";
+    const at = Math.max(0, input.value.length - after);
+    input.setSelectionRange(at, at);
+  });
+  input.addEventListener("blur", () => {
+    const number = readReais(input.value);
+    if (number != null) input.value = reais(number);
+  });
+  if (onEnter) input.addEventListener("keydown", (e) => e.key === "Enter" && onEnter(input.value.trim()));
+  return input;
+}
+
+/**
+ * Barra fixa ‹ mês › Hoje: fica sempre no mesmo lugar ao passar de um mês para o outro.
+ * months: ["AAAA-MM", ...]; label(mês) -> texto; home: o mês de "Hoje".
+ */
+export function monthNav({ months, month, home, label, onGo }) {
+  const i = months.indexOf(month);
+  const prev = button("‹", () => onGo(months[i - 1]), { small: true });
+  const next = button("›", () => onGo(months[i + 1]), { small: true });
+  const today = button("Hoje", () => onGo(home), { small: true });
+  prev.disabled = i <= 0;
+  next.disabled = i < 0 || i >= months.length - 1;
+  today.disabled = month === home || !months.includes(home);
+  prev.setAttribute("aria-label", "Mês anterior");
+  next.setAttribute("aria-label", "Próximo mês");
+  return h("div", { class: "month-nav" }, prev, h("b", { class: "month-nav-label" }, label(month)), next, today);
+}
+
+/**
+ * Botão que pede confirmação na própria tela (sem caixa do navegador):
+ * o clique troca o botão por "pergunta? Sim / Não".
+ */
+export function confirmButton(label, question, onConfirm, { small = true } = {}) {
+  const holder = h("span", { class: "confirm" });
+  const ask = () => {
+    const yes = button("Sim", () => onConfirm(), { small: true, variant: "danger" });
+    const no = button("Não", () => holder.replaceChildren(start), { small: true });
+    holder.replaceChildren(h("span", { class: "confirm-question" }, question), yes, no);
+    no.focus();
+  };
+  const start = button(label, ask, { small });
+  holder.append(start);
+  return holder;
+}
+
+/**
+ * Campo de texto que aparece no lugar, com Salvar (ex.: nome de uma categoria nova).
+ * Substitui window.prompt; Esc cancela e volta ao elemento de antes.
+ */
+export function inlinePrompt(replacing, { placeholder, onSave, onCancel }) {
+  const input = h("input", { type: "text", placeholder, "aria-label": placeholder });
+  const save = button("Salvar", () => input.value.trim() && onSave(input.value.trim()), { small: true });
+  const box = inline(input, save);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") save.click();
+    if (e.key === "Escape") {
+      box.replaceWith(replacing);
+      onCancel?.();
+    }
+  });
+  replacing.replaceWith(box);
+  input.focus();
+  return box;
+}
+
+/**
+ * Respostas guardadas por chave (mês, filtro...): trocar de mês não espera o servidor nem pisca.
+ * fetch(chave) -> Promise. Uma falha não fica guardada. clear() depois de salvar algo.
+ */
+export function cached(fetch) {
+  const store = new Map();
+  return {
+    get(key) {
+      if (!store.has(key)) {
+        const request = fetch(key);
+        request.catch(() => store.delete(key));
+        store.set(key, request);
+      }
+      return store.get(key);
+    },
+    warm(key) {
+      this.get(key).catch(() => {});
+    },
+    clear: () => store.clear(),
+  };
+}
+
+/**
+ * Lista simples (no lugar de tabela): uma linha por item, com nome, detalhe pequeno, valor e ações.
+ * items: [{ title, sub?, value?, tag?, actions?: [nós], extra?: nó (abre embaixo da linha) }]
+ */
+function listRow(i) {
+  const title = h("div", { class: "list-title" }, i.title, i.tag ? " " : null, i.tag);
+  const main = h("div", { class: "list-main" }, title, i.sub ? h("div", { class: "list-sub" }, i.sub) : null);
+  const actions = i.actions?.length ? h("div", { class: "list-actions" }, ...i.actions) : null;
+  const value = i.value == null ? null : h("b", { class: "list-value num" }, i.value);
+  const extra = i.extra ? h("div", { class: "list-extra" }, i.extra) : null;
+  return h("div", { class: "list-row" }, main, actions, value, extra);
+}
+
+export const list = (items, { emptyText = "Nada a mostrar." } = {}) =>
+  items.length ? h("div", { class: "list" }, ...items.map(listRow)) : empty(emptyText);

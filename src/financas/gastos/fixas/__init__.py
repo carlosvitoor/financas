@@ -1,7 +1,4 @@
-"""Módulo Despesas fixas: o que se repete todo mês nos cartões e na conta, e as parcelas em andamento.
-
-Não declara `flows`: as mesmas despesas já entram em Entradas x Saídas pela conta e pelos cartões.
-"""
+"""Módulo Despesas fixas: o que se repete todo mês nos cartões e na conta, e as parcelas em andamento."""
 
 from financas.core.modules import ModuleSpec
 from financas.gastos.fixas.router import router

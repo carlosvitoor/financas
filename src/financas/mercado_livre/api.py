@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from financas.mercado_livre.vendas import SPEC as MERCADO_LIVRE_SPEC
+from financas.mercado_livre.vendas.router import get_service
+from financas.mercado_livre.vendas.service import Release
 
-from financas.mercado_livre.vendas import SPEC as _VENDAS
-from financas.mercado_livre.vendas.flows import sales_flows
-
-# Tela do assunto, já ligada ao que publica: fluxo de dinheiro (Entradas x Saídas).
-MERCADO_LIVRE_SPEC = replace(_VENDAS, flows=sales_flows)
 SPECS = (MERCADO_LIVRE_SPEC,)
 
-__all__ = ["MERCADO_LIVRE_SPEC", "SPECS"]
+
+def sale_releases(ctx) -> list[Release]:
+    """Dinheiro das vendas, no dia em que libera no Mercado Pago."""
+    return get_service(ctx).releases()
+
+
+__all__ = ["MERCADO_LIVRE_SPEC", "SPECS", "Release", "sale_releases"]

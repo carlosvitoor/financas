@@ -27,3 +27,18 @@ def parse_money(value: object) -> Decimal:
     except InvalidOperation:
         raise ValueError(f"{value!r} não é um valor (use, por exemplo, 89,90)") from None
     return (-number if negative else number).quantize(Decimal("0.01"))
+
+
+def brl_number(value: Decimal | float | int) -> str:
+    """1234.5 -> "1.234,50" (para frases que já dizem "R$" antes)."""
+    return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def brl(value: Decimal | float | int) -> str:
+    """1234.5 -> "R$ 1.234,50"."""
+    return f"R$ {brl_number(value)}"
+
+
+def to_float(value: Decimal | None) -> float | None:
+    """Valor para a API (JSON): em reais, com 2 casas; None continua None."""
+    return float(round(value, 2)) if value is not None else None

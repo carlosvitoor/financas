@@ -5,9 +5,7 @@ from financas.gastos.cartoes.analysis import (
     categorize,
     commitments,
     display_names,
-    insights,
     installments,
-    invoices,
     subscriptions,
 )
 from financas.gastos.cartoes.categories import UNCATEGORIZED, CategoryStore
@@ -200,23 +198,72 @@ def test_subscriptions_installments_and_commitments():
     assert plan[0]["subscriptions"] == D("161.80")
 
 
-def test_insights_for_last_invoice():
+def _management(month=None, budget=None):
+    import json
+    import tempfile
+    from pathlib import Path
+
+    from financas.core.categorias import SAIDA, Taxonomy
+    from financas.gastos.cartoes.gestao import Budget, build
+
+    # a categoria de negócio é sua (data/categorias.json), no grupo "Negócios"
+    folder = Path(tempfile.mkdtemp())
+    custom = {
+        "categorias": [{"nome": "Estoque Mercado Livre", "grupo": "Negócios", "direcao": "saida", "palavras": []}]
+    }
+    (folder / "categorias.json").write_text(json.dumps(custom), encoding="utf-8")
+    tax = Taxonomy.load(folder / "categorias.json")
     statements = history()
-    spends = categorize(statements, {})
-    names = display_names(spends)
-    hist = invoices(statements, spends)
-    current = [sp for sp in spends if sp.competence == "2026-12"]
-    subs = subscriptions(spends, [s.competence for s in statements])
-    parcels = installments(statements[-1], names)
-    titles = [i.title for i in insights(statements[-1], current, hist[:-1], subs, parcels, names)]
-    assert titles[0].startswith("Fatura ")
-    assert "acima da sua média" in titles[0]
-    assert "Mercado subiu bastante" in titles
-    assert any(t.startswith("16 compras em CAFE") for t in titles)
-    assert any(t.endswith("só de IOF") for t in titles)
-    assert any("parcelada(s) nova(s)" in t for t in titles)
-    assert any("do limite usado" in t for t in titles)  # 83% usado
-    assert any("sem categoria" in t for t in titles)
+    statements[-1].transactions.append(txn(date(2026, 11, 8), "N2G EXPORT", "1000.00", "outros"))
+    statements[-1].total = statements[-1].spent
+    spends = categorize(statements, {"N2GEXPORT": "Estoque Mercado Livre", "CAFE": "Bares e restaurantes"}, tax)
+    return build(statements, spends, budget or Budget(), month, lambda c: tax.group(c, SAIDA))
+
+
+def test_management_splits_business_and_shows_where_to_cut():
+    from financas.gastos.cartoes.gestao import Budget
+
+    v = _management(budget=Budget(D("2400"), {"Bares e restaurantes": D("100")}))
+    assert v.month == "2026-12"
+    assert v.months[-1] == "2027-06"  # e mais 6 meses à frente, só com o que já está preso
+    (card,) = v.cards
+    assert (card.closed, card.business, card.personal) == (True, D("1000.00"), D("2461.46"))
+    assert (v.personal, v.business, v.to_pay) == (D("2461.46"), D("1000.00"), D("3461.46"))
+    assert v.room == D("-61.46")
+    titles = [c.title for c in v.cuts]
+    assert titles[0] == "Passou do teto em R$ 61,46"
+    assert "Bares e restaurantes passou do teto em R$ 28,00" in titles  # 16 cafés de R$ 8
+    assert "LOJA NOVA" not in " ".join(titles)
+    assert any(t.startswith("CAFE: 16 vezes, R$ 128,00") for t in titles)
+    assert "Assinaturas: R$ 1.941,60 por ano" in titles
+    assert all("média" not in c.title + c.detail for c in v.cuts)  # sem comparação com média
+    assert [line.category for line in v.business_lines] == ["Estoque Mercado Livre"]
+
+
+def test_management_future_month_shows_only_what_is_committed():
+    from financas.gastos.cartoes.gestao import Budget
+
+    v = _management("2027-01", Budget(D("2000")))
+    (card,) = v.cards
+    assert (card.closed, card.to_pay) == (False, D("426.46"))  # parcelas 264,66 + assinaturas 161,80
+    assert (v.personal, v.committed_personal, v.room) == (D(0), D("426.46"), D("1573.54"))
+    assert v.cuts[0].title == "Cabem R$ 1.573,54 de compras novas"
+    assert [(c.competence, [e.name for e in c.ending]) for c in v.commitments[:2]] == [
+        ("2027-01", []),
+        ("2027-02", ["AIRBNB", "TV NOVA"]),
+    ]
+
+
+def test_budget_store(tmp_path):
+    from financas.gastos.cartoes.gestao import BudgetStore
+
+    store = BudgetStore(tmp_path / "teto.json")
+    store.set(None, D("3000"))
+    store.set("Delivery", D("400"))
+    store.set("Uber", D("200"))
+    store.set("Uber", None)
+    budget = store.load()
+    assert (budget.total, budget.by_category) == (D("3000"), {"Delivery": D("400")})
 
 
 def test_category_store(tmp_path):
@@ -234,10 +281,15 @@ def test_cards_api(tmp_path):
 
     client = make_client(tmp_path)
     body = client.get("/api/cartoes/resumo").json()
-    assert body["invoice"] is None
-    assert body["cards"] == []
-    assert "Mercado" in body["category_options"]
+    assert (body["months"], body["cards"], body["all_cards"]) == ([], [], [])
     assert body["category_groups"][0]["group"] == "Moradia"
+    assert (
+        client.post("/api/cartoes/teto", json={"valor": "3.000,00"}).json()["message"]
+        == "Teto do mês (pessoal): R$ 3.000,00."
+    )
+    assert client.get("/api/cartoes/resumo").json()["budget_total"] == 3000.0
+    assert client.post("/api/cartoes/teto", json={"categoria": "Delivery", "valor": "abc"}).status_code == 422
+    assert client.post("/api/cartoes/teto", json={}).json()["message"] == "Teto do mês (pessoal) retirado."
     assert client.post("/api/cartoes/fatura", content=b"nao e pdf").status_code == 422
     saved = client.post("/api/cartoes/categorias", json={"merchant": "LOJANOVA", "category": " Casa "}).json()
     assert saved["message"] == "Categoria salva: Casa."
