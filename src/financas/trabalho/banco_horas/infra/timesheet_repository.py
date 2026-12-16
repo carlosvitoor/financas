@@ -18,12 +18,20 @@ class TimesheetData:
 class TimesheetRepository:
     """Processa a pasta de entrada e devolve todos os dias já empilhados, de todos os ciclos."""
 
-    def __init__(self, ingestor: TimesheetIngestor) -> None:
+    def __init__(self, ingestor: TimesheetIngestor, since: date | None = None) -> None:
         self._ingestor = ingestor
+        self._since = since  # ciclos que acabaram antes disso não contam
 
     def load(self) -> TimesheetData:
         cycles, report = self._ingestor.ingest()
-        days = {day: stored.record for ledger in cycles for day, stored in ledger.days.items()}
+        if self._since:
+            cycles = [c for c in cycles if c.end >= self._since]
+        days = {
+            day: stored.record
+            for ledger in cycles
+            for day, stored in ledger.days.items()
+            if not self._since or day >= self._since
+        }
         return TimesheetData(days, cycles, report)
 
     def add(self, content: bytes) -> AddedTimesheet:

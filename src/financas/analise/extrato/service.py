@@ -39,7 +39,7 @@ LINKS = {
     SALARY: "#/salario",
     SALES: "#/mercado-livre",
     CARDS: "#/cartoes",
-    "Negócios": "#/negocios",
+    "Negócios": "#/pix",
     SAVED: "#/conta/historico",
     RESCUED: "#/conta/historico",
     "Moradia": "#/fixas",
@@ -148,6 +148,7 @@ def build(ctx, year: int, month: str | None = None) -> Report:
     # saldo do período
     if moves:
         start = date(year, int(month[5:]), 1) if month else date(year, 1, 1)
+        start = max(start, loaded.statements[0].start)  # dados começam no primeiro extrato (ou no começo configurado)
         if month:
             nxt = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
             end = nxt - timedelta(days=1)

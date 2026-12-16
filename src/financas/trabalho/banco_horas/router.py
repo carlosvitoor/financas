@@ -43,7 +43,9 @@ def get_service(ctx: AppContext = Depends(get_context)) -> BancoHorasService:
 
 def _build_timesheets(ctx: AppContext) -> TimesheetRepository:
     store = TimesheetStore(ctx.settings.sources.processed / "ponto")
-    return TimesheetRepository(TimesheetIngestor(ctx.sources["timesheets"], FileCache(), store, RULES))
+    return TimesheetRepository(
+        TimesheetIngestor(ctx.sources["timesheets"], FileCache(), store, RULES), ctx.settings.start
+    )
 
 
 @router.get("/resumo", response_model=SummaryOut)

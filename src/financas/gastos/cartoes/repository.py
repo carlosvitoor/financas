@@ -12,6 +12,7 @@ import re
 import threading
 import uuid
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 from financas.core.errors import InvalidFileError
@@ -36,9 +37,17 @@ class Loaded:
 
 
 class StatementRepository:
-    def __init__(self, root: Path, cache: FileCache[Statement]) -> None:
+    def __init__(self, root: Path, cache: FileCache[Statement], since: date | None = None) -> None:
         self._root = root
         self._cache = cache
+        self._since = since  # faturas que fecharam antes disso não contam
+
+    def _before_start(self, name: str) -> bool:
+        """Fatura com nome padrão vencida em mês anterior ao começo: nem abre o PDF."""
+        return bool(self._since and STANDARD.match(name) and name[-11:-4] < f"{self._since:%Y-%m}")
+
+    def _in_range(self, statement: Statement) -> bool:
+        return self._since is None or (statement.closing or statement.due) >= self._since
 
     @property
     def root(self) -> Path:
@@ -51,7 +60,7 @@ class StatementRepository:
         with _LOCK:
             for folder in sorted(p for p in self._root.iterdir() if p.is_dir()):
                 for pdf in sorted(folder.glob("*.pdf")):
-                    if pdf.name.startswith("~$"):
+                    if pdf.name.startswith("~$") or self._before_start(pdf.name):
                         continue
                     try:
                         statement = self._cache.get(pdf, lambda p, card=folder.name: parse_statement(p, card))
@@ -65,7 +74,7 @@ class StatementRepository:
                     loaded.problems.extend(statement.problems)
                     loaded.statements.append(statement)
         # a mesma fatura salva duas vezes conta uma vez só
-        unique = {(s.card, s.competence): s for s in loaded.statements}
+        unique = {(s.card, s.competence): s for s in loaded.statements if self._in_range(s)}
         loaded.statements = sorted(unique.values(), key=lambda s: (s.due, s.card))
         return loaded
 

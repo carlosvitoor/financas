@@ -2847,89 +2847,10 @@
         "title": "ResaleCustomerOut",
         "type": "object"
       },
-      "ResaleKeepIn": {
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Data"
-          },
-          "observacao": {
-            "default": "",
-            "title": "Observacao",
-            "type": "string"
-          },
-          "produto": {
-            "title": "Produto",
-            "type": "string"
-          },
-          "quantidade": {
-            "default": 1,
-            "title": "Quantidade",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "produto"
-        ],
-        "title": "ResaleKeepIn",
-        "type": "object"
-      },
-      "ResaleKeepOut": {
-        "properties": {
-          "cost": {
-            "title": "Cost",
-            "type": "number"
-          },
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "note": {
-            "title": "Note",
-            "type": "string"
-          },
-          "product": {
-            "title": "Product",
-            "type": "string"
-          },
-          "quantity": {
-            "title": "Quantity",
-            "type": "integer"
-          },
-          "unknown_cost": {
-            "title": "Unknown Cost",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "day",
-          "product",
-          "quantity",
-          "cost",
-          "unknown_cost",
-          "note"
-        ],
-        "title": "ResaleKeepOut",
-        "type": "object"
-      },
       "ResaleMonthOut": {
         "properties": {
-          "kept_cost": {
-            "title": "Kept Cost",
+          "for_me_cost": {
+            "title": "For Me Cost",
             "type": "number"
           },
           "month": {
@@ -2962,7 +2883,7 @@
           "spent",
           "received",
           "profit",
-          "kept_cost",
+          "for_me_cost",
           "sales",
           "units"
         ],
@@ -3019,6 +2940,7 @@
             "type": "string"
           },
           "produto": {
+            "default": "Chaveiro",
             "title": "Produto",
             "type": "string"
           },
@@ -3029,7 +2951,6 @@
           }
         },
         "required": [
-          "produto",
           "custo_unitario"
         ],
         "title": "ResaleOrderItemIn",
@@ -3123,10 +3044,6 @@
             ],
             "title": "Avg Price"
           },
-          "kept": {
-            "title": "Kept",
-            "type": "integer"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3142,6 +3059,10 @@
           "sold": {
             "title": "Sold",
             "type": "integer"
+          },
+          "stock_value": {
+            "title": "Stock Value",
+            "type": "number"
           },
           "unit_cost": {
             "anyOf": [
@@ -3159,10 +3080,10 @@
           "name",
           "ordered",
           "sold",
-          "kept",
           "on_hand",
           "unit_cost",
-          "avg_price"
+          "avg_price",
+          "stock_value"
         ],
         "title": "ResaleProductOut",
         "type": "object"
@@ -3202,10 +3123,12 @@
             "type": "string"
           },
           "preco_unitario": {
+            "default": "",
             "title": "Preco Unitario",
             "type": "string"
           },
           "produto": {
+            "default": "Chaveiro",
             "title": "Produto",
             "type": "string"
           },
@@ -3216,9 +3139,7 @@
           }
         },
         "required": [
-          "cliente",
-          "produto",
-          "preco_unitario"
+          "cliente"
         ],
         "title": "ResaleSaleIn",
         "type": "object"
@@ -3237,6 +3158,10 @@
             "format": "date",
             "title": "Day",
             "type": "string"
+          },
+          "for_me": {
+            "title": "For Me",
+            "type": "boolean"
           },
           "freight": {
             "title": "Freight",
@@ -3287,6 +3212,7 @@
           "cost",
           "profit",
           "unknown_cost",
+          "for_me",
           "note"
         ],
         "title": "ResaleSaleOut",
@@ -3318,13 +3244,6 @@
             "title": "Default Freight",
             "type": "number"
           },
-          "kept": {
-            "items": {
-              "$ref": "#/components/schemas/ResaleKeepOut"
-            },
-            "title": "Kept",
-            "type": "array"
-          },
           "months": {
             "items": {
               "$ref": "#/components/schemas/ResaleMonthOut"
@@ -3346,11 +3265,22 @@
             "title": "Problems",
             "type": "array"
           },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
           "products": {
             "items": {
               "$ref": "#/components/schemas/ResaleProductOut"
             },
             "title": "Products",
+            "type": "array"
+          },
+          "registry": {
+            "items": {
+              "$ref": "#/components/schemas/ResaleSupplierProfileOut"
+            },
+            "title": "Registry",
             "type": "array"
           },
           "sales": {
@@ -3359,6 +3289,10 @@
             },
             "title": "Sales",
             "type": "array"
+          },
+          "self_name": {
+            "title": "Self Name",
+            "type": "string"
           },
           "suppliers": {
             "items": {
@@ -3379,17 +3313,67 @@
         "required": [
           "today",
           "default_freight",
+          "self_name",
+          "product",
           "problems",
           "totals",
           "months",
           "products",
           "suppliers",
+          "registry",
           "customers",
           "orders",
-          "sales",
-          "kept"
+          "sales"
         ],
         "title": "ResaleSummaryOut",
+        "type": "object"
+      },
+      "ResaleSupplierIn": {
+        "properties": {
+          "custos_unitarios": {
+            "default": "",
+            "title": "Custos Unitarios",
+            "type": "string"
+          },
+          "frete_max": {
+            "default": "",
+            "title": "Frete Max",
+            "type": "string"
+          },
+          "frete_min": {
+            "default": "",
+            "title": "Frete Min",
+            "type": "string"
+          },
+          "id": {
+            "default": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "minimo": {
+            "default": 0,
+            "title": "Minimo",
+            "type": "integer"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "nomes_pix": {
+            "default": "",
+            "title": "Nomes Pix",
+            "type": "string"
+          },
+          "observacao": {
+            "default": "",
+            "title": "Observacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nome"
+        ],
+        "title": "ResaleSupplierIn",
         "type": "object"
       },
       "ResaleSupplierOut": {
@@ -3438,11 +3422,102 @@
         "title": "ResaleSupplierOut",
         "type": "object"
       },
+      "ResaleSupplierProfileOut": {
+        "description": "Fornecedor do cadastro, com os números dos pedidos dele (id 0 = aparece em pedidos, sem cadastro).",
+        "properties": {
+          "freight_max": {
+            "title": "Freight Max",
+            "type": "number"
+          },
+          "freight_min": {
+            "title": "Freight Min",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_order": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Order"
+          },
+          "min_units": {
+            "title": "Min Units",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "pix_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pix Names",
+            "type": "array"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "number"
+          },
+          "unit_costs": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Unit Costs",
+            "type": "array"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "unit_costs",
+          "freight_min",
+          "freight_max",
+          "min_units",
+          "pix_names",
+          "note",
+          "orders",
+          "units",
+          "spent",
+          "last_order"
+        ],
+        "title": "ResaleSupplierProfileOut",
+        "type": "object"
+      },
       "ResaleTotalsOut": {
         "properties": {
           "cash": {
             "title": "Cash",
             "type": "number"
+          },
+          "for_me_cost": {
+            "title": "For Me Cost",
+            "type": "number"
+          },
+          "for_me_units": {
+            "title": "For Me Units",
+            "type": "integer"
           },
           "freight_charged": {
             "title": "Freight Charged",
@@ -3451,14 +3526,6 @@
           "freight_paid": {
             "title": "Freight Paid",
             "type": "number"
-          },
-          "kept_cost": {
-            "title": "Kept Cost",
-            "type": "number"
-          },
-          "kept_units": {
-            "title": "Kept Units",
-            "type": "integer"
           },
           "margin_pct": {
             "anyOf": [
@@ -3478,10 +3545,6 @@
           "orders": {
             "title": "Orders",
             "type": "integer"
-          },
-          "pocket": {
-            "title": "Pocket",
-            "type": "number"
           },
           "profit": {
             "title": "Profit",
@@ -3503,6 +3566,10 @@
             "title": "Spent",
             "type": "number"
           },
+          "stock_value": {
+            "title": "Stock Value",
+            "type": "number"
+          },
           "units_ordered": {
             "title": "Units Ordered",
             "type": "integer"
@@ -3514,9 +3581,8 @@
         },
         "required": [
           "profit",
-          "kept_units",
-          "kept_cost",
-          "pocket",
+          "for_me_units",
+          "for_me_cost",
           "received",
           "freight_charged",
           "sold_cost",
@@ -3527,6 +3593,7 @@
           "spent",
           "freight_paid",
           "on_hand",
+          "stock_value",
           "cash",
           "margin_pct"
         ],
@@ -9106,6 +9173,89 @@
         ]
       }
     },
+    "/api/revenda/fornecedores": {
+      "post": {
+        "operationId": "save_supplier_api_revenda_fornecedores_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResaleSupplierIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResaleSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Supplier",
+        "tags": [
+          "revenda"
+        ]
+      }
+    },
+    "/api/revenda/fornecedores/{record_id}": {
+      "delete": {
+        "operationId": "remove_supplier_api_revenda_fornecedores__record_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResaleSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Supplier",
+        "tags": [
+          "revenda"
+        ]
+      }
+    },
     "/api/revenda/pedidos": {
       "post": {
         "operationId": "add_order_api_revenda_pedidos_post",
@@ -9187,16 +9337,25 @@
         "tags": [
           "revenda"
         ]
-      }
-    },
-    "/api/revenda/pra-mim": {
-      "post": {
-        "operationId": "add_keep_api_revenda_pra_mim_post",
+      },
+      "put": {
+        "operationId": "edit_order_api_revenda_pedidos__record_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "integer"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ResaleKeepIn"
+                "$ref": "#/components/schemas/ResaleOrderIn"
               }
             }
           },
@@ -9224,49 +9383,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Add Keep",
-        "tags": [
-          "revenda"
-        ]
-      }
-    },
-    "/api/revenda/pra-mim/{record_id}": {
-      "delete": {
-        "operationId": "remove_keep_api_revenda_pra_mim__record_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "record_id",
-            "required": true,
-            "schema": {
-              "title": "Record Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResaleSavedOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Remove Keep",
+        "summary": "Edit Order",
         "tags": [
           "revenda"
         ]
@@ -9371,6 +9488,56 @@
           }
         },
         "summary": "Remove Sale",
+        "tags": [
+          "revenda"
+        ]
+      },
+      "put": {
+        "operationId": "edit_sale_api_revenda_vendas__record_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResaleSaleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResaleSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Sale",
         "tags": [
           "revenda"
         ]

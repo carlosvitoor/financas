@@ -2,10 +2,10 @@
  * Entradas · Revenda: produtos comprados prontos e revendidos por fora.
  * Pedido ao fornecedor (itens + frete pago) e venda ao cliente (preço + frete cobrado), por formulário.
  * Lucro de uma venda = recebido - quantidade x custo por unidade (com o frete do pedido). Cálculo no servidor.
- * "Fiquei com": unidades do pedido que ficaram para você; o custo sai do lucro (sobrou no bolso).
+ * Cliente "Eu" = ficou com você: só a quantidade; o custo sai do lucro.
  */
 
-import { del } from "/assets/js/core/api.js";
+import { del, put } from "/assets/js/core/api.js";
 import { columnsChart } from "/assets/js/core/charts.js";
 import { h } from "/assets/js/core/dom.js";
 import { compact, competence, dateBr, money, monthShort, percent } from "/assets/js/core/format.js";
@@ -34,8 +34,7 @@ import {
 } from "/assets/js/core/ui.js";
 
 const API = "/api/revenda";
-const COLORS = { cost: "var(--cat-outros)", kept: "var(--cat-13)", profit: "var(--ok)", loss: "var(--danger)" };
-const SECTIONS = { vendas: "sale", pedidos: "order", "pra-mim": "keep" }; // aba -> formulário dela
+const COLORS = { cost: "var(--cat-outros)", forMe: "var(--cat-13)", profit: "var(--ok)", loss: "var(--danger)" };
 
 /** "12,50" -> 12.5 (mesma regra do servidor, para o resumo ao vivo). */
 function toNumber(text) {
@@ -49,10 +48,12 @@ const toInput = (value) => (value == null ? "" : value.toFixed(2).replace(".", "
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export async function mount(root, { get, post, path = [] }) {
-  // links diretos: #/revenda/<vendas|pedidos|pra-mim>[/registrar]
-  const section = path[0] in SECTIONS ? path[0] : "resumo";
-  const form = path[1] === "registrar" ? (SECTIONS[section] ?? "sale") : null;
-  const ui = { section, form, messages: [] };
+  // links diretos: #/revenda/vendas, #/revenda/pedidos, #/revenda/fornecedores, #/revenda/vendas/registrar, #/revenda/pedidos/registrar
+  const section = ["vendas", "pedidos", "fornecedores"].includes(path[0]) ? path[0] : "resumo";
+  const form = path[1] === "registrar" ? (section === "pedidos" ? "order" : "sale") : null;
+  // supplier: o fornecedor aberto no formulário; editing: o pedido ou a venda sendo alterado;
+  // returnTo: o formulário que volta depois de cadastrar um fornecedor (o do pedido)
+  const ui = { section, form, messages: [], supplier: null, editing: null, returnTo: null };
 
   const view = screen(root, {
     load: () => get(`${API}/resumo`),
@@ -66,9 +67,11 @@ export async function mount(root, { get, post, path = [] }) {
       Object.assign(ui, patch);
       view.refresh();
     },
-    async save(kind, body) {
-      const result = await post(`${API}/${kind}`, body);
-      ui.form = null;
+    async save(kind, body, id) {
+      const result = id ? await put(`${API}/${kind}/${id}`, body) : await post(`${API}/${kind}`, body);
+      ui.form = kind === "fornecedores" ? ui.returnTo : null;
+      ui.returnTo = null;
+      ui.editing = null;
       ui.messages = [alert(result.message, "ok")];
       await view.refresh();
     },
@@ -95,13 +98,14 @@ function draw(data, ui, act) {
     pageHead({
       eyebrow: "Entradas",
       title: "Revenda",
-      sub: "Produtos comprados prontos e revendidos · sobrou no bolso = lucro das vendas menos o custo do que ficou para você",
+      sub: "Produtos comprados prontos e revendidos · lucro = recebido (produto + frete) menos o custo com o frete do pedido",
       actions: [
         stamp(),
         button("Atualizar", act.refresh),
-        button("Novo pedido", () => act.set({ form: "order", messages: [] })),
-        button("Fiquei com", () => act.set({ form: "keep", messages: [] })),
-        button("Registrar venda", () => act.set({ form: "sale", messages: [] }), { variant: "primary" }),
+        button("Novo pedido", () => act.set({ form: "order", editing: null, messages: [] })),
+        button("Registrar venda", () => act.set({ form: "sale", editing: null, messages: [] }), {
+          variant: "primary",
+        }),
       ],
     }),
     tabs(
@@ -109,18 +113,18 @@ function draw(data, ui, act) {
         { value: "resumo", label: "Resumo" },
         { value: "vendas", label: "Vendas", count: t.sales },
         { value: "pedidos", label: "Pedidos", count: t.orders },
-        { value: "pra-mim", label: "Pra você", count: data.kept.length },
+        { value: "fornecedores", label: "Fornecedores", count: data.registry.filter((s) => s.id).length },
       ],
       ui.section,
-      (section) => act.set({ section, messages: [] }),
+      (section) => act.set({ section, messages: [], supplier: null, editing: null, form: null }),
     ),
     alerts(...ui.messages, ...data.problems.map((p) => alert(p, "warn"))),
-    ui.form === "sale" ? saleForm(data, act) : null,
-    ui.form === "order" ? orderForm(data, act) : null,
-    ui.form === "keep" ? keepForm(data, act) : null,
+    ui.form === "sale" ? saleForm(data, act, ui.editing) : null,
+    ui.form === "order" ? orderForm(data, act, ui.editing) : null,
+    ui.form === "supplier" ? supplierForm(ui.supplier, act) : null,
     ui.section === "vendas" ? salesSection(data, act) : null,
     ui.section === "pedidos" ? ordersSection(data, act) : null,
-    ui.section === "pra-mim" ? keptSection(data, act) : null,
+    ui.section === "fornecedores" ? suppliersSection(data, act) : null,
     ui.section === "resumo" ? summarySection(data) : null,
     howPanel(),
   );
@@ -139,264 +143,206 @@ function listInput(id, values, attrs) {
   return { input, datalist };
 }
 
-function onlyProduct(data) {
-  return data.products.length === 1 ? data.products[0].name : "";
+/** O produto é um só (chaveiro): o custo por unidade é a média de tudo que foi pedido. */
+function product(data) {
+  return data.products.find((p) => same(p.name, data.product)) ?? null;
 }
 
-function saleForm(data, act) {
-  const customer = listInput(
-    "revenda-clientes",
-    data.customers.map((c) => c.name),
-    { placeholder: "nome de quem fez o Pix" },
-  );
-  const product = listInput(
-    "revenda-produtos-venda",
-    data.products.map((p) => p.name),
-    { placeholder: "ex.: chaveiro 3D", value: onlyProduct(data) },
-  );
-  const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
-  const price = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
-  const freight = h("input", { type: "text", inputmode: "decimal", value: toInput(data.default_freight) });
-  const day = h("input", { type: "date", value: data.today, max: data.today });
-  const note = h("input", { type: "text", placeholder: "opcional" });
+function submitWith(form, submit, errors, send) {
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    errors.clear();
+    submit.disabled = true;
+    try {
+      const problem = await send();
+      if (problem) {
+        errors.show(problem);
+        submit.disabled = false;
+      }
+    } catch (error) {
+      errors.show(error.message);
+      submit.disabled = false;
+    }
+  });
+}
+
+function saleForm(data, act, editing) {
+  const s = editing ?? {};
+  const customer = listInput("revenda-clientes", [data.self_name, ...data.customers.map((c) => c.name)], {
+    placeholder: `nome e sobrenome do Pix, ou "${data.self_name}" se ficou com você`,
+    value: s.customer ?? "",
+  });
+  const qty = h("input", { type: "number", min: 1, step: 1, value: s.quantity ?? 1 });
+  const price = h("input", {
+    type: "text",
+    inputmode: "decimal",
+    placeholder: "0,00",
+    value: s.for_me ? "" : toInput(s.unit_price),
+  });
+  const freight = h("input", {
+    type: "text",
+    inputmode: "decimal",
+    value: toInput(s.id && !s.for_me ? s.freight : data.default_freight),
+  });
+  const day = h("input", { type: "date", value: s.day ?? data.today, max: data.today });
+  const note = h("input", { type: "text", placeholder: "opcional", value: s.note ?? "" });
   const summary = preview();
   const errors = errorBox();
-  let touchedPrice = false; // a pessoa digitou o preço: não sobrescrever
+  let touchedPrice = Boolean(s.id); // a pessoa digitou o preço (ou está editando): não sobrescrever
 
-  const item = () => data.products.find((p) => same(p.name, product.input.value));
+  const forMe = () => same(customer.input.value, data.self_name);
+  const priceField = field("Preço por unidade (R$)", price, { hint: "o que você cobrou desta pessoa" });
+  const freightField = field("Frete cobrado (R$)", freight);
   function suggestPrice() {
-    if (touchedPrice) return;
-    // último preço cobrado deste cliente por este produto; senão, o preço médio do produto
-    const last = data.sales.find((s) => same(s.customer, customer.input.value) && same(s.product, product.input.value));
-    const value = last?.unit_price ?? item()?.avg_price;
+    if (touchedPrice || forMe()) return;
+    // último preço cobrado deste cliente; senão, o preço médio
+    const last = data.sales.find((x) => same(x.customer, customer.input.value) && !x.for_me);
+    const value = last?.unit_price ?? product(data)?.avg_price;
     price.value = value != null ? toInput(value) : "";
   }
   function update() {
     const n = Math.max(1, Number(qty.value) || 1);
+    const me = forMe();
+    priceField.hidden = me; // ficou com você: só a quantidade
+    freightField.hidden = me;
     const unit = toNumber(price.value);
-    const received = unit != null ? unit * n + (toNumber(freight.value) ?? 0) : null;
-    summary.replaceChildren(...saleSummary(item(), n, received).filter(Boolean));
+    const received = me ? 0 : unit != null ? unit * n + (toNumber(freight.value) ?? 0) : null;
+    summary.replaceChildren(...saleSummary(product(data), n, received, me).filter(Boolean));
   }
-  for (const input of [customer.input, product.input]) {
-    input.addEventListener("change", () => {
-      suggestPrice();
-      update();
-    });
-  }
+  customer.input.addEventListener("change", () => {
+    suggestPrice();
+    update();
+  });
   price.addEventListener("input", () => {
     touchedPrice = true;
     update();
   });
   for (const input of [qty, freight]) input.addEventListener("input", update);
 
-  const submit = button("Salvar venda", null, { variant: "primary", type: "submit" });
+  const submit = button(s.id ? "Salvar alteração" : "Salvar venda", null, { variant: "primary", type: "submit" });
   const form = h(
     "form",
     {},
     customer.datalist,
-    product.datalist,
     formGrid(
       [
-        field("Cliente", customer.input, { wide: true, hint: "o mesmo nome do Pix, para conferir com o extrato" }),
-        field("Produto", product.input),
+        field("Cliente", customer.input, {
+          wide: true,
+          hint: `fica nome e sobrenome, como no Pix · "${data.self_name}" = ficou com você, sai do lucro`,
+        }),
         field("Quantidade", qty),
-        field("Preço por unidade (R$)", price, { hint: "o que você cobrou desta pessoa" }),
-        field("Frete cobrado (R$)", freight),
+        priceField,
+        freightField,
         field("Data", day),
         field("Observação", note),
       ],
-      [button("Cancelar", () => act.set({ form: null })), submit],
+      [button("Cancelar", () => act.set({ form: null, editing: null })), submit],
       summary,
     ),
     errors.box,
   );
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    errors.clear();
+  submitWith(form, submit, errors, async () => {
     const n = Number(qty.value);
-    if (!customer.input.value.trim()) return errors.show("Informe o cliente.");
-    if (!product.input.value.trim()) return errors.show("Informe o produto.");
-    if (!Number.isInteger(n) || n < 1) return errors.show("Quantidade inválida.");
-    if (toNumber(price.value) == null) return errors.show("Informe o preço por unidade (ex.: 15,00).");
-    submit.disabled = true;
-    try {
-      await act.save("vendas", {
+    const me = forMe();
+    const problem = saleProblem(customer.input.value, n, me ? 0 : toNumber(price.value));
+    if (problem) return problem;
+    await act.save(
+      "vendas",
+      {
         cliente: customer.input.value,
-        produto: product.input.value,
+        produto: data.product,
         quantidade: n,
-        preco_unitario: price.value,
-        frete: freight.value,
+        preco_unitario: me ? "" : price.value,
+        frete: me ? "" : freight.value,
         data: day.value || null,
         observacao: note.value,
-      });
-    } catch (error) {
-      errors.show(error.message);
-      submit.disabled = false;
-    }
+      },
+      s.id,
+    );
+    return null;
   });
   suggestPrice();
   update();
   queueMicrotask(() => customer.input.focus());
-  return panel({ title: "Registrar venda", aside: "recebido por Pix", variant: "form" }, form);
+  const title = s.id ? `Editar venda de ${dateBr(s.day)}` : "Registrar venda";
+  return panel({ title, aside: "recebido por Pix", variant: "form" }, form);
 }
 
-/** Resumo ao vivo da venda: recebido, custo, lucro e quanto fica com você. */
-function saleSummary(p, n, received) {
+/** Primeiro problema da venda antes de enviar (o servidor confere de novo). */
+function saleProblem(customer, n, price) {
+  if (!customer.trim()) return "Informe o cliente.";
+  if (!Number.isInteger(n) || n < 1) return "Quantidade inválida.";
+  if (price == null) return "Informe o preço por unidade (ex.: 15,00).";
+  return null;
+}
+
+/** Resumo ao vivo da venda: recebido, custo e lucro (ou, se ficou com você, quanto sai do lucro). */
+function saleSummary(p, n, received, forMe) {
   const cost = p?.unit_cost != null ? p.unit_cost * n : null;
-  const costText =
-    cost != null
-      ? h("span", {}, "Custo ", h("b", {}, money(cost)), h("span", { class: "muted" }, ` (${money(p.unit_cost)}/un.)`))
-      : h("span", { class: "muted" }, "Produto sem pedido: custo desconhecido");
-  const profit = received != null && cost != null ? received - cost : null;
+  const perUnit = cost != null ? h("span", { class: "muted" }, ` (${money(p.unit_cost)}/un. em média)`) : null;
+  if (cost == null) return [h("span", { class: "muted" }, "Sem pedido registrado: custo desconhecido")];
+  if (forMe) return [h("span", {}, "Fica com você · sai do lucro ", h("b", { class: "loss" }, money(cost)), perUnit)];
+  const profit = received != null ? received - cost : null;
   return [
     received != null ? h("span", {}, "Recebe ", h("b", {}, money(received))) : null,
-    costText,
+    h("span", {}, "Custo ", h("b", {}, money(cost)), perUnit),
     profit != null ? h("span", {}, "Lucro ", h("b", { class: profit < 0 ? "loss" : "pos" }, money(profit))) : null,
-    p?.ordered ? leftAfter(p, n) : null,
   ];
 }
 
-/** Quantas unidades do pedido ainda ficam sem destino depois deste registro. */
-function leftAfter(p, n) {
-  const left = p.on_hand - n;
-  return h("span", { class: left < 0 ? "loss" : "muted" }, `Sem destino depois: ${left} un.`);
-}
-
-function keepForm(data, act) {
-  const product = listInput(
-    "revenda-produtos-pra-mim",
-    data.products.map((p) => p.name),
-    { placeholder: "qual modelo ficou com você", value: onlyProduct(data) },
-  );
-  const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
-  const day = h("input", { type: "date", value: data.today }); // pode vir junto de um pedido com data futura
-  const note = h("input", { type: "text", placeholder: "opcional" });
-  const summary = preview();
-  const errors = errorBox();
-
-  function update() {
-    const p = data.products.find((x) => same(x.name, product.input.value));
-    const n = Math.max(1, Number(qty.value) || 1);
-    const cost = p?.unit_cost != null ? p.unit_cost * n : null;
-    summary.replaceChildren(
-      ...[
-        cost != null
-          ? h(
-              "span",
-              {},
-              "Sai do lucro ",
-              h("b", { class: "loss" }, money(cost)),
-              h("span", { class: "muted" }, ` (${money(p.unit_cost)}/un.)`),
-            )
-          : h(
-              "span",
-              { class: "muted" },
-              product.input.value.trim()
-                ? "Produto sem pedido: custo desconhecido"
-                : "Escolha o modelo para ver o custo",
-            ),
-        p?.ordered ? leftAfter(p, n) : null,
-      ].filter(Boolean),
-    );
-  }
-  product.input.addEventListener("change", update);
-  qty.addEventListener("input", update);
-
-  const submit = button("Salvar", null, { variant: "primary", type: "submit" });
-  const form = h(
-    "form",
-    {},
-    product.datalist,
-    formGrid(
-      [
-        field("Produto", product.input, { wide: true, hint: "do pedido de revenda; compra só sua vai em Gastos" }),
-        field("Quantidade", qty),
-        field("Data", day),
-        field("Observação", note),
-      ],
-      [button("Cancelar", () => act.set({ form: null })), submit],
-      summary,
-    ),
-    errors.box,
-  );
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    errors.clear();
-    const n = Number(qty.value);
-    if (!product.input.value.trim()) return errors.show("Informe o produto.");
-    if (!Number.isInteger(n) || n < 1) return errors.show("Quantidade inválida.");
-    submit.disabled = true;
-    try {
-      await act.save("pra-mim", {
-        produto: product.input.value,
-        quantidade: n,
-        data: day.value || null,
-        observacao: note.value,
-      });
-    } catch (error) {
-      errors.show(error.message);
-      submit.disabled = false;
-    }
-  });
-  update();
-  queueMicrotask(() => product.input.focus());
-  return panel({ title: "Fiquei com", aside: "unidades do pedido que ficaram para você", variant: "form" }, form);
-}
-
-/** Primeiro problema do pedido antes de enviar (o servidor confere de novo). */
+/** Primeiro problema do pedido antes de enviar (o servidor confere de novo, com a regra do fornecedor). */
 function orderProblem(supplier, items) {
-  if (!supplier.trim()) return "Informe o fornecedor.";
-  if (!items.length) return "Inclua pelo menos um modelo no pedido.";
+  if (!supplier) return "Escolha o fornecedor (ou cadastre um novo).";
+  if (!items.length) return "Inclua pelo menos uma linha no pedido.";
   for (const [index, i] of items.entries()) {
-    const label = `Item ${index + 1}`;
+    const label = `Linha ${index + 1}`;
     const n = Number(i.qty.value);
-    if (!i.product.value.trim()) return `${label}: informe o produto.`;
     if (!Number.isInteger(n) || n < 1) return `${label}: quantidade inválida.`;
-    if (toNumber(i.unitCost.value) == null) return `${label}: informe o custo por unidade (ex.: 6,50).`;
+    if (toNumber(i.unitCost.value) == null) return `${label}: informe o custo por unidade (ex.: 25,00).`;
   }
   return null;
 }
 
-function orderForm(data, act) {
-  const supplier = listInput(
-    "revenda-fornecedores",
-    data.suppliers.map((s) => s.name),
-    { placeholder: "de quem você comprou" },
+const NEW_SUPPLIER = "__novo__";
+
+function supplierSelect(data, current) {
+  const registered = data.registry.filter((s) => s.id);
+  const select = h(
+    "select",
+    { "aria-label": "Fornecedor" },
+    h("option", { value: "" }, "Escolha o fornecedor"),
+    ...registered.map((s) => h("option", { value: s.name, selected: same(s.name, current ?? "") }, s.name)),
+    h("option", { value: NEW_SUPPLIER }, "+ Cadastrar novo fornecedor"),
   );
-  const products = h(
-    "datalist",
-    { id: "revenda-produtos-pedido" },
-    ...data.products.map((p) => h("option", { value: p.name })),
-  );
-  const freight = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
-  const day = h("input", { type: "date", value: data.today }); // pedido pode ser para um dia futuro
-  const note = h("input", { type: "text", placeholder: "opcional" });
+  return { select, profile: () => registered.find((s) => same(s.name, select.value)) };
+}
+
+function orderForm(data, act, editing) {
+  const o = editing ?? {};
+  const supplier = supplierSelect(data, o.supplier);
+  const freight = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00", value: toInput(o.freight) });
+  const day = h("input", { type: "date", value: o.day ?? data.today }); // pedido pode ser para um dia futuro
+  const note = h("input", { type: "text", placeholder: "opcional", value: o.note ?? "" });
   const list = h("div", { class: "stack" });
+  const supplierHint = h("div", { class: "fine" });
   const items = [];
   const summary = preview();
   const errors = errorBox();
 
-  function lastCost(name) {
-    // custo do último pedido deste produto a este fornecedor
-    for (const o of data.orders) {
-      if (!same(o.supplier, supplier.input.value)) continue;
-      const item = o.items.find((i) => same(i.product, name));
-      if (item) return item.unit_cost;
-    }
-    return null;
+  function onlyCost() {
+    const costs = supplier.profile()?.unit_costs ?? [];
+    return costs.length === 1 ? costs[0] : null;
   }
 
-  function addItem(name = "") {
-    const product = h("input", {
+  function addItem(quantity = 1, cost = null) {
+    const qty = h("input", { type: "number", min: 1, step: 1, value: quantity });
+    const unitCost = h("input", {
       type: "text",
-      list: "revenda-produtos-pedido",
-      autocomplete: "off",
-      placeholder: "ex.: chaveiro 3D",
-      value: name,
+      inputmode: "decimal",
+      placeholder: "0,00",
+      value: toInput(cost ?? onlyCost()),
     });
-    const qty = h("input", { type: "number", min: 1, step: 1, value: 1 });
-    const unitCost = h("input", { type: "text", inputmode: "decimal", placeholder: "0,00" });
-    const item = { product, qty, unitCost };
+    const item = { qty, unitCost };
     const remove = button(
       "Tirar",
       () => {
@@ -409,16 +355,10 @@ function orderForm(data, act) {
     const row = h(
       "div",
       { class: "form-row" },
-      field("Produto", product),
       field("Quantidade", qty),
       field("Custo por unidade (R$)", unitCost),
       remove,
     );
-    product.addEventListener("change", () => {
-      const cost = lastCost(product.value);
-      if (cost != null && !unitCost.value) unitCost.value = toInput(cost);
-      update();
-    });
     for (const input of [qty, unitCost]) input.addEventListener("input", update);
     items.push(item);
     list.append(row);
@@ -426,46 +366,42 @@ function orderForm(data, act) {
     return item;
   }
 
-  const read = () =>
-    items.map((i) => ({
-      name: i.product.value.trim(),
-      n: Math.max(1, Number(i.qty.value) || 1),
-      cost: toNumber(i.unitCost.value),
-    }));
-
   function update() {
-    const lines = read();
+    const lines = items.map((i) => ({ n: Math.max(1, Number(i.qty.value) || 1), cost: toNumber(i.unitCost.value) }));
     const units = lines.reduce((s, l) => s + l.n, 0);
-    const paid = toNumber(freight.value) ?? 0;
     const known = lines.filter((l) => l.cost != null);
-    const total = known.reduce((s, l) => s + l.cost * l.n, 0) + paid;
+    const total = known.reduce((s, l) => s + l.cost * l.n, 0) + (toNumber(freight.value) ?? 0);
     summary.replaceChildren(
       ...[
         known.length ? h("span", {}, "Total do pedido ", h("b", {}, money(total))) : null,
-        h("span", { class: "muted" }, `${units} unidade(s)`),
-        known.length ? null : h("span", { class: "muted" }, "Informe o custo por unidade de cada item"),
+        h("span", { class: "muted" }, `${units} chaveiro(s)`),
+        known.length ? null : h("span", { class: "muted" }, "Informe o custo por unidade"),
       ].filter(Boolean),
     );
   }
-  freight.addEventListener("input", update);
-  supplier.input.addEventListener("change", () => {
-    for (const i of items) {
-      const cost = lastCost(i.product.value);
-      if (cost != null && !i.unitCost.value) i.unitCost.value = toInput(cost);
+  function onSupplier() {
+    if (supplier.select.value === NEW_SUPPLIER) {
+      act.set({ form: "supplier", supplier: null, returnTo: "order", editing: null });
+      return;
     }
+    const p = supplier.profile();
+    if (p && !freight.value && p.freight_min === p.freight_max) freight.value = toInput(p.freight_min);
+    const cost = onlyCost();
+    for (const i of items) if (cost != null && !i.unitCost.value) i.unitCost.value = toInput(cost);
+    supplierHint.replaceChildren(p ? supplierRule(p) : "");
     update();
-  });
+  }
+  freight.addEventListener("input", update);
+  supplier.select.addEventListener("change", onSupplier);
 
-  const submit = button("Salvar pedido", null, { variant: "primary", type: "submit" });
+  const submit = button(o.id ? "Salvar alteração" : "Salvar pedido", null, { variant: "primary", type: "submit" });
   const form = h(
     "form",
     {},
-    supplier.datalist,
-    products,
     formGrid(
       [
-        field("Fornecedor", supplier.input, { wide: true }),
-        field("Frete pago (R$)", freight, { hint: "do pedido inteiro" }),
+        field("Fornecedor", h("div", { class: "stack" }, supplier.select, supplierHint), { wide: true }),
+        field("Frete pago (R$)", freight, { hint: "do pedido inteiro (mesmo se pago em outro Pix)" }),
         field("Data", day),
         field("Observação", note),
       ],
@@ -478,38 +414,37 @@ function orderForm(data, act) {
       h(
         "div",
         {},
-        button("+ Outro modelo", () => addItem().product.focus()),
+        button("+ Outro custo", () => addItem().qty.focus()),
       ),
     ),
-    formGrid([], [button("Cancelar", () => act.set({ form: null })), submit], summary),
+    formGrid([], [button("Cancelar", () => act.set({ form: null, editing: null })), submit], summary),
     errors.box,
   );
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    errors.clear();
-    const problem = orderProblem(supplier.input.value, items);
-    if (problem) return errors.show(problem);
-    submit.disabled = true;
-    try {
-      await act.save("pedidos", {
-        fornecedor: supplier.input.value,
+  submitWith(form, submit, errors, async () => {
+    const problem = orderProblem(supplier.profile()?.name, items);
+    if (problem) return problem;
+    await act.save(
+      "pedidos",
+      {
+        fornecedor: supplier.select.value,
         itens: items.map((i) => ({
-          produto: i.product.value,
+          produto: data.product,
           quantidade: Number(i.qty.value),
           custo_unitario: i.unitCost.value,
         })),
         frete: freight.value || "0",
         data: day.value || null,
         observacao: note.value,
-      });
-    } catch (error) {
-      errors.show(error.message);
-      submit.disabled = false;
-    }
+      },
+      o.id,
+    );
+    return null;
   });
-  addItem(onlyProduct(data));
-  queueMicrotask(() => supplier.input.focus());
-  return panel({ title: "Novo pedido ao fornecedor", aside: "um frete para o pedido inteiro", variant: "form" }, form);
+  for (const i of o.items ?? [{ quantity: 1, unit_cost: null }]) addItem(i.quantity, i.unit_cost);
+  if (o.supplier) onSupplier();
+  queueMicrotask(() => supplier.select.focus());
+  const title = o.id ? `Editar pedido de ${dateBr(o.day)}` : "Novo pedido ao fornecedor";
+  return panel({ title, aside: "chaveiros: só o custo importa", variant: "form" }, form);
 }
 
 // ---- resumo ------------------------------------------------------------------------------
@@ -525,12 +460,12 @@ function summarySection(data) {
   return page(
     tiles(
       tile({
-        label: "Sobrou no bolso",
-        value: h("span", { class: t.pocket < 0 ? "loss" : "" }, money(t.pocket)),
+        label: "Lucro até agora",
+        value: h("span", { class: t.profit < 0 ? "loss" : "" }, money(t.profit)),
         variant: "hero",
         foot: [
-          t.kept_cost ? `lucro das vendas ${money(t.profit)} − ${money(t.kept_cost)} pra você` : "",
-          !t.kept_cost && t.margin_pct != null ? `margem ${percent(t.margin_pct, 1)}` : "",
+          t.for_me_cost ? `já sem ${money(t.for_me_cost)} que ficou com você` : "",
+          !t.for_me_cost && t.margin_pct != null ? `margem ${percent(t.margin_pct, 1)}` : "",
           `${t.sales} venda(s)`,
         ]
           .filter(Boolean)
@@ -547,46 +482,25 @@ function summarySection(data) {
         foot: `${t.orders} pedido(s) · ${t.units_ordered} un. · ${money(t.freight_paid)} de frete`,
       }),
       tile({
-        label: "Ficou pra você",
-        value: `${t.kept_units} un.`,
-        foot: t.kept_units
-          ? `${money(t.kept_cost)} pelo custo, saiu do lucro`
-          : "use Fiquei com quando ficar com algum",
+        label: "Ficou com você",
+        value: `${t.for_me_units} un.`,
+        foot: t.for_me_units
+          ? `${money(t.for_me_cost)} pelo custo, já saiu do lucro`
+          : `registre como venda para "${data.self_name}"`,
       }),
     ),
     data.months.length
       ? panel(
-          { title: "Por mês", aside: "coluna = recebido; número = sobrou no bolso" },
+          { title: "Por mês", aside: "coluna = recebido; número = lucro" },
           columnsChart({ columns: columns(data), format: compact, labelSize: data.months.length > 12 ? 10 : 11.5 }),
           chips(
             chip(null, "Custo", { color: COLORS.cost }),
-            chip(null, "Pra você", { color: COLORS.kept }),
-            chip(null, "Sobrou no bolso", { color: COLORS.profit }),
+            t.for_me_units ? chip(null, "Ficou com você", { color: COLORS.forMe }) : null,
+            chip(null, "Lucro", { color: COLORS.profit }),
             chip(null, "Prejuízo", { color: COLORS.loss }),
           ),
         )
       : null,
-    panel(
-      { title: "Produtos", aside: "sem destino = pedido − vendido − pra você" },
-      dataTable(
-        [
-          { title: "Produto", render: (p) => p.name },
-          { title: "Pedido", num: true, render: (p) => p.ordered, muted: () => true },
-          { title: "Vendido", num: true, render: (p) => p.sold, muted: () => true },
-          { title: "Pra você", num: true, render: (p) => p.kept, muted: () => true },
-          {
-            title: "Sem destino",
-            num: true,
-            strong: true,
-            render: (p) =>
-              p.on_hand ? h("span", { class: p.on_hand < 0 ? "loss" : "warn-text" }, String(p.on_hand)) : 0,
-          },
-          { title: "Custo/un.", num: true, render: (p) => (p.unit_cost != null ? money(p.unit_cost) : "-") },
-          { title: "Preço médio", num: true, render: (p) => (p.avg_price != null ? money(p.avg_price) : "-") },
-        ],
-        data.products,
-      ),
-    ),
     h(
       "div",
       { class: "cols" },
@@ -628,32 +542,40 @@ function columns(data) {
   const current = data.today.slice(0, 7);
   const multiYear = new Set(data.months.map((m) => m.month.slice(0, 4))).size > 1;
   return data.months.map((m) => {
-    const cost = m.received - m.profit;
-    const pocket = m.profit - m.kept_cost;
+    const salesProfit = m.profit + m.for_me_cost; // lucro das vendas antes do que ficou com você
+    const cost = m.received - salesProfit;
     const lines = [
       `${competence(m.month)}: ${m.sales} venda(s)`,
       `Recebido ${money(m.received)}`,
-      `Lucro das vendas ${money(m.profit)}`,
-      m.kept_cost ? `Pra você −${money(m.kept_cost)}` : null,
-      `Sobrou no bolso ${money(pocket)}`,
+      m.for_me_cost ? `Ficou com você −${money(m.for_me_cost)}` : null,
+      `Lucro ${money(m.profit)}`,
       `Pedidos ${money(m.spent)}`,
     ];
     return {
       label: multiYear ? `${monthShort(m.month)}/${m.month.slice(2, 4)}` : monthShort(m.month),
       current: m.month === current,
-      valueLabel: m.sales || m.kept_cost ? compact(pocket) : "",
+      valueLabel: m.sales || m.for_me_cost ? compact(m.profit) : "",
       title: lines.filter(Boolean).join("\n"),
       segments: [
         { color: COLORS.cost, value: Math.min(cost, m.received) },
-        { color: COLORS.kept, value: Math.min(m.kept_cost, Math.max(m.profit, 0)) },
-        { color: COLORS.profit, value: Math.max(pocket, 0) },
-        { color: COLORS.loss, value: Math.max(-pocket, 0) },
+        { color: COLORS.forMe, value: Math.min(m.for_me_cost, Math.max(salesProfit, 0)) },
+        { color: COLORS.profit, value: Math.max(m.profit, 0) },
+        { color: COLORS.loss, value: Math.max(-m.profit, 0) },
       ],
     };
   });
 }
 
 // ---- listas ------------------------------------------------------------------------------
+
+function rowActions(edit, remove) {
+  return h(
+    "div",
+    { class: "actions" },
+    button("Editar", edit, { small: true }),
+    button("Apagar", remove, { small: true }),
+  );
+}
 
 function salesSection(data, act) {
   return panel(
@@ -662,9 +584,13 @@ function salesSection(data, act) {
       [
         { title: "Data", render: (s) => dateBr(s.day) },
         { title: "Cliente", render: (s) => [s.customer, s.note ? h("div", { class: "fine" }, s.note) : null] },
-        { title: "Produto", render: (s) => s.product, muted: () => true },
         { title: "Qtd", num: true, render: (s) => s.quantity },
-        { title: "Preço/un.", num: true, render: (s) => money(s.unit_price), muted: () => true },
+        {
+          title: "Preço/un.",
+          num: true,
+          render: (s) => (s.for_me ? pill("ficou com você") : money(s.unit_price)),
+          muted: () => true,
+        },
         { title: "Frete", num: true, render: (s) => money(s.freight), muted: () => true },
         { title: "Recebido", num: true, render: (s) => money(s.received) },
         {
@@ -681,12 +607,9 @@ function salesSection(data, act) {
           title: "",
           num: true,
           render: (s) =>
-            button(
-              "Apagar",
-              () => act.remove("vendas", s.id, `a venda de ${s.quantity}x ${s.product} para ${s.customer}`),
-              {
-                small: true,
-              },
+            rowActions(
+              () => act.set({ form: "sale", editing: s, messages: [] }),
+              () => act.remove("vendas", s.id, `a venda de ${s.quantity} para ${s.customer}`),
             ),
         },
       ],
@@ -697,7 +620,7 @@ function salesSection(data, act) {
 }
 
 function ordersSection(data, act) {
-  const itemsText = (o) => o.items.map((i) => `${i.quantity}x ${i.product}`).join(" + ");
+  const itemsText = (o) => o.items.map((i) => `${i.quantity} a ${money(i.unit_cost)}`).join(" + ");
   return panel(
     { title: "Pedidos aos fornecedores", aside: "do mais recente para o mais antigo" },
     dataTable(
@@ -705,14 +628,14 @@ function ordersSection(data, act) {
         { title: "Data", render: (o) => dateBr(o.day) },
         { title: "Fornecedor", render: (o) => [o.supplier, o.note ? h("div", { class: "fine" }, o.note) : null] },
         {
-          title: "Itens",
+          title: "Chaveiros",
           render: (o) =>
             o.items.map((i) =>
               h(
                 "div",
-                {},
-                `${i.quantity}x ${i.product} `,
-                h("span", { class: "muted" }, `· ${money(i.unit_cost)}/un.`),
+                { style: "white-space:nowrap" },
+                `${i.quantity} `,
+                h("span", { class: "muted" }, `a ${money(i.unit_cost)}`),
               ),
             ),
         },
@@ -723,9 +646,10 @@ function ordersSection(data, act) {
           title: "",
           num: true,
           render: (o) =>
-            button("Apagar", () => act.remove("pedidos", o.id, `o pedido de ${itemsText(o)} (${o.supplier})`), {
-              small: true,
-            }),
+            rowActions(
+              () => act.set({ form: "order", editing: o, messages: [] }),
+              () => act.remove("pedidos", o.id, `o pedido de ${itemsText(o)} (${o.supplier})`),
+            ),
         },
       ],
       data.orders,
@@ -734,50 +658,146 @@ function ordersSection(data, act) {
   );
 }
 
-function keptSection(data, act) {
+// ---- fornecedores ------------------------------------------------------------------------
+
+const moneyList = (values) => values.map((v) => money(v)).join(" ou ");
+
+/** A regra do fornecedor numa linha: preço, frete e mínimo. */
+function supplierRule(s) {
+  const parts = [
+    s.unit_costs.length ? `${moneyList(s.unit_costs)} por unidade` : "sem preço fixo",
+    s.freight_min === s.freight_max
+      ? `frete ${money(s.freight_min)}`
+      : `frete ${money(s.freight_min)} a ${money(s.freight_max)}`,
+    s.min_units ? `mínimo ${s.min_units} un.` : "",
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
+
+function suppliersSection(data, act) {
   return panel(
-    { title: "Ficou pra você", aside: "unidades dos pedidos que não foram vendidas; o custo saiu do lucro" },
+    {
+      title: "Fornecedores",
+      aside: button("Novo fornecedor", () => act.set({ form: "supplier", supplier: null, messages: [] }), {
+        variant: "primary",
+      }),
+    },
+    h(
+      "p",
+      { class: "fine" },
+      "Como cada um cobra: serve para conferir os pedidos e, no Mapear Pix, para ler os Pix pagos a ele. Mudar o nome aqui muda também nos pedidos.",
+    ),
     dataTable(
       [
-        { title: "Data", render: (k) => dateBr(k.day) },
-        { title: "Produto", render: (k) => [k.product, k.note ? h("div", { class: "fine" }, k.note) : null] },
-        { title: "Qtd", num: true, render: (k) => k.quantity },
         {
-          title: "Saiu do lucro",
-          num: true,
-          strong: true,
-          render: (k) => [
-            k.unknown_cost ? pill("sem custo", "warn") : null,
-            k.unknown_cost ? " " : null,
-            money(k.cost),
+          title: "Fornecedor",
+          render: (s) => [
+            s.name,
+            s.id ? null : [" ", pill("sem cadastro", "warn")],
+            s.pix_names.length ? h("div", { class: "fine" }, `no extrato: ${s.pix_names.join(" · ")}`) : null,
           ],
         },
         {
+          title: "Como cobra",
+          render: (s) => [s.id ? supplierRule(s) : "-", s.note ? h("div", { class: "fine" }, s.note) : null],
+        },
+        { title: "Pedidos", num: true, render: (s) => (s.orders ? `${s.orders} (${s.units} un.)` : "-") },
+        { title: "Pago", num: true, strong: true, render: (s) => (s.orders ? money(s.spent) : "-") },
+        { title: "Último", render: (s) => (s.last_order ? dateBr(s.last_order) : "-"), muted: () => true },
+        {
           title: "",
           num: true,
-          render: (k) =>
-            button("Apagar", () => act.remove("pra-mim", k.id, `${k.quantity}x ${k.product} que ficou para você`), {
-              small: true,
-            }),
+          render: (s) =>
+            h(
+              "div",
+              { class: "actions" },
+              button(s.id ? "Editar" : "Cadastrar", () => act.set({ form: "supplier", supplier: s, messages: [] }), {
+                small: true,
+              }),
+              s.id
+                ? button("Apagar", () => act.remove("fornecedores", s.id, `o fornecedor ${s.name} do cadastro`), {
+                    small: true,
+                  })
+                : null,
+            ),
         },
       ],
-      data.kept,
-      { emptyText: "Nada ficou para você ainda. Use Fiquei com quando ficar com unidades de um pedido." },
+      data.registry,
+      { emptyText: "Nenhum fornecedor ainda. Use Novo fornecedor." },
     ),
   );
+}
+
+function supplierForm(current, act) {
+  const s = current ?? {};
+  const decimal = (v) => (v ? toInput(v) : "");
+  const input = (value, attrs = {}) => h("input", { type: "text", value: value ?? "", ...attrs });
+  const name = input(s.name, { placeholder: "ex.: Loja Exemplo" });
+  const costs = input((s.unit_costs ?? []).map(decimal).join("; "), { placeholder: "ex.: 25; 30" });
+  const low = input(decimal(s.freight_min), { inputmode: "decimal", placeholder: "0,00" });
+  const high = input(s.freight_max !== s.freight_min ? decimal(s.freight_max) : "", {
+    inputmode: "decimal",
+    placeholder: "igual ao mínimo",
+  });
+  const minimum = h("input", { type: "number", min: 0, step: 1, value: s.min_units ?? 0 });
+  const pix = input((s.pix_names ?? []).join("; "), { placeholder: "ex.: LOJA EXEMPLO LTDA" });
+  const note = input(s.note, { placeholder: "ex.: 20+ a R$ 25; 10 a 19 a R$ 30" });
+  const errors = errorBox();
+  const submit = button("Salvar fornecedor", null, { variant: "primary", type: "submit" });
+  const form = h(
+    "form",
+    {},
+    formGrid(
+      [
+        field("Nome", name, { hint: "como aparece nos pedidos" }),
+        field("Preço por unidade (R$)", costs, { hint: "um ou mais, separados por ;" }),
+        field("Frete de (R$)", low),
+        field("até (R$)", high, { hint: "vazio = frete fixo" }),
+        field("Pedido mínimo (un.)", minimum, { hint: "0 = sem mínimo" }),
+        field("Nome no extrato", pix, { wide: true, hint: "quem recebe o Pix; mais de um, separe com ;" }),
+        field("Regra em palavras", note, { wide: true }),
+      ],
+      [button("Cancelar", () => act.set({ form: null, supplier: null })), submit],
+    ),
+    errors.box,
+  );
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    errors.clear();
+    if (!name.value.trim()) return errors.show("Informe o nome do fornecedor.");
+    submit.disabled = true;
+    try {
+      await act.save("fornecedores", {
+        id: s.id ?? 0,
+        nome: name.value,
+        custos_unitarios: costs.value,
+        frete_min: low.value,
+        frete_max: high.value,
+        minimo: Number(minimum.value) || 0,
+        nomes_pix: pix.value,
+        observacao: note.value,
+      });
+    } catch (error) {
+      errors.show(error.message);
+      submit.disabled = false;
+    }
+  });
+  queueMicrotask(() => name.focus());
+  const title = s.id ? `Editar ${s.name}` : s.name ? `Cadastrar ${s.name}` : "Novo fornecedor";
+  return panel({ title, aside: "como ele cobra", variant: "form" }, form);
 }
 
 function howPanel() {
   return disclosure(
     { title: "Como é calculado" },
     rows([
-      ["Frete do pedido", "repartido entre os modelos do pedido pela quantidade de unidades"],
-      ["Custo por unidade", "tudo que você pagou nos pedidos do produto (itens + parte do frete) ÷ unidades pedidas"],
+      ["Produto", "chaveiro: o tipo não importa, só quanto custou"],
+      ["Fornecedor", "escolhido do cadastro; o pedido segue a regra dele (preço, frete e mínimo)"],
+      ["Custo por unidade", "tudo que você pagou nos pedidos (chaveiros + frete) ÷ chaveiros pedidos: a média"],
       ["Recebido da venda", "preço por unidade × quantidade + frete cobrado"],
       ["Lucro da venda", "recebido − quantidade × custo por unidade"],
-      ["Fiquei com", "unidades de um pedido de revenda que ficaram para você; compra só sua vai em Gastos"],
-      ["Sobrou no bolso", "lucro das vendas − custo do que ficou para você"],
-      ["Sem destino", "pedido − vendido − pra você; deve ficar em 0 (você não guarda estoque)"],
+      ["Cliente “Eu”", "ficou com você: só a quantidade; preço e frete zero, o custo sai do lucro"],
+      ["Compra só sua", "não entra aqui: vai em Gastos (Redução de danos)"],
       ["Onde fica", "data/revenda/revenda.json (fora do git)"],
     ]),
   );

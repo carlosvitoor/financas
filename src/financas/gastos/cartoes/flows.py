@@ -21,7 +21,7 @@ HISTORY_WINDOW = 7
 def card_flows(ctx, year: int, today: date) -> FlowResult:
     root = ctx.settings.sources.cartoes
     cache = ctx.file_cache("cartoes")
-    loaded = StatementRepository(root, cache).load()
+    loaded = StatementRepository(root, cache, ctx.settings.start).load()
     rules = CategoryStore(root / "categorias.json").load()
     tax = ctx.taxonomy()
     result = FlowResult(

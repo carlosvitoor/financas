@@ -17,7 +17,7 @@ def sales_flows(ctx, year: int, today: date) -> FlowResult:
         ],
     )
     try:
-        sales = MercadoLivreService(ctx.settings.sources.mercado_livre, today).state().sales
+        sales = MercadoLivreService(ctx.settings.sources.mercado_livre, today, ctx.settings.start).state().sales
     except AppError as error:
         result.warnings.append(f"Mercado Livre fora da conta: {error.message}")
         return result

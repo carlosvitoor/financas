@@ -21,7 +21,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def get_service(ctx: AppContext = Depends(get_context)) -> MercadoLivreService:
-    return MercadoLivreService(ctx.settings.sources.mercado_livre, date.today())
+    return MercadoLivreService(ctx.settings.sources.mercado_livre, date.today(), ctx.settings.start)
 
 
 def _br(value) -> str:
