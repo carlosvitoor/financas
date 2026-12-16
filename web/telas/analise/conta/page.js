@@ -86,7 +86,7 @@ export async function mount(root, { get, post, send, path = [] }) {
     },
     toggle(key) {
       ui.open = ui.open === key ? null : key;
-      redraw();
+      view.redraw(); // os mesmos dados: não precisa do servidor
     },
     async show(key) {
       ui.open = key;
@@ -98,7 +98,7 @@ export async function mount(root, { get, post, send, path = [] }) {
     },
     morePeople() {
       ui.allPeople = true;
-      redraw();
+      view.redraw();
     },
     async reload() {
       ui.messages = [];

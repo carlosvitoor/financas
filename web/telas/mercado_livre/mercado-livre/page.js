@@ -568,7 +568,7 @@ function releaseCell(sale, data, ui, act) {
       }
     }
     input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") submit();
+      if (event.key === "Enter") save.click(); // o mesmo caminho do botão, inclusive o aviso de erro
       if (event.key === "Escape") close();
     });
     const controls = h("span", { class: "confirm" }, input, save, button("Cancelar", close, { small: true }));
